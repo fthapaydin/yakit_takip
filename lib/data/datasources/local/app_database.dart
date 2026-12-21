@@ -19,80 +19,144 @@ class AppDatabase {
     _db = await activeFactory.openDatabase(
       path,
       options: OpenDatabaseOptions(
-        version: 1,
+        version: 2,
         onConfigure: (Database db) async {
           await db.execute('PRAGMA foreign_keys = ON');
         },
         onCreate: (Database db, int version) async {
-          await db.execute('''
-            CREATE TABLE users (
-              id TEXT PRIMARY KEY,
-              full_name TEXT NOT NULL,
-              email TEXT NOT NULL UNIQUE,
-              password_hash TEXT NOT NULL,
-              recovery_hash TEXT NOT NULL,
-              failed_attempts INTEGER NOT NULL DEFAULT 0,
-              locked_until TEXT,
-              created_at TEXT NOT NULL
-            )
-          ''');
-
-          await db.execute('''
-            CREATE TABLE vehicles (
-              id TEXT PRIMARY KEY,
-              owner_id TEXT NOT NULL,
-              name TEXT NOT NULL,
-              plate TEXT NOT NULL,
-              fuel_type TEXT NOT NULL,
-              initial_km INTEGER NOT NULL,
-              tank_capacity_liters REAL,
-              created_at TEXT NOT NULL,
-              FOREIGN KEY (owner_id) REFERENCES users(id) ON DELETE CASCADE
-            )
-          ''');
-
-          await db.execute('''
-            CREATE TABLE drivers (
-              id TEXT PRIMARY KEY,
-              owner_id TEXT NOT NULL,
-              full_name TEXT NOT NULL,
-              phone TEXT,
-              note TEXT,
-              created_at TEXT NOT NULL,
-              FOREIGN KEY (owner_id) REFERENCES users(id) ON DELETE CASCADE
-            )
-          ''');
-
-          await db.execute('''
-            CREATE TABLE fuel_entries (
-              id TEXT PRIMARY KEY,
-              vehicle_id TEXT NOT NULL,
-              owner_id TEXT NOT NULL,
-              driver_id TEXT,
-              odometer_km INTEGER NOT NULL,
-              liters REAL NOT NULL,
-              price_per_liter REAL NOT NULL,
-              total_cost REAL NOT NULL,
-              is_full_tank INTEGER NOT NULL DEFAULT 1,
-              station_name TEXT,
-              notes TEXT,
-              odometer_image_path TEXT,
-              recorded_at TEXT NOT NULL,
-              created_at TEXT NOT NULL,
-              FOREIGN KEY (vehicle_id) REFERENCES vehicles(id) ON DELETE CASCADE,
-              FOREIGN KEY (owner_id) REFERENCES users(id) ON DELETE CASCADE,
-              FOREIGN KEY (driver_id) REFERENCES drivers(id) ON DELETE SET NULL
-            )
-          ''');
-
-          await db.execute('''
-            CREATE INDEX idx_fuel_entries_vehicle_time
-              ON fuel_entries(vehicle_id, recorded_at ASC)
-          ''');
+          await _createV1Tables(db);
+          await _applyV2Schema(db, isFreshCreate: true);
+        },
+        onUpgrade: (Database db, int oldVersion, int newVersion) async {
+          if (oldVersion < 2) {
+            await _applyV2Schema(db, isFreshCreate: false);
+          }
         },
       ),
     );
     return _db!;
+  }
+
+  Future<void> _createV1Tables(Database db) async {
+    await db.execute('''
+      CREATE TABLE users (
+        id TEXT PRIMARY KEY,
+        full_name TEXT NOT NULL,
+        email TEXT NOT NULL UNIQUE,
+        password_hash TEXT NOT NULL,
+        recovery_hash TEXT NOT NULL,
+        failed_attempts INTEGER NOT NULL DEFAULT 0,
+        locked_until TEXT,
+        created_at TEXT NOT NULL
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE vehicles (
+        id TEXT PRIMARY KEY,
+        owner_id TEXT NOT NULL,
+        name TEXT NOT NULL,
+        plate TEXT NOT NULL,
+        fuel_type TEXT NOT NULL,
+        initial_km INTEGER NOT NULL,
+        tank_capacity_liters REAL,
+        created_at TEXT NOT NULL,
+        FOREIGN KEY (owner_id) REFERENCES users(id) ON DELETE CASCADE
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE drivers (
+        id TEXT PRIMARY KEY,
+        owner_id TEXT NOT NULL,
+        full_name TEXT NOT NULL,
+        phone TEXT,
+        note TEXT,
+        created_at TEXT NOT NULL,
+        FOREIGN KEY (owner_id) REFERENCES users(id) ON DELETE CASCADE
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE fuel_entries (
+        id TEXT PRIMARY KEY,
+        vehicle_id TEXT NOT NULL,
+        owner_id TEXT NOT NULL,
+        driver_id TEXT,
+        odometer_km INTEGER NOT NULL,
+        liters REAL NOT NULL,
+        price_per_liter REAL NOT NULL,
+        total_cost REAL NOT NULL,
+        is_full_tank INTEGER NOT NULL DEFAULT 1,
+        fuel_sub_type TEXT,
+        station_name TEXT,
+        notes TEXT,
+        odometer_image_path TEXT,
+        recorded_at TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        FOREIGN KEY (vehicle_id) REFERENCES vehicles(id) ON DELETE CASCADE,
+        FOREIGN KEY (owner_id) REFERENCES users(id) ON DELETE CASCADE,
+        FOREIGN KEY (driver_id) REFERENCES drivers(id) ON DELETE SET NULL
+      )
+    ''');
+
+    await db.execute('''
+      CREATE INDEX idx_fuel_entries_vehicle_time
+        ON fuel_entries(vehicle_id, recorded_at ASC)
+    ''');
+  }
+
+  Future<void> _applyV2Schema(
+    Database db, {
+    required bool isFreshCreate,
+  }) async {
+    if (!isFreshCreate) {
+      await db.execute(
+        'ALTER TABLE fuel_entries ADD COLUMN fuel_sub_type TEXT',
+      );
+    }
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS vehicle_expenses (
+        id TEXT PRIMARY KEY,
+        vehicle_id TEXT NOT NULL,
+        owner_id TEXT NOT NULL,
+        category TEXT NOT NULL,
+        title TEXT NOT NULL,
+        amount REAL NOT NULL,
+        odometer_km INTEGER,
+        notes TEXT,
+        receipt_image_path TEXT,
+        recorded_at TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        FOREIGN KEY (vehicle_id) REFERENCES vehicles(id) ON DELETE CASCADE,
+        FOREIGN KEY (owner_id) REFERENCES users(id) ON DELETE CASCADE
+      )
+    ''');
+
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_vehicle_expenses_vehicle_time
+        ON vehicle_expenses(vehicle_id, recorded_at DESC)
+    ''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS service_reminders (
+        id TEXT PRIMARY KEY,
+        vehicle_id TEXT NOT NULL,
+        owner_id TEXT NOT NULL,
+        type TEXT NOT NULL,
+        title TEXT NOT NULL,
+        target_km INTEGER,
+        target_date TEXT,
+        interval_km INTEGER,
+        interval_months INTEGER,
+        is_completed INTEGER NOT NULL DEFAULT 0,
+        notes TEXT,
+        created_at TEXT NOT NULL,
+        FOREIGN KEY (vehicle_id) REFERENCES vehicles(id) ON DELETE CASCADE,
+        FOREIGN KEY (owner_id) REFERENCES users(id) ON DELETE CASCADE
+      )
+    ''');
   }
 
   Future<void> close() async {

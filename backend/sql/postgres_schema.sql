@@ -1,6 +1,4 @@
--- Yakıt & Kadran Takip — Büyüme Aşaması İçin PostgreSQL Üretim Şeması
--- İlk aşamada backend yerleşik SQLite (WAL modu) ile sıfır kurulumla çalışır;
--- kullanıcı kitlesi büyüdüğünde bu şema ile doğrudan PostgreSQL'e taşınabilir.
+-- Yakıt & Kadran Takip v2 — Büyüme Aşaması İçin PostgreSQL Üretim Şeması
 
 CREATE TABLE IF NOT EXISTS users (
     id UUID PRIMARY KEY,
@@ -23,7 +21,9 @@ CREATE TABLE IF NOT EXISTS vehicles (
     owner_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     name VARCHAR(100) NOT NULL,
     plate VARCHAR(24) NOT NULL,
-    fuel_type VARCHAR(20) NOT NULL CHECK (fuel_type IN ('diesel', 'gasoline', 'lpg')),
+    fuel_type VARCHAR(24) NOT NULL CHECK (
+        fuel_type IN ('diesel', 'gasoline', 'lpg', 'lpg_gasoline', 'hybrid', 'electric')
+    ),
     initial_km INT NOT NULL CHECK (initial_km >= 0 AND initial_km <= 9999999),
     tank_capacity_liters NUMERIC(8, 2),
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -48,6 +48,7 @@ CREATE TABLE IF NOT EXISTS fuel_entries (
     price_per_liter NUMERIC(10, 2) NOT NULL CHECK (price_per_liter >= 1.00 AND price_per_liter <= 500.00),
     total_cost NUMERIC(12, 2) NOT NULL CHECK (total_cost >= 1.00 AND total_cost <= 10000000.00),
     is_full_tank BOOLEAN NOT NULL DEFAULT TRUE,
+    fuel_sub_type VARCHAR(20),
     station_name VARCHAR(100),
     notes VARCHAR(400),
     odometer_image_path TEXT,
@@ -55,5 +56,36 @@ CREATE TABLE IF NOT EXISTS fuel_entries (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS vehicle_expenses (
+    id UUID PRIMARY KEY,
+    vehicle_id UUID NOT NULL REFERENCES vehicles(id) ON DELETE CASCADE,
+    owner_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    category VARCHAR(32) NOT NULL,
+    title VARCHAR(120) NOT NULL,
+    amount NUMERIC(12, 2) NOT NULL CHECK (amount >= 1.00 AND amount <= 10000000.00),
+    odometer_km INT,
+    notes VARCHAR(400),
+    receipt_image_path TEXT,
+    recorded_at TIMESTAMPTZ NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS service_reminders (
+    id UUID PRIMARY KEY,
+    vehicle_id UUID NOT NULL REFERENCES vehicles(id) ON DELETE CASCADE,
+    owner_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    type VARCHAR(32) NOT NULL,
+    title VARCHAR(120) NOT NULL,
+    target_km INT,
+    target_date TIMESTAMPTZ,
+    interval_km INT,
+    interval_months INT,
+    is_completed BOOLEAN NOT NULL DEFAULT FALSE,
+    notes VARCHAR(400),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 CREATE INDEX IF NOT EXISTS idx_fuel_entries_vehicle_time
     ON fuel_entries(vehicle_id, recorded_at ASC);
+CREATE INDEX IF NOT EXISTS idx_vehicle_expenses_vehicle_time
+    ON vehicle_expenses(vehicle_id, recorded_at DESC);

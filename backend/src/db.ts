@@ -61,6 +61,7 @@ export function openDatabase(dbFilePath: string): DatabaseSync {
       price_per_liter REAL NOT NULL,
       total_cost REAL NOT NULL,
       is_full_tank INTEGER NOT NULL DEFAULT 1,
+      fuel_sub_type TEXT,
       station_name TEXT,
       notes TEXT,
       odometer_image_base64 TEXT,
@@ -71,8 +72,43 @@ export function openDatabase(dbFilePath: string): DatabaseSync {
       FOREIGN KEY (driver_id) REFERENCES drivers(id) ON DELETE SET NULL
     );
 
+    CREATE TABLE IF NOT EXISTS vehicle_expenses (
+      id TEXT PRIMARY KEY,
+      vehicle_id TEXT NOT NULL,
+      owner_id TEXT NOT NULL,
+      category TEXT NOT NULL,
+      title TEXT NOT NULL,
+      amount REAL NOT NULL,
+      odometer_km INTEGER,
+      notes TEXT,
+      receipt_image_base64 TEXT,
+      recorded_at TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      FOREIGN KEY (vehicle_id) REFERENCES vehicles(id) ON DELETE CASCADE,
+      FOREIGN KEY (owner_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS service_reminders (
+      id TEXT PRIMARY KEY,
+      vehicle_id TEXT NOT NULL,
+      owner_id TEXT NOT NULL,
+      type TEXT NOT NULL,
+      title TEXT NOT NULL,
+      target_km INTEGER,
+      target_date TEXT,
+      interval_km INTEGER,
+      interval_months INTEGER,
+      is_completed INTEGER NOT NULL DEFAULT 0,
+      notes TEXT,
+      created_at TEXT NOT NULL,
+      FOREIGN KEY (vehicle_id) REFERENCES vehicles(id) ON DELETE CASCADE,
+      FOREIGN KEY (owner_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+
     CREATE INDEX IF NOT EXISTS idx_fuel_entries_vehicle_time
       ON fuel_entries(vehicle_id, recorded_at ASC);
+    CREATE INDEX IF NOT EXISTS idx_vehicle_expenses_vehicle_time
+      ON vehicle_expenses(vehicle_id, recorded_at DESC);
   `);
 
   return db;

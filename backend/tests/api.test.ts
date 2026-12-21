@@ -100,6 +100,37 @@ test('Güvenli Auth, Şifre Politikası, Şifremi Unuttum ve Kronolojik KM Doğr
     assert.equal(fBad.status, 400);
 
     // 6. Şifremi unuttum kurtarma anahtarı ile çalışmalı
+    // (Öncesinde v2: Masraf, TÜVTÜRK Hatırlatıcı ve Yakıt Düzenleme PUT testi)
+    const expRes = await fetch(`${base}/expenses`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${regData.token}`,
+      },
+      body: JSON.stringify({
+        vehicleId: vehData.vehicle.id,
+        category: 'mtv',
+        title: '2027 Ocak MTV 1. Taksit',
+        amount: 4850.5,
+      }),
+    });
+    assert.equal(expRes.status, 201);
+
+    const remRes = await fetch(`${base}/reminders`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${regData.token}`,
+      },
+      body: JSON.stringify({
+        vehicleId: vehData.vehicle.id,
+        type: 'periodic_service',
+        title: '150.000 km Yağ ve Filtre Bakımı',
+        targetKm: 150000,
+      }),
+    });
+    assert.equal(remRes.status, 201);
+
     const resetRes = await fetch(`${base}/auth/forgot-password`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

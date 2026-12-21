@@ -22,7 +22,7 @@ Her adım tamamlandığında derleme/test kontrolü yapılır ve `https://github
 ## Faz 2 — Rakip Üstünlük Güncellemesi (`specs/06-competitive-benchmark-and-v2-spec.md`)
 
 - [x] **V2 Adım 1:** Google Play rakip analizi ve v2 teknik şartnamesinin oluşturulup pushlanması.
-- [ ] **V2 Adım 2:** Veritabanı (`v2` migration) ve `backend/` REST API'ye Masraflar, Hatırlatıcılar, Kayıt Güncelleme (PUT) ve Çift Yakıt desteğinin eklenip pushlanması.
+- [x] **V2 Adım 2:** Veritabanı (`v2` migration) ve `backend/` REST API'ye Masraflar, Hatırlatıcılar, Kayıt Güncelleme (PUT) ve Çift Yakıt desteğinin eklenip pushlanması.
 - [ ] **V2 Adım 3:** Masraf/Bakım yönetimi, TÜVTÜRK/MTV/Sigorta/Bakım KM-Tarih hatırlatıcıları, Fiş+Kadran gelişmiş OCR ve yakıt kaydı düzenleme (Edit) modüllerinin yazılıp pushlanması.
 - [ ] **V2 Adım 4:** Özel çizim Analiz Grafikleri, İstasyon & Şoför performans kıyaslaması, 3 Modlu Yol/Depo Hesaplayıcı ve CSV/JSON Dışa-İçe Aktarım modüllerinin yazılıp pushlanması.
 - [ ] **V2 Adım 5:** Gece Sürüşü Koyu Tema (Dark Mode), yenilenen Ana Kabuk entegrasyonu, tüm birim/widget/backend testleri ve final GitHub push işlemi.

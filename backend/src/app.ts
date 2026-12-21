@@ -404,7 +404,16 @@ export function createApiServer(options: ApiServerOptions): http.Server {
           sendJson(res, 400, { error: 'Araç adı ve plaka bilgisi zorunludur.' });
           return;
         }
-        if (!['diesel', 'gasoline', 'lpg'].includes(fuelType)) {
+        if (
+          ![
+            'diesel',
+            'gasoline',
+            'lpg',
+            'lpg_gasoline',
+            'hybrid',
+            'electric',
+          ].includes(fuelType)
+        ) {
           sendJson(res, 400, { error: 'Geçersiz yakıt türü.' });
           return;
         }
@@ -461,6 +470,7 @@ export function createApiServer(options: ApiServerOptions): http.Server {
         const pricePerLiter = Number(body.pricePerLiter);
         const totalCost = Number(body.totalCost);
         const isFullTank = body.isFullTank !== false ? 1 : 0;
+        const fuelSubType = body.fuelSubType ? String(body.fuelSubType) : null;
         const stationName = body.stationName ? String(body.stationName).trim() : null;
         const notes = body.notes ? String(body.notes).trim() : null;
         const odometerImageBase64 = body.odometerImageBase64
@@ -535,9 +545,9 @@ export function createApiServer(options: ApiServerOptions): http.Server {
         db.prepare(
           `INSERT INTO fuel_entries (
             id, vehicle_id, owner_id, driver_id, odometer_km, liters,
-            price_per_liter, total_cost, is_full_tank, station_name, notes,
-            odometer_image_base64, recorded_at, created_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            price_per_liter, total_cost, is_full_tank, fuel_sub_type,
+            station_name, notes, odometer_image_base64, recorded_at, created_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         ).run(
           id,
           vehicleId,
@@ -548,6 +558,7 @@ export function createApiServer(options: ApiServerOptions): http.Server {
           pricePerLiter,
           totalCost,
           isFullTank,
+          fuelSubType,
           stationName,
           notes,
           odometerImageBase64,
@@ -556,6 +567,227 @@ export function createApiServer(options: ApiServerOptions): http.Server {
         );
 
         sendJson(res, 201, { id, recordedAt });
+        return;
+      }
+
+      if (method === 'PUT' && pathname.startsWith('/api/v1/fuel-entries/')) {
+        const entryId = pathname.slice('/api/v1/fuel-entries/'.length);
+        const body = await readJsonBody(req);
+        const existing = db
+          .prepare(
+            'SELECT id, vehicle_id FROM fuel_entries WHERE id = ? AND owner_id = ?',
+          )
+          .get(entryId, auth.userId) as
+          | { id: string; vehicle_id: string }
+          | undefined;
+        if (!existing) {
+          sendJson(res, 404, { error: 'Yakıt kaydı bulunamadı.' });
+          return;
+        }
+
+        const odometerKm = Number(body.odometerKm);
+        const liters = Number(body.liters);
+        const pricePerLiter = Number(body.pricePerLiter);
+        const totalCost = Number(body.totalCost);
+        const isFullTank = body.isFullTank !== false ? 1 : 0;
+        const fuelSubType = body.fuelSubType ? String(body.fuelSubType) : null;
+        const driverId = body.driverId ? String(body.driverId) : null;
+        const stationName = body.stationName
+          ? String(body.stationName).trim()
+          : null;
+        const notes = body.notes ? String(body.notes).trim() : null;
+        const recordedAt = body.recordedAt
+          ? new Date(String(body.recordedAt)).toISOString()
+          : new Date().toISOString();
+
+        const prevRow = db
+          .prepare(
+            `SELECT odometer_km FROM fuel_entries
+             WHERE vehicle_id = ? AND owner_id = ? AND id != ? AND recorded_at <= ?
+             ORDER BY recorded_at DESC, odometer_km DESC LIMIT 1`,
+          )
+          .get(existing.vehicle_id, auth.userId, entryId, recordedAt) as
+          | { odometer_km: number }
+          | undefined;
+        if (prevRow && odometerKm <= Number(prevRow.odometer_km)) {
+          sendJson(res, 400, {
+            error: `Girilen kilometre (${odometerKm}), önceki kayıttan (${prevRow.odometer_km}) büyük olmalıdır.`,
+          });
+          return;
+        }
+
+        const nextRow = db
+          .prepare(
+            `SELECT odometer_km FROM fuel_entries
+             WHERE vehicle_id = ? AND owner_id = ? AND id != ? AND recorded_at > ?
+             ORDER BY recorded_at ASC, odometer_km ASC LIMIT 1`,
+          )
+          .get(existing.vehicle_id, auth.userId, entryId, recordedAt) as
+          | { odometer_km: number }
+          | undefined;
+        if (nextRow && odometerKm >= Number(nextRow.odometer_km)) {
+          sendJson(res, 400, {
+            error: `Girilen kilometre (${odometerKm}), sonraki kayıttan (${nextRow.odometer_km}) küçük olmalıdır.`,
+          });
+          return;
+        }
+
+        db.prepare(
+          `UPDATE fuel_entries
+           SET driver_id = ?, odometer_km = ?, liters = ?, price_per_liter = ?,
+               total_cost = ?, is_full_tank = ?, fuel_sub_type = ?,
+               station_name = ?, notes = ?, recorded_at = ?
+           WHERE id = ? AND owner_id = ?`,
+        ).run(
+          driverId,
+          odometerKm,
+          liters,
+          pricePerLiter,
+          totalCost,
+          isFullTank,
+          fuelSubType,
+          stationName,
+          notes,
+          recordedAt,
+          entryId,
+          auth.userId,
+        );
+        sendJson(res, 200, { updated: true });
+        return;
+      }
+
+      if (method === 'GET' && pathname === '/api/v1/expenses') {
+        const vehicleId = parsedUrl.searchParams.get('vehicleId');
+        const rows = vehicleId
+          ? db
+              .prepare(
+                'SELECT * FROM vehicle_expenses WHERE owner_id = ? AND vehicle_id = ? ORDER BY recorded_at DESC',
+              )
+              .all(auth.userId, vehicleId)
+          : db
+              .prepare(
+                'SELECT * FROM vehicle_expenses WHERE owner_id = ? ORDER BY recorded_at DESC',
+              )
+              .all(auth.userId);
+        sendJson(res, 200, { expenses: rows });
+        return;
+      }
+
+      if (method === 'POST' && pathname === '/api/v1/expenses') {
+        const body = await readJsonBody(req);
+        const vehicleId = String(body.vehicleId ?? '');
+        const category = String(body.category ?? 'other');
+        const title = String(body.title ?? '').trim();
+        const amount = Number(body.amount);
+        const odometerKm =
+          body.odometerKm != null ? Number(body.odometerKm) : null;
+        const notes = body.notes ? String(body.notes).trim() : null;
+        const recordedAt = body.recordedAt
+          ? new Date(String(body.recordedAt)).toISOString()
+          : new Date().toISOString();
+
+        if (!title || !Number.isFinite(amount) || amount < 1) {
+          sendJson(res, 400, { error: 'Masraf başlığı ve geçerli tutar zorunludur.' });
+          return;
+        }
+        const id = crypto.randomUUID();
+        const createdAt = new Date().toISOString();
+        db.prepare(
+          `INSERT INTO vehicle_expenses
+           (id, vehicle_id, owner_id, category, title, amount, odometer_km, notes, recorded_at, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        ).run(
+          id,
+          vehicleId,
+          auth.userId,
+          category,
+          title,
+          amount,
+          odometerKm,
+          notes,
+          recordedAt,
+          createdAt,
+        );
+        sendJson(res, 201, { id });
+        return;
+      }
+
+      if (method === 'DELETE' && pathname.startsWith('/api/v1/expenses/')) {
+        const expId = pathname.slice('/api/v1/expenses/'.length);
+        db.prepare(
+          'DELETE FROM vehicle_expenses WHERE id = ? AND owner_id = ?',
+        ).run(expId, auth.userId);
+        sendJson(res, 200, { deleted: true });
+        return;
+      }
+
+      if (method === 'GET' && pathname === '/api/v1/reminders') {
+        const vehicleId = parsedUrl.searchParams.get('vehicleId');
+        const rows = vehicleId
+          ? db
+              .prepare(
+                'SELECT * FROM service_reminders WHERE owner_id = ? AND vehicle_id = ? ORDER BY is_completed ASC, created_at DESC',
+              )
+              .all(auth.userId, vehicleId)
+          : db
+              .prepare(
+                'SELECT * FROM service_reminders WHERE owner_id = ? ORDER BY is_completed ASC, created_at DESC',
+              )
+              .all(auth.userId);
+        sendJson(res, 200, { reminders: rows });
+        return;
+      }
+
+      if (method === 'POST' && pathname === '/api/v1/reminders') {
+        const body = await readJsonBody(req);
+        const vehicleId = String(body.vehicleId ?? '');
+        const type = String(body.type ?? 'custom');
+        const title = String(body.title ?? '').trim();
+        const targetKm = body.targetKm != null ? Number(body.targetKm) : null;
+        const targetDate = body.targetDate
+          ? new Date(String(body.targetDate)).toISOString()
+          : null;
+        const intervalKm =
+          body.intervalKm != null ? Number(body.intervalKm) : null;
+        const intervalMonths =
+          body.intervalMonths != null ? Number(body.intervalMonths) : null;
+        const notes = body.notes ? String(body.notes).trim() : null;
+
+        if (!title || (targetKm == null && targetDate == null)) {
+          sendJson(res, 400, {
+            error: 'Hatırlatıcı başlığı ve hedef KM veya tarih zorunludur.',
+          });
+          return;
+        }
+        const id = crypto.randomUUID();
+        const createdAt = new Date().toISOString();
+        db.prepare(
+          `INSERT INTO service_reminders
+           (id, vehicle_id, owner_id, type, title, target_km, target_date, interval_km, interval_months, is_completed, notes, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`,
+        ).run(
+          id,
+          vehicleId,
+          auth.userId,
+          type,
+          title,
+          targetKm,
+          targetDate,
+          intervalKm,
+          intervalMonths,
+          notes,
+          createdAt,
+        );
+        sendJson(res, 201, { id });
+        return;
+      }
+
+      if (method === 'DELETE' && pathname.startsWith('/api/v1/reminders/')) {
+        const remId = pathname.slice('/api/v1/reminders/'.length);
+        db.prepare(
+          'DELETE FROM service_reminders WHERE id = ? AND owner_id = ?',
+        ).run(remId, auth.userId);
+        sendJson(res, 200, { deleted: true });
         return;
       }
 
