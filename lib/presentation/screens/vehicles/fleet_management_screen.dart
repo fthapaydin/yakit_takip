@@ -550,33 +550,51 @@ class FleetManagementView extends ConsumerWidget {
                   subtitle: Text(user.email),
                 ),
               const Divider(),
-              ListTile(
-                leading: const Icon(Icons.contrast_outlined, size: 20),
-                title: const Text(
-                  'Görünüm Teması',
-                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 12,
                 ),
-                trailing: SegmentedButton<ThemeMode>(
-                  segments: const <ButtonSegment<ThemeMode>>[
-                    ButtonSegment<ThemeMode>(
-                      value: ThemeMode.light,
-                      label: Text('Açık'),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    const Row(
+                      children: <Widget>[
+                        Icon(Icons.contrast_outlined, size: 20),
+                        SizedBox(width: 16),
+                        Text(
+                          'Görünüm Teması',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
                     ),
-                    ButtonSegment<ThemeMode>(
-                      value: ThemeMode.dark,
-                      label: Text('Koyu'),
-                    ),
-                    ButtonSegment<ThemeMode>(
-                      value: ThemeMode.system,
-                      label: Text('Oto'),
+                    const SizedBox(height: 10),
+                    SegmentedButton<ThemeMode>(
+                      segments: const <ButtonSegment<ThemeMode>>[
+                        ButtonSegment<ThemeMode>(
+                          value: ThemeMode.light,
+                          label: Text('Açık'),
+                        ),
+                        ButtonSegment<ThemeMode>(
+                          value: ThemeMode.dark,
+                          label: Text('Koyu'),
+                        ),
+                        ButtonSegment<ThemeMode>(
+                          value: ThemeMode.system,
+                          label: Text('Otomatik'),
+                        ),
+                      ],
+                      selected: <ThemeMode>{themeMode},
+                      onSelectionChanged: (Set<ThemeMode> next) {
+                        ref
+                            .read(themeModeProvider.notifier)
+                            .setThemeMode(next.first);
+                      },
                     ),
                   ],
-                  selected: <ThemeMode>{themeMode},
-                  onSelectionChanged: (Set<ThemeMode> next) {
-                    ref
-                        .read(themeModeProvider.notifier)
-                        .setThemeMode(next.first);
-                  },
                 ),
               ),
               const Divider(),
