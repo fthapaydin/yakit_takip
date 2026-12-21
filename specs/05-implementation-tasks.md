@@ -12,7 +12,7 @@ Her adım tamamlandığında derleme/test kontrolü yapılır ve `https://github
 - [x] **Adım 4 — Kimlik Doğrulama ve Yerel/Uzak Güvenli Veri Katmanı:**
   - `FlutterSecureStorage` + `SQLite` ve `RemoteApi` uyumlu Repository katmanının kurulması.
   - Kayıt Ol, Giriş Yap, Çıkış Yap, Şifremi Unuttum ve Şifre Değiştir akışlarının yazılıp pushlanması.
-- [ ] **Adım 5 — Kadran OCR, Araç/Şoför Yönetimi ve Yakıt/KM Farkı Motoru:**
+- [x] **Adım 5 — Kadran OCR, Araç/Şoför Yönetimi ve Yakıt/KM Farkı Motoru:**
   - Google ML Kit cihaz içi kadran okuma (`OdometerOcrService` + `OdometerOcrParser`), fotoğraf saklama, kronolojik KM kontrolü ve iki alım arası mesafe/miktar/tüketim farkı hesaplama motorunun yazılıp test edilerek pushlanması.
 - [ ] **Adım 6 — Özgün Mobil Arayüzler, Entegrasyon Testleri ve Son Doğrulama:**
   - Ana özet paneli, canlı fark önizlemeli yakıt/kadran giriş ekranı, kanıt fotoğrafı görüntülemeli geçmiş/karşılaştırma ekranı, araç ve şoför yönetim ekranlarının tamamlanması, `flutter analyze` + `flutter test` doğrulaması ve son Git push işlemi.
