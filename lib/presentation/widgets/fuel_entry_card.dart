@@ -10,10 +10,12 @@ class FuelEntryCard extends StatelessWidget {
   const FuelEntryCard({
     super.key,
     required this.analyzed,
+    this.onEdit,
     this.onDelete,
   });
 
   final AnalyzedFuelEntry analyzed;
+  final VoidCallback? onEdit;
   final VoidCallback? onDelete;
 
   @override
@@ -54,6 +56,13 @@ class FuelEntryCard extends StatelessWidget {
                           bg: AppColors.surfaceMuted,
                           fg: AppColors.ink,
                         ),
+                      if (entry.fuelSubTypeLabel != null)
+                        _SmallTag(
+                          icon: Icons.local_gas_station_outlined,
+                          label: entry.fuelSubTypeLabel!,
+                          bg: AppColors.surfaceMuted,
+                          fg: AppColors.slateDark,
+                        ),
                       if (!entry.isFullTank)
                         const _SmallTag(
                           icon: Icons.opacity,
@@ -64,6 +73,17 @@ class FuelEntryCard extends StatelessWidget {
                     ],
                   ),
                 ),
+                if (onEdit != null)
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    tooltip: 'Kaydı Düzenle',
+                    onPressed: onEdit,
+                    icon: const Icon(
+                      Icons.edit_outlined,
+                      size: 18,
+                      color: AppColors.inkSecondary,
+                    ),
+                  ),
                 if (onDelete != null)
                   IconButton(
                     visualDensity: VisualDensity.compact,

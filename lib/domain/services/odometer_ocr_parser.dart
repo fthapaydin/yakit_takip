@@ -10,9 +10,24 @@ class OdometerCandidate {
   final int confidenceScore;
 }
 
-/// Kadran fotoğrafından OCR ile okunan ham metin satırlarını analiz ederek
-/// saat (09:42), sıcaklık (21.5°C) ve trip (348.2) değerlerini eler,
-/// aracın önceki kilometresine en uygun gerçek kadran adaylarını sıralar.
+class ReceiptFuelSuggestion {
+  const ReceiptFuelSuggestion({
+    this.liters,
+    this.unitPrice,
+    this.totalCost,
+  });
+
+  final double? liters;
+  final double? unitPrice;
+  final double? totalCost;
+
+  bool get hasAny =>
+      liters != null || unitPrice != null || totalCost != null;
+}
+
+/// Kadran veya yakıt fişi/pompa ekranı fotoğrafından OCR ile okunan ham metinleri
+/// analiz ederek hem kadran kilometre adaylarını hem de fiş üzerindeki
+/// Litre, Birim Fiyat ve Toplam Tutar (TL) değerlerini yakalar.
 class OdometerOcrParser {
   const OdometerOcrParser._();
 
@@ -46,7 +61,6 @@ class OdometerOcrParser {
     final Map<int, OdometerCandidate> bestByKm = <int, OdometerCandidate>{};
 
     for (final String originalLine in lines) {
-      // Saat ve sıcaklık ifadelerini satırdan temizle
       String cleanedLine = originalLine
           .replaceAll(_timePattern, ' ')
           .replaceAll(_tempPattern, ' ');
@@ -54,14 +68,11 @@ class OdometerOcrParser {
       final bool hasKmHint = _kmKeywordPattern.hasMatch(originalLine);
       final bool hasTripOrSpeedHint = _tripKeywordPattern.hasMatch(originalLine);
 
-      // Dijital 7-segment ekranlarda sık karışan O->0 düzeltmesini yalnızca
-      // rakam komşuluğunda uygula (örn. "142O50" -> "142050")
       cleanedLine = cleanedLine.replaceAllMapped(
         RegExp(r'(?<=\d)[oO]|[oO](?=\d)'),
         (_) => '0',
       );
 
-      // Sayı gruplarını yakala: "142.850", "142 850", "142850", "342.4"
       final Iterable<RegExpMatch> matches = RegExp(
         r'\d[\d\s.,]{1,10}\d|\d{3,7}',
       ).allMatches(cleanedLine);
@@ -69,9 +80,8 @@ class OdometerOcrParser {
       for (final RegExpMatch match in matches) {
         final String token = match.group(0)!.trim();
 
-        // Ondalık trip sayacı kontrolü: tek nokta/virgül sonrası 1 basamak varsa (örn. "412.6")
         final bool looksLikeDecimalTrip =
-            RegExp(r'^\d{1,4}[.,]\d$').hasMatch(token);
+            RegExp(r'^\d{1,4}[.,]\d{1,2}$').hasMatch(token);
         if (looksLikeDecimalTrip) {
           continue;
         }
@@ -86,10 +96,7 @@ class OdometerOcrParser {
           continue;
         }
 
-        // Yıl gibi görünen tekil sayılar (örn. 2026) veya hız limitleri için puanlama
         int score = 0;
-
-        // Basamak sayısı: gerçek araç kadranları çoğunlukla 4-7 basamaklıdır
         if (digitsOnly.length >= 5 && digitsOnly.length <= 6) {
           score += 45;
         } else if (digitsOnly.length == 4 || digitsOnly.length == 7) {
@@ -105,7 +112,7 @@ class OdometerOcrParser {
           if (value > minimumExpectedKm) {
             final int delta = value - minimumExpectedKm;
             if (delta <= 3000) {
-              score += 60; // Önceki kaydın hemen üzerindeki makul yeni kadran!
+              score += 60;
             } else if (delta <= 25000) {
               score += 35;
             } else {
@@ -114,7 +121,6 @@ class OdometerOcrParser {
           } else if (value == minimumExpectedKm) {
             score -= 10;
           } else {
-            // Önceki kilometreden küçük değer (muhtemelen Trip A/B veya menzil)
             score -= 55;
           }
         }
@@ -140,5 +146,82 @@ class OdometerOcrParser {
       );
 
     return sorted.take(4).toList(growable: false);
+  }
+
+  /// Yakıt fişi veya akaryakıt pompa ekranı fotoğrafından Litre, Birim Fiyat ve
+  /// Toplam TL tutarlarını yakalar (Örn: "42,50 LT", "46,90 TL/LT", "TOPLAM *1.993,25").
+  static ReceiptFuelSuggestion extractReceiptSuggestion(String recognizedText) {
+    if (recognizedText.trim().isEmpty) {
+      return const ReceiptFuelSuggestion();
+    }
+
+    double? liters;
+    double? unitPrice;
+    double? totalCost;
+
+    final List<String> lines = recognizedText
+        .split(RegExp(r'[\r\n]+'))
+        .map((String l) => l.trim())
+        .where((String l) => l.isNotEmpty)
+        .toList(growable: false);
+
+    for (final String line in lines) {
+      final String upper = line.toUpperCase();
+
+      // Litre yakalama: "42,50 LT" veya "MIKTAR: 38.40 L"
+      final RegExpMatch? literMatch = RegExp(
+        r'(\d{1,4}[.,]\d{1,2})\s*(?:LT|LİTRE|LITRE|L)\b',
+        caseSensitive: false,
+      ).firstMatch(line);
+      if (literMatch != null && liters == null) {
+        liters = _parseLooseDecimal(literMatch.group(1)!);
+      }
+
+      // Birim fiyat yakalama: "BIRIM FIYAT 46,85" veya "46,85 TL/L"
+      if (unitPrice == null &&
+          (upper.contains('FIYAT') ||
+              upper.contains('FİYAT') ||
+              upper.contains('TL/L') ||
+              upper.contains('₺/L'))) {
+        final RegExpMatch? m =
+            RegExp(r'(\d{1,3}[.,]\d{2})').firstMatch(line);
+        if (m != null) {
+          final double? val = _parseLooseDecimal(m.group(1)!);
+          if (val != null && val >= 5 && val <= 400) {
+            unitPrice = val;
+          }
+        }
+      }
+
+      // Toplam tutar yakalama: "TOPLAM *2.145,50" veya "TUTAR 1950,00 TL"
+      if (totalCost == null &&
+          (upper.contains('TOPLAM') || upper.contains('TUTAR'))) {
+        final RegExpMatch? m = RegExp(
+          r'\*?(\d{1,3}(?:[.\s]\d{3})*[.,]\d{2}|\d{2,6}[.,]\d{2})',
+        ).firstMatch(line);
+        if (m != null) {
+          final double? val = _parseLooseDecimal(m.group(1)!);
+          if (val != null && val >= 20) {
+            totalCost = val;
+          }
+        }
+      }
+    }
+
+    return ReceiptFuelSuggestion(
+      liters: liters,
+      unitPrice: unitPrice,
+      totalCost: totalCost,
+    );
+  }
+
+  static double? _parseLooseDecimal(String raw) {
+    String s = raw.replaceAll(' ', '').trim();
+    if (s.contains(',') && s.contains('.')) {
+      s = s.replaceAll('.', '').replaceAll(',', '.');
+    } else if (s.contains(',')) {
+      s = s.replaceAll(',', '.');
+    }
+    return double.tryParse(s);
   }
 }

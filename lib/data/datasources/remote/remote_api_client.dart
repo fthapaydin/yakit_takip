@@ -52,6 +52,21 @@ class RemoteApiClient {
     return _decodeOrThrow(res);
   }
 
+  Future<Map<String, Object?>> putJson(
+    String path, {
+    required Map<String, Object?> body,
+    String? token,
+  }) async {
+    final http.Response res = await _http
+        .put(
+          _uri(path),
+          headers: _headers(token),
+          body: jsonEncode(body),
+        )
+        .timeout(const Duration(seconds: 15));
+    return _decodeOrThrow(res);
+  }
+
   Future<Map<String, Object?>> deleteJson(
     String path, {
     String? token,

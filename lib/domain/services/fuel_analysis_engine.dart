@@ -1,3 +1,4 @@
+import '../entities/expense_and_reminder.dart';
 import '../entities/fuel_entry.dart';
 
 class ChronologicalNeighbors {
@@ -149,14 +150,23 @@ class FuelAnalysisEngine {
     return result;
   }
 
-  static VehicleFuelSummary summarize(List<FuelEntry> rawEntries) {
+  static VehicleFuelSummary summarize(
+    List<FuelEntry> rawEntries, {
+    List<VehicleExpense> expenses = const <VehicleExpense>[],
+  }) {
+    final double totalExpenses = expenses.fold<double>(
+      0,
+      (double sum, VehicleExpense e) => sum + e.amount,
+    );
+
     if (rawEntries.isEmpty) {
-      return const VehicleFuelSummary(
+      return VehicleFuelSummary(
         totalEntries: 0,
         latestOdometerKm: null,
         totalTrackedDistanceKm: 0,
         totalLiters: 0,
         totalCost: 0,
+        totalExpensesCost: totalExpenses,
       );
     }
 
@@ -184,9 +194,11 @@ class FuelAnalysisEngine {
 
     double? avgConsumption;
     double? avgCostPerKm;
+    double? tcoPerKm;
     if (totalDistance > 0 && analyzed.length >= 2) {
       avgConsumption = (litersAfterBaseline / totalDistance) * 100.0;
       avgCostPerKm = costAfterBaseline / totalDistance;
+      tcoPerKm = (costAfterBaseline + totalExpenses) / totalDistance;
     }
 
     return VehicleFuelSummary(
@@ -195,8 +207,10 @@ class FuelAnalysisEngine {
       totalTrackedDistanceKm: totalDistance > 0 ? totalDistance : 0,
       totalLiters: totalLiters,
       totalCost: totalCost,
+      totalExpensesCost: totalExpenses,
       averageConsumptionPer100Km: avgConsumption,
       averageCostPerKm: avgCostPerKm,
+      totalOwnershipCostPerKm: tcoPerKm,
       latestAnalyzed: latest,
     );
   }

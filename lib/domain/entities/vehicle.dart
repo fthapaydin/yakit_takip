@@ -1,12 +1,18 @@
 enum FuelType {
-  diesel('diesel', 'Motorin'),
-  gasoline('gasoline', 'Benzin'),
-  lpg('lpg', 'LPG');
+  diesel('diesel', 'Motorin', 'L'),
+  gasoline('gasoline', 'Benzin', 'L'),
+  lpg('lpg', 'LPG', 'L'),
+  lpgGasoline('lpg_gasoline', 'LPG + Benzin', 'L'),
+  hybrid('hybrid', 'Hibrit', 'L'),
+  electric('electric', 'Elektrik', 'kWh');
 
-  const FuelType(this.code, this.label);
+  const FuelType(this.code, this.label, this.unitSymbol);
 
   final String code;
   final String label;
+  final String unitSymbol;
+
+  bool get isDualFuel => this == FuelType.lpgGasoline;
 
   static FuelType fromCode(String? raw) {
     for (final FuelType type in FuelType.values) {
@@ -55,6 +61,17 @@ class Vehicle {
       ),
     );
   }
+
+  Map<String, Object?> toJson() => <String, Object?>{
+        'id': id,
+        'ownerId': ownerId,
+        'name': name,
+        'plate': plate,
+        'fuelType': fuelType.code,
+        'initialKm': initialKm,
+        'tankCapacityLiters': tankCapacityLiters,
+        'createdAt': createdAt.toIso8601String(),
+      };
 }
 
 class Driver {
@@ -86,4 +103,13 @@ class Driver {
       ),
     );
   }
+
+  Map<String, Object?> toJson() => <String, Object?>{
+        'id': id,
+        'ownerId': ownerId,
+        'fullName': fullName,
+        'phone': phone,
+        'note': note,
+        'createdAt': createdAt.toIso8601String(),
+      };
 }

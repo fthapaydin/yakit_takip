@@ -1,3 +1,4 @@
+import '../entities/expense_and_reminder.dart';
 import '../entities/fuel_entry.dart';
 import '../entities/vehicle.dart';
 
@@ -57,6 +58,24 @@ abstract class FleetRepository {
     required double totalCost,
     required bool isFullTank,
     required DateTime recordedAt,
+    String? fuelSubType,
+    String? driverId,
+    String? stationName,
+    String? notes,
+    String? odometerImagePath,
+  });
+
+  Future<void> updateFuelEntry({
+    required String ownerId,
+    required String entryId,
+    required String vehicleId,
+    required int odometerKm,
+    required double liters,
+    required double pricePerLiter,
+    required double totalCost,
+    required bool isFullTank,
+    required DateTime recordedAt,
+    String? fuelSubType,
     String? driverId,
     String? stationName,
     String? notes,
@@ -66,5 +85,55 @@ abstract class FleetRepository {
   Future<void> deleteFuelEntry({
     required String ownerId,
     required String entryId,
+  });
+
+  Future<List<VehicleExpense>> listExpenses({
+    required String ownerId,
+    required String vehicleId,
+  });
+
+  Future<VehicleExpense> addExpense({
+    required String ownerId,
+    required String vehicleId,
+    required ExpenseCategory category,
+    required String title,
+    required double amount,
+    required DateTime recordedAt,
+    int? odometerKm,
+    String? notes,
+    String? receiptImagePath,
+  });
+
+  Future<void> deleteExpense({
+    required String ownerId,
+    required String expenseId,
+  });
+
+  Future<List<ServiceReminder>> listReminders({
+    required String ownerId,
+    required String vehicleId,
+  });
+
+  Future<ServiceReminder> addReminder({
+    required String ownerId,
+    required String vehicleId,
+    required ReminderType type,
+    required String title,
+    int? targetKm,
+    DateTime? targetDate,
+    int? intervalKm,
+    int? intervalMonths,
+    String? notes,
+  });
+
+  Future<void> completeOrAdvanceReminder({
+    required String ownerId,
+    required ServiceReminder reminder,
+    required int currentOdometerKm,
+  });
+
+  Future<void> deleteReminder({
+    required String ownerId,
+    required String reminderId,
   });
 }

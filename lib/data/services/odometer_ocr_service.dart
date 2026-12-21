@@ -13,15 +13,15 @@ class OdometerScanOutcome {
     required this.savedImagePath,
     required this.rawText,
     required this.candidates,
+    this.receiptSuggestion = const ReceiptFuelSuggestion(),
   });
 
   final String savedImagePath;
   final String rawText;
   final List<OdometerCandidate> candidates;
+  final ReceiptFuelSuggestion receiptSuggestion;
 }
 
-/// Kadran fotoğrafını kamera veya galeriden alır, uygulamanın izole klasörüne
-/// güvenli UUID isimle kopyalar ve tamamen cihaz içinde (offline) ML Kit OCR çalıştırır.
 class OdometerOcrService {
   OdometerOcrService({ImagePicker? picker})
       : _picker = picker ?? ImagePicker();
@@ -48,6 +48,17 @@ class OdometerOcrService {
     );
   }
 
+  Future<String?> pickOnlyReceiptImage({required ImageSource source}) async {
+    final XFile? picked = await _picker.pickImage(
+      source: source,
+      maxWidth: 1920,
+      maxHeight: 1920,
+      imageQuality: 85,
+    );
+    if (picked == null) return null;
+    return _persistOdometerImage(picked.path);
+  }
+
   Future<OdometerScanOutcome> scanExistingImage(
     String imagePath, {
     int? minimumExpectedKm,
@@ -63,8 +74,6 @@ class OdometerOcrService {
       );
       recognizedRaw = recognized.text;
     } catch (_) {
-      // OCR desteklenmeyen simülatör/ortamda fotoğraf yine de kanıt olarak korunur,
-      // kullanıcı kilometreyi elle girebilir.
       recognizedRaw = '';
     } finally {
       await recognizer.close();
@@ -75,11 +84,14 @@ class OdometerOcrService {
       recognizedRaw,
       minimumExpectedKm: minimumExpectedKm,
     );
+    final ReceiptFuelSuggestion receipt =
+        OdometerOcrParser.extractReceiptSuggestion(recognizedRaw);
 
     return OdometerScanOutcome(
       savedImagePath: imagePath,
       rawText: recognizedRaw,
       candidates: candidates,
+      receiptSuggestion: receipt,
     );
   }
 

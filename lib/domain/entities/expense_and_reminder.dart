@@ -1,0 +1,291 @@
+import '../../core/formatters/tr_formatters.dart';
+
+enum ExpenseCategory {
+  maintenance('maintenance', 'Periyodik Bakım'),
+  repair('repair', 'Tamir & Parça'),
+  tire('tire', 'Lastik & Rot-Balans'),
+  inspection('inspection', 'TÜVTÜRK Muayene & Egzoz'),
+  mtv('mtv', 'MTV (Motorlu Taşıtlar Vergisi)'),
+  trafficInsurance('traffic_insurance', 'Zorunlu Trafik Sigortası'),
+  kasko('kasko', 'Kasko'),
+  toll('toll', 'HGS / Köprü / Otoyol'),
+  washParking('wash_parking', 'Otopark & Yıkama'),
+  other('other', 'Diğer Masraf');
+
+  const ExpenseCategory(this.code, this.label);
+
+  final String code;
+  final String label;
+
+  static ExpenseCategory fromCode(String? raw) {
+    for (final ExpenseCategory c in ExpenseCategory.values) {
+      if (c.code == raw) return c;
+    }
+    return ExpenseCategory.other;
+  }
+}
+
+class VehicleExpense {
+  const VehicleExpense({
+    required this.id,
+    required this.vehicleId,
+    required this.ownerId,
+    required this.category,
+    required this.title,
+    required this.amount,
+    required this.recordedAt,
+    required this.createdAt,
+    this.odometerKm,
+    this.notes,
+    this.receiptImagePath,
+  });
+
+  final String id;
+  final String vehicleId;
+  final String ownerId;
+  final ExpenseCategory category;
+  final String title;
+  final double amount;
+  final int? odometerKm;
+  final String? notes;
+  final String? receiptImagePath;
+  final DateTime recordedAt;
+  final DateTime createdAt;
+
+  factory VehicleExpense.fromMap(Map<String, Object?> map) {
+    final Object? kmRaw = map['odometer_km'] ?? map['odometerKm'];
+    return VehicleExpense(
+      id: map['id']! as String,
+      vehicleId: (map['vehicle_id'] ?? map['vehicleId'])! as String,
+      ownerId: (map['owner_id'] ?? map['ownerId'])! as String,
+      category: ExpenseCategory.fromCode(map['category'] as String?),
+      title: map['title']! as String,
+      amount: (map['amount']! as num).toDouble(),
+      odometerKm: kmRaw == null ? null : (kmRaw as num).toInt(),
+      notes: map['notes'] as String?,
+      receiptImagePath:
+          (map['receipt_image_path'] ?? map['receiptImagePath']) as String?,
+      recordedAt: DateTime.parse(
+        (map['recorded_at'] ?? map['recordedAt'])! as String,
+      ),
+      createdAt: DateTime.parse(
+        (map['created_at'] ?? map['createdAt'])! as String,
+      ),
+    );
+  }
+
+  Map<String, Object?> toJson() => <String, Object?>{
+        'id': id,
+        'vehicleId': vehicleId,
+        'ownerId': ownerId,
+        'category': category.code,
+        'title': title,
+        'amount': amount,
+        'odometerKm': odometerKm,
+        'notes': notes,
+        'receiptImagePath': receiptImagePath,
+        'recordedAt': recordedAt.toIso8601String(),
+        'createdAt': createdAt.toIso8601String(),
+      };
+}
+
+enum ReminderType {
+  periodicService(
+    'periodic_service',
+    'Periyodik Yağ & Filtre Bakımı',
+    defaultIntervalKm: 10000,
+    defaultIntervalMonths: 12,
+  ),
+  tuvturkInspection(
+    'tuvturk_inspection',
+    'TÜVTÜRK Araç Muayenesi',
+    defaultIntervalMonths: 24,
+  ),
+  trafficInsurance(
+    'traffic_insurance',
+    'Zorunlu Trafik Sigortası',
+    defaultIntervalMonths: 12,
+  ),
+  kasko(
+    'kasko',
+    'Kasko Yenileme',
+    defaultIntervalMonths: 12,
+  ),
+  mtv(
+    'mtv',
+    'MTV Taksit Ödemesi',
+    defaultIntervalMonths: 6,
+  ),
+  timingBelt(
+    'timing_belt',
+    'Triger & Ağır Bakım',
+    defaultIntervalKm: 90000,
+  ),
+  tireChange(
+    'tire_change',
+    'Lastik Değişimi / Kontrolü',
+    defaultIntervalMonths: 6,
+  ),
+  custom('custom', 'Özel Hatırlatıcı');
+
+  const ReminderType(
+    this.code,
+    this.label, {
+    this.defaultIntervalKm,
+    this.defaultIntervalMonths,
+  });
+
+  final String code;
+  final String label;
+  final int? defaultIntervalKm;
+  final int? defaultIntervalMonths;
+
+  static ReminderType fromCode(String? raw) {
+    for (final ReminderType t in ReminderType.values) {
+      if (t.code == raw) return t;
+    }
+    return ReminderType.custom;
+  }
+}
+
+class ReminderStatus {
+  const ReminderStatus({
+    required this.isOverdue,
+    required this.isDueSoon,
+    required this.summaryLabel,
+    this.remainingKm,
+    this.remainingDays,
+  });
+
+  final bool isOverdue;
+  final bool isDueSoon;
+  final String summaryLabel;
+  final int? remainingKm;
+  final int? remainingDays;
+}
+
+class ServiceReminder {
+  const ServiceReminder({
+    required this.id,
+    required this.vehicleId,
+    required this.ownerId,
+    required this.type,
+    required this.title,
+    required this.isCompleted,
+    required this.createdAt,
+    this.targetKm,
+    this.targetDate,
+    this.intervalKm,
+    this.intervalMonths,
+    this.notes,
+  });
+
+  final String id;
+  final String vehicleId;
+  final String ownerId;
+  final ReminderType type;
+  final String title;
+  final int? targetKm;
+  final DateTime? targetDate;
+  final int? intervalKm;
+  final int? intervalMonths;
+  final bool isCompleted;
+  final String? notes;
+  final DateTime createdAt;
+
+  factory ServiceReminder.fromMap(Map<String, Object?> map) {
+    final Object? tKm = map['target_km'] ?? map['targetKm'];
+    final Object? tDate = map['target_date'] ?? map['targetDate'];
+    final Object? iKm = map['interval_km'] ?? map['intervalKm'];
+    final Object? iMonths = map['interval_months'] ?? map['intervalMonths'];
+    final Object? comp = map['is_completed'] ?? map['isCompleted'];
+
+    return ServiceReminder(
+      id: map['id']! as String,
+      vehicleId: (map['vehicle_id'] ?? map['vehicleId'])! as String,
+      ownerId: (map['owner_id'] ?? map['ownerId'])! as String,
+      type: ReminderType.fromCode(map['type'] as String?),
+      title: map['title']! as String,
+      targetKm: tKm == null ? null : (tKm as num).toInt(),
+      targetDate: (tDate is String && tDate.isNotEmpty)
+          ? DateTime.tryParse(tDate)
+          : null,
+      intervalKm: iKm == null ? null : (iKm as num).toInt(),
+      intervalMonths: iMonths == null ? null : (iMonths as num).toInt(),
+      isCompleted: switch (comp) {
+        final bool b => b,
+        final num n => n != 0,
+        _ => false,
+      },
+      notes: map['notes'] as String?,
+      createdAt: DateTime.parse(
+        (map['created_at'] ?? map['createdAt'])! as String,
+      ),
+    );
+  }
+
+  ReminderStatus evaluate({
+    required int currentOdometerKm,
+    DateTime? referenceDate,
+  }) {
+    final DateTime now = referenceDate ?? DateTime.now();
+    final int? remKm =
+        targetKm != null ? (targetKm! - currentOdometerKm) : null;
+    final int? remDays = targetDate != null
+        ? DateTime(targetDate!.year, targetDate!.month, targetDate!.day)
+            .difference(DateTime(now.year, now.month, now.day))
+            .inDays
+        : null;
+
+    final bool overdueKm = remKm != null && remKm <= 0;
+    final bool overdueDays = remDays != null && remDays < 0;
+    final bool isOverdue = overdueKm || overdueDays;
+
+    final bool soonKm = remKm != null && remKm > 0 && remKm <= 1500;
+    final bool soonDays = remDays != null && remDays >= 0 && remDays <= 30;
+    final bool isDueSoon = !isOverdue && (soonKm || soonDays);
+
+    final List<String> parts = <String>[];
+    if (remKm != null) {
+      if (remKm < 0) {
+        parts.add('${TrFormatters.km(remKm.abs())} gecikti');
+      } else if (remKm == 0) {
+        parts.add('Hedef KM doldu');
+      } else {
+        parts.add('${TrFormatters.km(remKm)} kaldı');
+      }
+    }
+    if (remDays != null) {
+      if (remDays < 0) {
+        parts.add('${remDays.abs()} gün gecikti');
+      } else if (remDays == 0) {
+        parts.add('Bugün son gün');
+      } else {
+        parts.add('$remDays gün kaldı');
+      }
+    }
+
+    return ReminderStatus(
+      isOverdue: isOverdue,
+      isDueSoon: isDueSoon,
+      summaryLabel: parts.isEmpty ? 'Planlandı' : parts.join(' • '),
+      remainingKm: remKm,
+      remainingDays: remDays,
+    );
+  }
+
+  Map<String, Object?> toJson() => <String, Object?>{
+        'id': id,
+        'vehicleId': vehicleId,
+        'ownerId': ownerId,
+        'type': type.code,
+        'title': title,
+        'targetKm': targetKm,
+        'targetDate': targetDate?.toIso8601String(),
+        'intervalKm': intervalKm,
+        'intervalMonths': intervalMonths,
+        'isCompleted': isCompleted,
+        'notes': notes,
+        'createdAt': createdAt.toIso8601String(),
+      };
+}

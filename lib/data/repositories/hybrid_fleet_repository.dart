@@ -7,6 +7,7 @@ import 'package:uuid/uuid.dart';
 import '../../core/config/app_config.dart';
 import '../../core/validators/app_validators.dart';
 import '../../domain/entities/app_user.dart';
+import '../../domain/entities/expense_and_reminder.dart';
 import '../../domain/entities/fuel_entry.dart';
 import '../../domain/entities/vehicle.dart';
 import '../../domain/repositories/fleet_repository.dart';
@@ -83,7 +84,7 @@ class HybridFleetRepository implements FleetRepository {
     if (tankCapacityLiters != null &&
         (tankCapacityLiters < 5 || tankCapacityLiters > 2000)) {
       throw const AppException(
-        'Depo kapasitesi 5,00 L ile 2.000,00 L arasında olmalıdır.',
+        'Depo kapasitesi 5,00 ile 2.000,00 arasında olmalıdır.',
       );
     }
 
@@ -326,6 +327,7 @@ class HybridFleetRepository implements FleetRepository {
     required double totalCost,
     required bool isFullTank,
     required DateTime recordedAt,
+    String? fuelSubType,
     String? driverId,
     String? stationName,
     String? notes,
@@ -356,6 +358,7 @@ class HybridFleetRepository implements FleetRepository {
           'pricePerLiter': pricePerLiter,
           'totalCost': totalCost,
           'isFullTank': isFullTank,
+          'fuelSubType': fuelSubType,
           'stationName': cleanStation,
           'notes': cleanNotes,
           'odometerImageBase64': imageBase64,
@@ -372,6 +375,7 @@ class HybridFleetRepository implements FleetRepository {
         pricePerLiter: pricePerLiter,
         totalCost: totalCost,
         isFullTank: isFullTank,
+        fuelSubType: fuelSubType,
         stationName: cleanStation,
         notes: cleanNotes,
         odometerImagePath: odometerImagePath,
@@ -381,43 +385,16 @@ class HybridFleetRepository implements FleetRepository {
     }
 
     final Database db = await database.database;
-
-    // Kronolojik komşuları veritabanından sorgulayıp katı kilometre kontrolü uygula
-    final List<Map<String, Object?>> prevRows = await db.query(
-      'fuel_entries',
-      columns: <String>['odometer_km'],
-      where: 'owner_id = ? AND vehicle_id = ? AND recorded_at <= ?',
-      whereArgs: <Object?>[ownerId, vehicleId, isoDate],
-      orderBy: 'recorded_at DESC, odometer_km DESC',
-      limit: 1,
-    );
-    final int? prevKm = prevRows.isNotEmpty
-        ? (prevRows.first['odometer_km']! as num).toInt()
-        : null;
-
-    final List<Map<String, Object?>> nextRows = await db.query(
-      'fuel_entries',
-      columns: <String>['odometer_km'],
-      where: 'owner_id = ? AND vehicle_id = ? AND recorded_at > ?',
-      whereArgs: <Object?>[ownerId, vehicleId, isoDate],
-      orderBy: 'recorded_at ASC, odometer_km ASC',
-      limit: 1,
-    );
-    final int? nextKm = nextRows.isNotEmpty
-        ? (nextRows.first['odometer_km']! as num).toInt()
-        : null;
-
-    final FuelEntryValidationSummary check = AppValidators.validateFuelEntry(
+    await _validateChronologicalKm(
+      db: db,
+      ownerId: ownerId,
+      vehicleId: vehicleId,
+      isoDate: isoDate,
       odometerKm: odometerKm,
       liters: liters,
       pricePerLiter: pricePerLiter,
       totalCost: totalCost,
-      previousKm: prevKm,
-      nextKm: nextKm,
     );
-    if (!check.isValid) {
-      throw AppException(check.hardErrors.first);
-    }
 
     String? driverName;
     if (driverId != null && driverId.isNotEmpty) {
@@ -446,6 +423,7 @@ class HybridFleetRepository implements FleetRepository {
       'price_per_liter': pricePerLiter,
       'total_cost': totalCost,
       'is_full_tank': isFullTank ? 1 : 0,
+      'fuel_sub_type': fuelSubType,
       'station_name': cleanStation,
       'notes': cleanNotes,
       'odometer_image_path': odometerImagePath,
@@ -464,12 +442,154 @@ class HybridFleetRepository implements FleetRepository {
       pricePerLiter: pricePerLiter,
       totalCost: totalCost,
       isFullTank: isFullTank,
+      fuelSubType: fuelSubType,
       stationName: cleanStation,
       notes: cleanNotes,
       odometerImagePath: odometerImagePath,
       recordedAt: recordedAt,
       createdAt: now,
     );
+  }
+
+  @override
+  Future<void> updateFuelEntry({
+    required String ownerId,
+    required String entryId,
+    required String vehicleId,
+    required int odometerKm,
+    required double liters,
+    required double pricePerLiter,
+    required double totalCost,
+    required bool isFullTank,
+    required DateTime recordedAt,
+    String? fuelSubType,
+    String? driverId,
+    String? stationName,
+    String? notes,
+    String? odometerImagePath,
+  }) async {
+    final String isoDate = recordedAt.toIso8601String();
+    final String? cleanStation =
+        (stationName != null && stationName.trim().isNotEmpty)
+            ? stationName.trim()
+            : null;
+    final String? cleanNotes =
+        (notes != null && notes.trim().isNotEmpty) ? notes.trim() : null;
+
+    if (config.mode == DataBackendMode.remoteApi) {
+      await _remote.putJson(
+        '/fuel-entries/$entryId',
+        token: await _jwt(),
+        body: <String, Object?>{
+          'driverId': driverId,
+          'odometerKm': odometerKm,
+          'liters': liters,
+          'pricePerLiter': pricePerLiter,
+          'totalCost': totalCost,
+          'isFullTank': isFullTank,
+          'fuelSubType': fuelSubType,
+          'stationName': cleanStation,
+          'notes': cleanNotes,
+          'recordedAt': isoDate,
+        },
+      );
+      return;
+    }
+
+    final Database db = await database.database;
+    await _validateChronologicalKm(
+      db: db,
+      ownerId: ownerId,
+      vehicleId: vehicleId,
+      isoDate: isoDate,
+      odometerKm: odometerKm,
+      liters: liters,
+      pricePerLiter: pricePerLiter,
+      totalCost: totalCost,
+      excludeEntryId: entryId,
+    );
+
+    await db.update(
+      'fuel_entries',
+      <String, Object?>{
+        'driver_id': driverId,
+        'odometer_km': odometerKm,
+        'liters': liters,
+        'price_per_liter': pricePerLiter,
+        'total_cost': totalCost,
+        'is_full_tank': isFullTank ? 1 : 0,
+        'fuel_sub_type': fuelSubType,
+        'station_name': cleanStation,
+        'notes': cleanNotes,
+        'odometer_image_path': odometerImagePath,
+        'recorded_at': isoDate,
+      },
+      where: 'id = ? AND owner_id = ?',
+      whereArgs: <Object?>[entryId, ownerId],
+    );
+  }
+
+  Future<void> _validateChronologicalKm({
+    required Database db,
+    required String ownerId,
+    required String vehicleId,
+    required String isoDate,
+    required int odometerKm,
+    required double liters,
+    required double pricePerLiter,
+    required double totalCost,
+    String? excludeEntryId,
+  }) async {
+    final String excludeClause =
+        excludeEntryId != null ? 'AND id != ?' : '';
+
+    final List<Map<String, Object?>> prevRows = await db.query(
+      'fuel_entries',
+      columns: <String>['odometer_km'],
+      where:
+          'owner_id = ? AND vehicle_id = ? AND recorded_at <= ? $excludeClause',
+      whereArgs: <Object?>[
+        ownerId,
+        vehicleId,
+        isoDate,
+        ?excludeEntryId,
+      ],
+      orderBy: 'recorded_at DESC, odometer_km DESC',
+      limit: 1,
+    );
+    final int? prevKm = prevRows.isNotEmpty
+        ? (prevRows.first['odometer_km']! as num).toInt()
+        : null;
+
+    final List<Map<String, Object?>> nextRows = await db.query(
+      'fuel_entries',
+      columns: <String>['odometer_km'],
+      where:
+          'owner_id = ? AND vehicle_id = ? AND recorded_at > ? $excludeClause',
+      whereArgs: <Object?>[
+        ownerId,
+        vehicleId,
+        isoDate,
+        ?excludeEntryId,
+      ],
+      orderBy: 'recorded_at ASC, odometer_km ASC',
+      limit: 1,
+    );
+    final int? nextKm = nextRows.isNotEmpty
+        ? (nextRows.first['odometer_km']! as num).toInt()
+        : null;
+
+    final FuelEntryValidationSummary check = AppValidators.validateFuelEntry(
+      odometerKm: odometerKm,
+      liters: liters,
+      pricePerLiter: pricePerLiter,
+      totalCost: totalCost,
+      previousKm: prevKm,
+      nextKm: nextKm,
+    );
+    if (!check.isValid) {
+      throw AppException(check.hardErrors.first);
+    }
   }
 
   @override
@@ -487,6 +607,323 @@ class HybridFleetRepository implements FleetRepository {
       'fuel_entries',
       where: 'id = ? AND owner_id = ?',
       whereArgs: <Object?>[entryId, ownerId],
+    );
+  }
+
+  @override
+  Future<List<VehicleExpense>> listExpenses({
+    required String ownerId,
+    required String vehicleId,
+  }) async {
+    if (config.mode == DataBackendMode.remoteApi) {
+      final Map<String, Object?> res = await _remote.getJson(
+        '/expenses',
+        token: await _jwt(),
+        query: <String, String>{'vehicleId': vehicleId},
+      );
+      final List<Object?> raw =
+          (res['expenses'] as List<Object?>?) ?? const <Object?>[];
+      return raw
+          .whereType<Map<String, Object?>>()
+          .map(VehicleExpense.fromMap)
+          .toList(growable: false);
+    }
+
+    final Database db = await database.database;
+    final List<Map<String, Object?>> rows = await db.query(
+      'vehicle_expenses',
+      where: 'owner_id = ? AND vehicle_id = ?',
+      whereArgs: <Object?>[ownerId, vehicleId],
+      orderBy: 'recorded_at DESC',
+    );
+    return rows.map(VehicleExpense.fromMap).toList(growable: false);
+  }
+
+  @override
+  Future<VehicleExpense> addExpense({
+    required String ownerId,
+    required String vehicleId,
+    required ExpenseCategory category,
+    required String title,
+    required double amount,
+    required DateTime recordedAt,
+    int? odometerKm,
+    String? notes,
+    String? receiptImagePath,
+  }) async {
+    final String cleanTitle = title.trim().isEmpty
+        ? category.label
+        : title.trim();
+    if (amount < 1.0 || amount > 10000000.0) {
+      throw const AppException(
+        'Masraf tutarı 1,00 ₺ ile 10.000.000,00 ₺ arasında olmalıdır.',
+      );
+    }
+    final String? cleanNotes =
+        (notes != null && notes.trim().isNotEmpty) ? notes.trim() : null;
+
+    if (config.mode == DataBackendMode.remoteApi) {
+      final Map<String, Object?> res = await _remote.postJson(
+        '/expenses',
+        token: await _jwt(),
+        body: <String, Object?>{
+          'vehicleId': vehicleId,
+          'category': category.code,
+          'title': cleanTitle,
+          'amount': amount,
+          'odometerKm': odometerKm,
+          'notes': cleanNotes,
+          'recordedAt': recordedAt.toIso8601String(),
+        },
+      );
+      return VehicleExpense(
+        id: res['id']! as String,
+        vehicleId: vehicleId,
+        ownerId: ownerId,
+        category: category,
+        title: cleanTitle,
+        amount: amount,
+        odometerKm: odometerKm,
+        notes: cleanNotes,
+        receiptImagePath: receiptImagePath,
+        recordedAt: recordedAt,
+        createdAt: DateTime.now(),
+      );
+    }
+
+    final Database db = await database.database;
+    final String id = _uuid.v4();
+    final DateTime now = DateTime.now();
+
+    await db.insert('vehicle_expenses', <String, Object?>{
+      'id': id,
+      'vehicle_id': vehicleId,
+      'owner_id': ownerId,
+      'category': category.code,
+      'title': cleanTitle,
+      'amount': amount,
+      'odometer_km': odometerKm,
+      'notes': cleanNotes,
+      'receipt_image_path': receiptImagePath,
+      'recorded_at': recordedAt.toIso8601String(),
+      'created_at': now.toIso8601String(),
+    });
+
+    return VehicleExpense(
+      id: id,
+      vehicleId: vehicleId,
+      ownerId: ownerId,
+      category: category,
+      title: cleanTitle,
+      amount: amount,
+      odometerKm: odometerKm,
+      notes: cleanNotes,
+      receiptImagePath: receiptImagePath,
+      recordedAt: recordedAt,
+      createdAt: now,
+    );
+  }
+
+  @override
+  Future<void> deleteExpense({
+    required String ownerId,
+    required String expenseId,
+  }) async {
+    if (config.mode == DataBackendMode.remoteApi) {
+      await _remote.deleteJson('/expenses/$expenseId', token: await _jwt());
+      return;
+    }
+
+    final Database db = await database.database;
+    await db.delete(
+      'vehicle_expenses',
+      where: 'id = ? AND owner_id = ?',
+      whereArgs: <Object?>[expenseId, ownerId],
+    );
+  }
+
+  @override
+  Future<List<ServiceReminder>> listReminders({
+    required String ownerId,
+    required String vehicleId,
+  }) async {
+    if (config.mode == DataBackendMode.remoteApi) {
+      final Map<String, Object?> res = await _remote.getJson(
+        '/reminders',
+        token: await _jwt(),
+        query: <String, String>{'vehicleId': vehicleId},
+      );
+      final List<Object?> raw =
+          (res['reminders'] as List<Object?>?) ?? const <Object?>[];
+      return raw
+          .whereType<Map<String, Object?>>()
+          .map(ServiceReminder.fromMap)
+          .toList(growable: false);
+    }
+
+    final Database db = await database.database;
+    final List<Map<String, Object?>> rows = await db.query(
+      'service_reminders',
+      where: 'owner_id = ? AND vehicle_id = ?',
+      whereArgs: <Object?>[ownerId, vehicleId],
+      orderBy: 'is_completed ASC, created_at DESC',
+    );
+    return rows.map(ServiceReminder.fromMap).toList(growable: false);
+  }
+
+  @override
+  Future<ServiceReminder> addReminder({
+    required String ownerId,
+    required String vehicleId,
+    required ReminderType type,
+    required String title,
+    int? targetKm,
+    DateTime? targetDate,
+    int? intervalKm,
+    int? intervalMonths,
+    String? notes,
+  }) async {
+    final String cleanTitle = title.trim().isEmpty ? type.label : title.trim();
+    if (targetKm == null && targetDate == null) {
+      throw const AppException(
+        'En az bir hedef kilometre veya hedef tarih belirlemelisiniz.',
+      );
+    }
+    final String? cleanNotes =
+        (notes != null && notes.trim().isNotEmpty) ? notes.trim() : null;
+
+    if (config.mode == DataBackendMode.remoteApi) {
+      final Map<String, Object?> res = await _remote.postJson(
+        '/reminders',
+        token: await _jwt(),
+        body: <String, Object?>{
+          'vehicleId': vehicleId,
+          'type': type.code,
+          'title': cleanTitle,
+          'targetKm': targetKm,
+          'targetDate': targetDate?.toIso8601String(),
+          'intervalKm': intervalKm,
+          'intervalMonths': intervalMonths,
+          'notes': cleanNotes,
+        },
+      );
+      return ServiceReminder(
+        id: res['id']! as String,
+        vehicleId: vehicleId,
+        ownerId: ownerId,
+        type: type,
+        title: cleanTitle,
+        targetKm: targetKm,
+        targetDate: targetDate,
+        intervalKm: intervalKm,
+        intervalMonths: intervalMonths,
+        isCompleted: false,
+        notes: cleanNotes,
+        createdAt: DateTime.now(),
+      );
+    }
+
+    final Database db = await database.database;
+    final String id = _uuid.v4();
+    final DateTime now = DateTime.now();
+
+    await db.insert('service_reminders', <String, Object?>{
+      'id': id,
+      'vehicle_id': vehicleId,
+      'owner_id': ownerId,
+      'type': type.code,
+      'title': cleanTitle,
+      'target_km': targetKm,
+      'target_date': targetDate?.toIso8601String(),
+      'interval_km': intervalKm,
+      'interval_months': intervalMonths,
+      'is_completed': 0,
+      'notes': cleanNotes,
+      'created_at': now.toIso8601String(),
+    });
+
+    return ServiceReminder(
+      id: id,
+      vehicleId: vehicleId,
+      ownerId: ownerId,
+      type: type,
+      title: cleanTitle,
+      targetKm: targetKm,
+      targetDate: targetDate,
+      intervalKm: intervalKm,
+      intervalMonths: intervalMonths,
+      isCompleted: false,
+      notes: cleanNotes,
+      createdAt: now,
+    );
+  }
+
+  @override
+  Future<void> completeOrAdvanceReminder({
+    required String ownerId,
+    required ServiceReminder reminder,
+    required int currentOdometerKm,
+  }) async {
+    final Database db = await database.database;
+
+    final bool hasRecurring = (reminder.intervalKm != null &&
+            reminder.intervalKm! > 0) ||
+        (reminder.intervalMonths != null && reminder.intervalMonths! > 0);
+
+    if (hasRecurring) {
+      final int? nextKm = (reminder.intervalKm != null &&
+              reminder.intervalKm! > 0)
+          ? (currentOdometerKm + reminder.intervalKm!)
+          : reminder.targetKm;
+      final DateTime baseDate = reminder.targetDate != null &&
+              reminder.targetDate!.isAfter(DateTime.now())
+          ? reminder.targetDate!
+          : DateTime.now();
+      final DateTime? nextDate = (reminder.intervalMonths != null &&
+              reminder.intervalMonths! > 0)
+          ? DateTime(
+              baseDate.year,
+              baseDate.month + reminder.intervalMonths!,
+              baseDate.day,
+            )
+          : reminder.targetDate;
+
+      await db.update(
+        'service_reminders',
+        <String, Object?>{
+          'target_km': nextKm,
+          'target_date': nextDate?.toIso8601String(),
+          'is_completed': 0,
+        },
+        where: 'id = ? AND owner_id = ?',
+        whereArgs: <Object?>[reminder.id, ownerId],
+      );
+      return;
+    }
+
+    await db.update(
+      'service_reminders',
+      <String, Object?>{'is_completed': 1},
+      where: 'id = ? AND owner_id = ?',
+      whereArgs: <Object?>[reminder.id, ownerId],
+    );
+  }
+
+  @override
+  Future<void> deleteReminder({
+    required String ownerId,
+    required String reminderId,
+  }) async {
+    if (config.mode == DataBackendMode.remoteApi) {
+      await _remote.deleteJson('/reminders/$reminderId', token: await _jwt());
+      return;
+    }
+
+    final Database db = await database.database;
+    await db.delete(
+      'service_reminders',
+      where: 'id = ? AND owner_id = ?',
+      whereArgs: <Object?>[reminderId, ownerId],
     );
   }
 }

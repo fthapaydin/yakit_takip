@@ -10,6 +10,7 @@ class FuelEntry {
     required this.isFullTank,
     required this.recordedAt,
     required this.createdAt,
+    this.fuelSubType,
     this.driverId,
     this.driverName,
     this.stationName,
@@ -27,11 +28,21 @@ class FuelEntry {
   final double pricePerLiter;
   final double totalCost;
   final bool isFullTank;
+
+  /// Çift yakıtlı (LPG + Benzin) araçlarda o an alınan yakıt ('lpg' veya 'gasoline')
+  final String? fuelSubType;
   final String? stationName;
   final String? notes;
   final String? odometerImagePath;
   final DateTime recordedAt;
   final DateTime createdAt;
+
+  String? get fuelSubTypeLabel => switch (fuelSubType) {
+        'lpg' => 'LPG',
+        'gasoline' => 'Benzin',
+        'electric' => 'Elektrik',
+        _ => null,
+      };
 
   factory FuelEntry.fromMap(Map<String, Object?> map) {
     final Object? fullRaw = map['is_full_tank'] ?? map['isFullTank'];
@@ -52,6 +63,7 @@ class FuelEntry {
           ((map['price_per_liter'] ?? map['pricePerLiter'])! as num).toDouble(),
       totalCost: ((map['total_cost'] ?? map['totalCost'])! as num).toDouble(),
       isFullTank: fullTank,
+      fuelSubType: (map['fuel_sub_type'] ?? map['fuelSubType']) as String?,
       stationName: (map['station_name'] ?? map['stationName']) as String?,
       notes: map['notes'] as String?,
       odometerImagePath:
@@ -64,6 +76,25 @@ class FuelEntry {
       ),
     );
   }
+
+  Map<String, Object?> toJson() => <String, Object?>{
+        'id': id,
+        'vehicleId': vehicleId,
+        'ownerId': ownerId,
+        'driverId': driverId,
+        'driverName': driverName,
+        'odometerKm': odometerKm,
+        'liters': liters,
+        'pricePerLiter': pricePerLiter,
+        'totalCost': totalCost,
+        'isFullTank': isFullTank,
+        'fuelSubType': fuelSubType,
+        'stationName': stationName,
+        'notes': notes,
+        'odometerImagePath': odometerImagePath,
+        'recordedAt': recordedAt.toIso8601String(),
+        'createdAt': createdAt.toIso8601String(),
+      };
 }
 
 /// İki yakıt alımı arasındaki tüm fark ve verimlilik hesaplamalarını taşıyan model.
@@ -85,37 +116,17 @@ class AnalyzedFuelEntry {
   });
 
   final FuelEntry entry;
-
-  /// Aracın ilk yakıt/kadran kaydı mı? (Başlangıç referansı)
   final bool isBaseline;
-
   final int? previousOdometerKm;
-
-  /// Bir önceki kayıttan bu kayda kadar yapılan kilometre (km[n] - km[n-1])
   final int? distanceDeltaKm;
-
   final double? previousLiters;
-
-  /// Bir önceki yakıt alımına kıyasla alınan litre farkı (L[n] - L[n-1])
   final double? litersDelta;
-
   final double? previousCost;
-
-  /// Bir önceki yakıt alımına kıyasla ödenen tutar farkı (TL[n] - TL[n-1])
   final double? costDelta;
-
-  /// 100 km'de ortalama yakıt tüketimi (L/100 km)
   final double? consumptionPer100Km;
-
   final double? previousConsumptionPer100Km;
-
-  /// Bir önceki periyoda göre tüketim farkı (negatif ise tasarruf, pozitif ise artış)
   final double? consumptionDeltaPer100Km;
-
-  /// 1 km başına yakıt maliyeti (TL/km)
   final double? costPerKm;
-
-  /// Kısmi alımlar sonrası tam depoda birleştirilmiş hesaplama mı?
   final bool isAccumulatedPartialSpan;
 }
 
@@ -126,8 +137,10 @@ class VehicleFuelSummary {
     required this.totalTrackedDistanceKm,
     required this.totalLiters,
     required this.totalCost,
+    this.totalExpensesCost = 0,
     this.averageConsumptionPer100Km,
     this.averageCostPerKm,
+    this.totalOwnershipCostPerKm,
     this.latestAnalyzed,
   });
 
@@ -136,7 +149,13 @@ class VehicleFuelSummary {
   final int totalTrackedDistanceKm;
   final double totalLiters;
   final double totalCost;
+  final double totalExpensesCost;
   final double? averageConsumptionPer100Km;
   final double? averageCostPerKm;
+
+  /// Yakıt + Bakım/Sigorta/MTV dahil gerçek toplam km maliyeti (TCO)
+  final double? totalOwnershipCostPerKm;
   final AnalyzedFuelEntry? latestAnalyzed;
+
+  double get grandTotalCost => totalCost + totalExpensesCost;
 }

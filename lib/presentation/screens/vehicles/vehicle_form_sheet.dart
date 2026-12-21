@@ -138,19 +138,18 @@ class _VehicleFormSheetState extends ConsumerState<_VehicleFormSheet> {
                 ),
               ),
               const SizedBox(height: 6),
-              SegmentedButton<FuelType>(
-                segments: FuelType.values
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: FuelType.values
                     .map(
-                      (FuelType t) => ButtonSegment<FuelType>(
-                        value: t,
+                      (FuelType t) => ChoiceChip(
                         label: Text(t.label),
+                        selected: _fuelType == t,
+                        onSelected: (_) => setState(() => _fuelType = t),
                       ),
                     )
                     .toList(growable: false),
-                selected: <FuelType>{_fuelType},
-                onSelectionChanged: (Set<FuelType> next) {
-                  setState(() => _fuelType = next.first);
-                },
               ),
               const SizedBox(height: 12),
               Row(
