@@ -525,6 +525,48 @@ class _DashboardTab extends ConsumerWidget {
             ),
           ),
 
+          // ANA EKRAN SUİSTİMAL / ANOMALİ UYARI ŞERİDİ
+          if (summary.anomalyCount > 0) ...<Widget>[
+            const SizedBox(height: 12),
+            InkWell(
+              onTap: onSeeAllTap,
+              borderRadius: BorderRadius.circular(10),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 11,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.dangerSoft,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: AppColors.danger.withValues(alpha: 0.35),
+                  ),
+                ),
+                child: Row(
+                  children: <Widget>[
+                    const Icon(
+                      Icons.gpp_maybe_outlined,
+                      size: 19,
+                      color: AppColors.danger,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'Denetim Uyarısı: Kayıtlarda ${summary.anomalyCount} adet suistimal / tüketim anomalisi tespit edildi. İncelemek için dokunun.',
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.danger,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+
           // ANA EKRAN BAKIM / MUAYENE / SİGORTA KALAN KM & GÜN ŞERİDİ
           if (fleet.activeReminders.isNotEmpty) ...<Widget>[
             const SizedBox(height: 12),

@@ -262,7 +262,129 @@ class _ChartsSubView extends StatelessWidget {
         ),
         const SizedBox(height: 12),
 
-        // 4. SÜRÜCÜ / ŞOFÖR PERFORMANS ÖZETİ
+        // 4. ŞEHİR İÇİ vs UZUN YOL & UTTS / %20 KDV MUHASEBE KARTI
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                const Text(
+                  'Sürüş Koşulu Kıyaslaması & UTTS Vergi Özeti',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: _MiniInfoBox(
+                        title: 'Şehir İçi Ort.',
+                        value: fleet.summary.cityConsumptionPer100Km != null
+                            ? '${TrFormatters.decimal(fleet.summary.cityConsumptionPer100Km!)} $unit/100km'
+                            : 'Veri bekleniyor',
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: _MiniInfoBox(
+                        title: 'Uzun Yol Ort.',
+                        value: fleet.summary.highwayConsumptionPer100Km != null
+                            ? '${TrFormatters.decimal(fleet.summary.highwayConsumptionPer100Km!)} $unit/100km'
+                            : 'Veri bekleniyor',
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: AppColors.surfaceMuted.withValues(alpha: 0.6),
+                    borderRadius: BorderRadius.circular(9),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      const Text(
+                        'UTTS Doğrulanmış Ticari Gider & %20 KDV Özeti',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: <Widget>[
+                          const Text(
+                            'UTTS Toplam Fiş:',
+                            style: TextStyle(fontSize: 12.5),
+                          ),
+                          Text(
+                            TrFormatters.currency(
+                              fleet.summary.uttsVerifiedCost,
+                            ),
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 13,
+                              fontFeatures: AppTheme.tabularNums,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 3),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: <Widget>[
+                          const Text(
+                            'KDV Hariç Net Matrah:',
+                            style: TextStyle(fontSize: 12.5),
+                          ),
+                          Text(
+                            TrFormatters.currency(fleet.summary.uttsNetTaxBase),
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 13,
+                              fontFeatures: AppTheme.tabularNums,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 3),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: <Widget>[
+                          const Text(
+                            'İndirilebilir KDV (%20):',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.positive,
+                            ),
+                          ),
+                          Text(
+                            TrFormatters.currency(
+                              fleet.summary.uttsDeductibleVat,
+                            ),
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 13.5,
+                              color: AppColors.positive,
+                              fontFeatures: AppTheme.tabularNums,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+
+        // 5. SÜRÜCÜ / ŞOFÖR PERFORMANS ÖZETİ
         if (drivers.isNotEmpty)
           Card(
             child: Padding(
@@ -362,6 +484,16 @@ class _TripAndTankCalculatorSubViewState
   final TextEditingController _budgetCtrl =
       TextEditingController(text: '1.500,00');
   late final TextEditingController _tankCapCtrl;
+  final TextEditingController _priceDeltaCtrl =
+      TextEditingController(text: '2,15');
+  final TextEditingController _tripStartKmCtrl =
+      TextEditingController(text: '142.000');
+  final TextEditingController _tripEndKmCtrl =
+      TextEditingController(text: '142.650');
+  final TextEditingController _tripExtraExpenseCtrl =
+      TextEditingController(text: '420,00');
+  final TextEditingController _tripRevenueCtrl =
+      TextEditingController(text: '6.500,00');
 
   int _passengers = 1;
   double _currentTankPercent = 25;
@@ -391,6 +523,11 @@ class _TripAndTankCalculatorSubViewState
     _priceCtrl.dispose();
     _budgetCtrl.dispose();
     _tankCapCtrl.dispose();
+    _priceDeltaCtrl.dispose();
+    _tripStartKmCtrl.dispose();
+    _tripEndKmCtrl.dispose();
+    _tripExtraExpenseCtrl.dispose();
+    _tripRevenueCtrl.dispose();
     super.dispose();
   }
 
@@ -414,6 +551,23 @@ class _TripAndTankCalculatorSubViewState
     final double missingLiters =
         tankCap * ((100.0 - _currentTankPercent) / 100.0);
     final double fullFillCost = missingLiters * price;
+
+    final double expectedPriceDelta =
+        TrFormatters.parseDecimal(_priceDeltaCtrl.text) ?? 0;
+    final double hikeSavings = missingLiters * expectedPriceDelta;
+
+    final int tripStartKm =
+        TrFormatters.parseInteger(_tripStartKmCtrl.text) ?? 0;
+    final int tripEndKm = TrFormatters.parseInteger(_tripEndKmCtrl.text) ?? 0;
+    final int missionDistanceKm =
+        tripEndKm > tripStartKm ? (tripEndKm - tripStartKm) : 0;
+    final double missionFuelCost = ((missionDistanceKm * cons) / 100.0) * price;
+    final double missionExtra =
+        TrFormatters.parseDecimal(_tripExtraExpenseCtrl.text) ?? 0;
+    final double missionRevenue =
+        TrFormatters.parseDecimal(_tripRevenueCtrl.text) ?? 0;
+    final double missionNetProfit =
+        missionRevenue - (missionFuelCost + missionExtra);
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(18, 8, 18, 88),
@@ -725,6 +879,231 @@ class _TripAndTankCalculatorSubViewState
             ),
           ),
         ),
+        const SizedBox(height: 12),
+
+        // MOD 4: AKARYAKIT ZAM / İNDİRİM KUYRUK DEĞERİ SİMÜLATÖRÜ
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(15),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                const Text(
+                  '4. Zam Öncesi Kuyruğa Girmeye Değer Mi?',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Yukarıdaki depo doluluğuna göre boş kapasiteniz ${TrFormatters.liters(missingLiters)} olarak baz alınır.',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppColors.inkSecondary,
+                    fontFeatures: AppTheme.tabularNums,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: _priceDeltaCtrl,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  inputFormatters: [
+                    TrDecimalInputFormatter(maxIntegerDigits: 3),
+                  ],
+                  onChanged: (_) => setState(() {}),
+                  decoration: const InputDecoration(
+                    labelText: 'Beklenen Litre Başına Zam / İndirim Farkı',
+                    hintText: '2,15',
+                    suffixText: '₺/L',
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: hikeSavings >= 100
+                        ? AppColors.positiveSoft
+                        : AppColors.surfaceMuted,
+                    borderRadius: BorderRadius.circular(9),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: <Widget>[
+                      Expanded(
+                        child: Text(
+                          hikeSavings >= 100
+                              ? 'Şimdi doldurmaya değer (anlamlı fark):'
+                              : 'Fark düşük (uzun kuyruk beklemeye değmeyebilir):',
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      Text(
+                        TrFormatters.currency(hikeSavings),
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                          color: hikeSavings >= 100
+                              ? AppColors.positive
+                              : AppColors.ink,
+                          fontFeatures: AppTheme.tabularNums,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+
+        // MOD 5: SEFER / GÖREV NET KÂRLILIK HESAPLAYICI
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(15),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                const Text(
+                  '5. Sefer / Sevkiyat Net Maliyet ve Kâr Hesabı',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: TextField(
+                        controller: _tripStartKmCtrl,
+                        keyboardType: TextInputType.number,
+                        inputFormatters: [TrIntegerInputFormatter()],
+                        onChanged: (_) => setState(() {}),
+                        decoration: const InputDecoration(
+                          labelText: 'Sefer Başlangıç KM',
+                          suffixText: 'km',
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: TextField(
+                        controller: _tripEndKmCtrl,
+                        keyboardType: TextInputType.number,
+                        inputFormatters: [TrIntegerInputFormatter()],
+                        onChanged: (_) => setState(() {}),
+                        decoration: const InputDecoration(
+                          labelText: 'Sefer Bitiş KM',
+                          suffixText: 'km',
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: TextField(
+                        controller: _tripExtraExpenseCtrl,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        inputFormatters: [
+                          TrDecimalInputFormatter(maxIntegerDigits: 7),
+                        ],
+                        onChanged: (_) => setState(() {}),
+                        decoration: const InputDecoration(
+                          labelText: 'HGS / Köprü / Ek Gider',
+                          suffixText: '₺',
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: TextField(
+                        controller: _tripRevenueCtrl,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        inputFormatters: [
+                          TrDecimalInputFormatter(maxIntegerDigits: 7),
+                        ],
+                        onChanged: (_) => setState(() {}),
+                        decoration: const InputDecoration(
+                          labelText: 'Sefer Geliri (Varsa)',
+                          suffixText: '₺',
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: AppColors.slateDark,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Column(
+                    children: <Widget>[
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: <Widget>[
+                          Text(
+                            'Sefer Mesafesi: ${TrFormatters.km(missionDistanceKm)}',
+                            style: const TextStyle(
+                              color: Colors.white70,
+                              fontSize: 12.5,
+                              fontFeatures: AppTheme.tabularNums,
+                            ),
+                          ),
+                          Text(
+                            'Yakıt: ${TrFormatters.currency(missionFuelCost)}',
+                            style: const TextStyle(
+                              color: Colors.white70,
+                              fontSize: 12.5,
+                              fontFeatures: AppTheme.tabularNums,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: <Widget>[
+                          const Text(
+                            'Net Sefer Sonucu (Gelir - Tüm Giderler):',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          Text(
+                            TrFormatters.currency(
+                              missionNetProfit,
+                              showPlusSign: true,
+                            ),
+                            style: TextStyle(
+                              color: missionNetProfit >= 0
+                                  ? const Color(0xFF6EE7B7)
+                                  : const Color(0xFFFCA5A5),
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800,
+                              fontFeatures: AppTheme.tabularNums,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ],
     );
   }
@@ -915,6 +1294,46 @@ class _ExportImportSubViewState extends ConsumerState<_ExportImportSubView> {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _MiniInfoBox extends StatelessWidget {
+  const _MiniInfoBox({required this.title, required this.value});
+
+  final String title;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(11),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(
+            title,
+            style: const TextStyle(
+              fontSize: 11.5,
+              color: AppColors.inkSecondary,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            value,
+            style: const TextStyle(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w800,
+              fontFeatures: AppTheme.tabularNums,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

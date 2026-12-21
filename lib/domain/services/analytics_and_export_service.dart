@@ -290,11 +290,16 @@ class AnalyticsAndExportService {
   }) {
     final StringBuffer sb = StringBuffer();
     sb.writeln(
-      'Kayıt Türü;Tarih;Plaka;Sürücü;Kadran (km);Yapılan Yol (km);Yakıt Alt Türü;Miktar (${vehicle.fuelType.unitSymbol});Birim Fiyat (TL);Toplam Tutar (TL);Ort. Tüketim (${vehicle.fuelType.unitSymbol}/100km);KM Maliyeti (TL/km);İstasyon / Kategori;Not',
+      'Kayıt Türü;Tarih;Plaka;Sürücü;Kadran (km);Yapılan Yol (km);Sürüş Koşulu;UTTS Fişi;Yakıt Alt Türü;Miktar (${vehicle.fuelType.unitSymbol});Birim Fiyat (TL);Toplam Tutar (TL);KDV Hariç Matrah (TL);%20 KDV (TL);Ort. Tüketim (${vehicle.fuelType.unitSymbol}/100km);KM Maliyeti (TL/km);Anomali / Denetim;İstasyon / Kategori;Not',
     );
 
     for (final AnalyzedFuelEntry a in analyzedEntries) {
       final FuelEntry e = a.entry;
+      final double netBase = e.totalCost / 1.20;
+      final double vat20 = e.totalCost - netBase;
+      final String anomalySummary = a.anomalies.isEmpty
+          ? 'Temiz'
+          : a.anomalies.map((FuelAnomalyFlag f) => f.title).join(' | ');
       sb.writeln(
         <String>[
           'Yakıt Alımı',
@@ -305,14 +310,19 @@ class AnalyticsAndExportService {
           a.distanceDeltaKm != null
               ? TrFormatters.integer(a.distanceDeltaKm!)
               : '-',
+          e.drivingCondition.label,
+          e.isUttsVerified ? 'Evet (UTTS)' : 'Hayır',
           _csvSafe(e.fuelSubTypeLabel ?? vehicle.fuelType.label),
           TrFormatters.decimal(e.liters),
           TrFormatters.decimal(e.pricePerLiter),
           TrFormatters.decimal(e.totalCost),
+          TrFormatters.decimal(netBase),
+          TrFormatters.decimal(vat20),
           a.consumptionPer100Km != null
               ? TrFormatters.decimal(a.consumptionPer100Km!)
               : '-',
           a.costPerKm != null ? TrFormatters.decimal(a.costPerKm!) : '-',
+          _csvSafe(anomalySummary),
           _csvSafe(e.stationName ?? ''),
           _csvSafe(e.notes ?? ''),
         ].join(';'),
