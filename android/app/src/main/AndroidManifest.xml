@@ -3,7 +3,7 @@
     <uses-permission android:name="android.permission.CAMERA"/>
 
     <application
-        android:label="Yakıt Takip"
+        android:label="Kontak"
         android:allowBackup="false"
         android:fullBackupContent="false"
         android:name="${applicationName}"

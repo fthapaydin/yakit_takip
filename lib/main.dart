@@ -24,7 +24,7 @@ class YakitTakipApp extends ConsumerWidget {
     final ThemeMode themeMode = ref.watch(themeModeProvider);
 
     return MaterialApp(
-      title: 'Yakıt Takip',
+      title: 'Kontak',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
