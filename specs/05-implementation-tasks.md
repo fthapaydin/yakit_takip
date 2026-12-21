@@ -45,3 +45,12 @@ Her adım tamamlandığında derleme/test kontrolü yapılır ve `https://github
 - [x] **V4 Adım 2:** Veritabanı `v4` güncellemesi, `VehicleGloveboxProfile` modeli ve Garaj sekmesine Dijital Torpido + Lastik KM takip ekranının eklenmesi.
 - [x] **V4 Adım 3:** Fiyat/Plaka gizleme seçenekli "Doğrulanmış Araç & KM Ekspertiz Karnesi" oluşturucu ve önizleme/paylaşım ekranının eklenmesi.
 - [x] **V4 Adım 4:** Tüm v4 testlerinin doğrulanıp GitHub'a pushlanması.
+
+---
+
+## Faz 5 — "Kontak" Marka Kimliği, Logo ve Yalın UI Yeniden Tasarımı (`specs/09-kontak-brand-and-ui-redesign-spec.md`)
+
+- [x] **V5 Adım 1:** "Kontak" marka kimliği ve emülatör görsel denetim şartnamesinin yazılıp pushlanması.
+- [ ] **V5 Adım 2:** Minimalist kadran ibresi & yakıt damlası **Kontak** logosunun, Android/iOS uygulama ikonlarının ve `KontakTrackTabs` / dinamik koyu-açık tema sisteminin kurulup pushlanması.
+- [ ] **V5 Adım 3:** `Rapor` (eski Analiz) ekranının ve tüm ekranların fazla açıklamalardan arındırılarak, sıfır taşma ve insan işi otomotiv arayüzüyle yenilenip pushlanması.
+- [ ] **V5 Adım 4:** Canlı Android 15 emülatöründe açık/koyu tema görsel kontrolü, testlerin doğrulanması ve final GitHub push işlemi.
