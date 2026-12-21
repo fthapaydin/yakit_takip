@@ -36,3 +36,12 @@ Her adım tamamlandığında derleme/test kontrolü yapılır ve `https://github
 - [x] **V3 Adım 3:** Türkiye UTTS & %20 KDV Muhasebe Özeti, Zam/İndirim Kuyruk Simülatörü, Sefer Kârlılığı ve Şehir İçi / Uzun Yol tüketim ayrımının yazılıp pushlanması.
 - [x] **V3 Adım 4:** Backend `/api/v1/fuel-prices` CollectAPI/Dağıtıcı Proxy uç noktası ve mobil "Bölgemdeki En Ucuz Yakıt" karşılaştırma ekranının yazılıp pushlanması.
 - [x] **V3 Adım 5:** Tüm v3 birim, analiz ve entegrasyon testlerinin çalıştırılıp GitHub'a pushlanması.
+
+---
+
+## Faz 4 — Dijital Torpido, Lastik KM Sayacı & Ekspertiz Karnesi (`specs/08-v4-digital-glovebox-and-verified-resale-report-spec.md`)
+
+- [x] **V4 Adım 1:** Dijital Torpido, Lastik KM Sayacı ve Doğrulanmış Ekspertiz Karnesi şartnamesinin yazılıp pushlanması.
+- [ ] **V4 Adım 2:** Veritabanı `v4` güncellemesi, `VehicleGloveboxProfile` modeli ve Garaj sekmesine Dijital Torpido + Lastik KM takip ekranının eklenmesi.
+- [ ] **V4 Adım 3:** Fiyat/Plaka gizleme seçenekli "Doğrulanmış Araç & KM Ekspertiz Karnesi" oluşturucu ve önizleme/paylaşım ekranının eklenmesi.
+- [ ] **V4 Adım 4:** Tüm v4 testlerinin doğrulanıp GitHub'a pushlanması.
