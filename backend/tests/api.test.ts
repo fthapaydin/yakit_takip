@@ -1,0 +1,129 @@
+import assert from 'node:assert/strict';
+import type { AddressInfo } from 'node:net';
+import test from 'node:test';
+import { createApiServer } from '../src/app.ts';
+import { openDatabase } from '../src/db.ts';
+
+test('Güvenli Auth, Şifre Politikası, Şifremi Unuttum ve Kronolojik KM Doğrulaması', async () => {
+  const db = openDatabase(':memory:');
+  const server = createApiServer({
+    db,
+    jwtSecret: 'unit-test-super-secret-key-2026-yakit-takip',
+  });
+
+  await new Promise<void>((resolve) => server.listen(0, resolve));
+  const { port } = server.address() as AddressInfo;
+  const base = `http://127.0.0.1:${port}/api/v1`;
+
+  try {
+    // 1. Zayıf şifre reddedilmeli
+    const weakRes = await fetch(`${base}/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        fullName: 'Fatih Test',
+        email: 'fatih@test.com',
+        password: '12345678',
+      }),
+    });
+    assert.equal(weakRes.status, 400);
+
+    // 2. Güçlü şifre ile kayıt başarılı olmalı ve kurtarma anahtarı dönmeli
+    const regRes = await fetch(`${base}/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        fullName: 'Fatih Test',
+        email: 'fatih@test.com',
+        password: 'Guclu#Sifre94',
+      }),
+    });
+    assert.equal(regRes.status, 201);
+    const regData = (await regRes.json()) as {
+      token: string;
+      recoveryKey: string;
+    };
+    assert.ok(regData.token);
+    assert.ok(regData.recoveryKey);
+
+    // 3. Araç ekleme
+    const vehRes = await fetch(`${base}/vehicles`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${regData.token}`,
+      },
+      body: JSON.stringify({
+        name: 'Passat 2.0 TDI',
+        plate: '34 ABC 123',
+        fuelType: 'diesel',
+        initialKm: 140000,
+      }),
+    });
+    assert.equal(vehRes.status, 201);
+    const vehData = (await vehRes.json()) as { vehicle: { id: string } };
+
+    // 4. İlk yakıt kaydı (142.300 km)
+    const f1 = await fetch(`${base}/fuel-entries`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${regData.token}`,
+      },
+      body: JSON.stringify({
+        vehicleId: vehData.vehicle.id,
+        odometerKm: 142300,
+        liters: 45.0,
+        pricePerLiter: 46.5,
+        totalCost: 2092.5,
+        recordedAt: '2026-12-01T10:00:00.000Z',
+      }),
+    });
+    assert.equal(f1.status, 201);
+
+    // 5. Düşük kilometre (142.100 km) reddedilmeli
+    const fBad = await fetch(`${base}/fuel-entries`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${regData.token}`,
+      },
+      body: JSON.stringify({
+        vehicleId: vehData.vehicle.id,
+        odometerKm: 142100,
+        liters: 40.0,
+        pricePerLiter: 46.5,
+        totalCost: 1860.0,
+        recordedAt: '2026-12-10T10:00:00.000Z',
+      }),
+    });
+    assert.equal(fBad.status, 400);
+
+    // 6. Şifremi unuttum kurtarma anahtarı ile çalışmalı
+    const resetRes = await fetch(`${base}/auth/forgot-password`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: 'fatih@test.com',
+        recoveryKey: regData.recoveryKey,
+        newPassword: 'Yeni#Sifre2027',
+      }),
+    });
+    assert.equal(resetRes.status, 200);
+
+    // 7. Çıkış yapıldığında eski JWT iptal edilmeli
+    const outRes = await fetch(`${base}/auth/logout`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${regData.token}` },
+    });
+    assert.equal(outRes.status, 200);
+
+    const afterLogout = await fetch(`${base}/vehicles`, {
+      headers: { Authorization: `Bearer ${regData.token}` },
+    });
+    assert.equal(afterLogout.status, 401);
+  } finally {
+    server.close();
+    db.close();
+  }
+});

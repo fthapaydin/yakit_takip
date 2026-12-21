@@ -1,0 +1,79 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+
+export function openDatabase(dbFilePath: string): DatabaseSync {
+  if (dbFilePath !== ':memory:') {
+    const dir = path.dirname(dbFilePath);
+    fs.mkdirSync(dir, { recursive: true });
+  }
+
+  const db = new DatabaseSync(dbFilePath);
+  db.exec('PRAGMA journal_mode = WAL;');
+  db.exec('PRAGMA foreign_keys = ON;');
+
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS users (
+      id TEXT PRIMARY KEY,
+      full_name TEXT NOT NULL,
+      email TEXT NOT NULL UNIQUE,
+      password_hash TEXT NOT NULL,
+      recovery_hash TEXT NOT NULL,
+      failed_attempts INTEGER NOT NULL DEFAULT 0,
+      locked_until TEXT,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS revoked_tokens (
+      jti TEXT PRIMARY KEY,
+      expires_at INTEGER NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS vehicles (
+      id TEXT PRIMARY KEY,
+      owner_id TEXT NOT NULL,
+      name TEXT NOT NULL,
+      plate TEXT NOT NULL,
+      fuel_type TEXT NOT NULL,
+      initial_km INTEGER NOT NULL,
+      tank_capacity_liters REAL,
+      created_at TEXT NOT NULL,
+      FOREIGN KEY (owner_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS drivers (
+      id TEXT PRIMARY KEY,
+      owner_id TEXT NOT NULL,
+      full_name TEXT NOT NULL,
+      phone TEXT,
+      note TEXT,
+      created_at TEXT NOT NULL,
+      FOREIGN KEY (owner_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS fuel_entries (
+      id TEXT PRIMARY KEY,
+      vehicle_id TEXT NOT NULL,
+      owner_id TEXT NOT NULL,
+      driver_id TEXT,
+      odometer_km INTEGER NOT NULL,
+      liters REAL NOT NULL,
+      price_per_liter REAL NOT NULL,
+      total_cost REAL NOT NULL,
+      is_full_tank INTEGER NOT NULL DEFAULT 1,
+      station_name TEXT,
+      notes TEXT,
+      odometer_image_base64 TEXT,
+      recorded_at TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      FOREIGN KEY (vehicle_id) REFERENCES vehicles(id) ON DELETE CASCADE,
+      FOREIGN KEY (owner_id) REFERENCES users(id) ON DELETE CASCADE,
+      FOREIGN KEY (driver_id) REFERENCES drivers(id) ON DELETE SET NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_fuel_entries_vehicle_time
+      ON fuel_entries(vehicle_id, recorded_at ASC);
+  `);
+
+  return db;
+}

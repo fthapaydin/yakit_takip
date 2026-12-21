@@ -7,7 +7,7 @@ Her adım tamamlandığında derleme/test kontrolü yapılır ve `https://github
 - [x] **Adım 2 — Mobil Proje Kurulumu ve Çekirdek Katman (`core/`):**
   - Sadece `android` ve `ios` platformlarıyla Flutter projesinin oluşturulması.
   - `tr_TR` rakam/para/km biçimlendiricileri (`TrFormatters`), canlı `TrNumberInputFormatter`, şifre ve miktar doğrulayıcılarının (`Validators`) yazılması ve birim testleriyle doğrulanıp pushlanması.
-- [ ] **Adım 3 — Güvenli Backend Servisi (`backend/`):**
+- [x] **Adım 3 — Güvenli Backend Servisi (`backend/`):**
   - İleride büyümeye hazır TypeScript/Node.js güvenli REST API'nin (PBKDF2-SHA512 şifreleme, JWT, Rate Limit, Helmet, Auth & Araç & Yakıt uç noktaları ve doğrulama kuralları) oluşturulup pushlanması.
 - [ ] **Adım 4 — Kimlik Doğrulama ve Yerel/Uzak Güvenli Veri Katmanı:**
   - `FlutterSecureStorage` + `SQLite` ve `RemoteApi` uyumlu Repository katmanının kurulması.

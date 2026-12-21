@@ -1,0 +1,14 @@
+{
+  "name": "yakit-takip-backend",
+  "version": "1.0.0",
+  "description": "Yakıt ve Kadran Takip Güvenli REST API (PBKDF2-SHA512, JWT, Rate Limit, Kronolojik KM Doğrulama)",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node --no-warnings src/server.ts",
+    "test": "node --no-warnings --test tests/api.test.ts"
+  },
+  "engines": {
+    "node": ">=22.6.0"
+  }
+}
