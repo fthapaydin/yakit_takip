@@ -9,7 +9,7 @@ Her adım tamamlandığında derleme/test kontrolü yapılır ve `https://github
   - `tr_TR` rakam/para/km biçimlendiricileri (`TrFormatters`), canlı `TrNumberInputFormatter`, şifre ve miktar doğrulayıcılarının (`Validators`) yazılması ve birim testleriyle doğrulanıp pushlanması.
 - [x] **Adım 3 — Güvenli Backend Servisi (`backend/`):**
   - İleride büyümeye hazır TypeScript/Node.js güvenli REST API'nin (PBKDF2-SHA512 şifreleme, JWT, Rate Limit, Helmet, Auth & Araç & Yakıt uç noktaları ve doğrulama kuralları) oluşturulup pushlanması.
-- [ ] **Adım 4 — Kimlik Doğrulama ve Yerel/Uzak Güvenli Veri Katmanı:**
+- [x] **Adım 4 — Kimlik Doğrulama ve Yerel/Uzak Güvenli Veri Katmanı:**
   - `FlutterSecureStorage` + `SQLite` ve `RemoteApi` uyumlu Repository katmanının kurulması.
   - Kayıt Ol, Giriş Yap, Çıkış Yap, Şifremi Unuttum ve Şifre Değiştir akışlarının yazılıp pushlanması.
 - [ ] **Adım 5 — Kadran OCR, Araç/Şoför Yönetimi ve Yakıt/KM Farkı Motoru:**

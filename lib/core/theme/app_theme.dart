@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// "Yol Defteri" — Yapay zeka klişelerinden (mor/neon gradyanlar, parlak gölgeler)
 /// uzak, otomotiv kadranları ve temiz finans kayıtlarından ilham alan özgün tema.

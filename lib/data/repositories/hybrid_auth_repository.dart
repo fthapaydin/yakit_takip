@@ -1,0 +1,401 @@
+import 'dart:convert';
+import 'package:sqflite/sqflite.dart';
+import 'package:uuid/uuid.dart';
+
+import '../../core/config/app_config.dart';
+import '../../core/security/password_hasher.dart';
+import '../../core/validators/app_validators.dart';
+import '../../domain/entities/app_user.dart';
+import '../../domain/repositories/auth_repository.dart';
+import '../datasources/local/app_database.dart';
+import '../datasources/local/secure_session_vault.dart';
+import '../datasources/remote/remote_api_client.dart';
+
+class HybridAuthRepository implements AuthRepository {
+  HybridAuthRepository({
+    required this.database,
+    required this.sessionVault,
+    required this.config,
+    RemoteApiClient? remoteClient,
+    this.pbkdf2Iterations = PasswordHasher.defaultIterations,
+  }) : _remote = remoteClient ?? RemoteApiClient(baseUrl: config.apiBaseUrl);
+
+  static const String _keyActiveUserId = 'active_user_id';
+  static const String _keyRemoteJwt = 'remote_jwt_token';
+  static const String _keyRemoteUserJson = 'remote_user_cache';
+
+  final AppDatabase database;
+  final SessionVault sessionVault;
+  final AppConfig config;
+  final RemoteApiClient _remote;
+  final int pbkdf2Iterations;
+  final Uuid _uuid = const Uuid();
+
+  @override
+  Future<AppUser?> restoreSession() async {
+    if (config.mode == DataBackendMode.remoteApi) {
+      final String? jwt = await sessionVault.read(_keyRemoteJwt);
+      final String? cachedUser = await sessionVault.read(_keyRemoteUserJson);
+      if (jwt == null || cachedUser == null) return null;
+      try {
+        final Map<String, Object?> decoded =
+            jsonDecode(cachedUser) as Map<String, Object?>;
+        return AppUser.fromMap(decoded);
+      } catch (_) {
+        return null;
+      }
+    }
+
+    final String? userId = await sessionVault.read(_keyActiveUserId);
+    if (userId == null || userId.isEmpty) return null;
+
+    final Database db = await database.database;
+    final List<Map<String, Object?>> rows = await db.query(
+      'users',
+      where: 'id = ?',
+      whereArgs: <Object?>[userId],
+      limit: 1,
+    );
+    if (rows.isEmpty) {
+      await sessionVault.delete(_keyActiveUserId);
+      return null;
+    }
+    return AppUser.fromMap(rows.first);
+  }
+
+  @override
+  Future<AuthRegistrationOutcome> register({
+    required String fullName,
+    required String email,
+    required String password,
+  }) async {
+    final String cleanName = fullName.trim();
+    final String cleanEmail = email.trim().toLowerCase();
+
+    final String? nameErr = AppValidators.validateFullName(cleanName);
+    if (nameErr != null) throw AppException(nameErr);
+
+    final String? emailErr = AppValidators.validateEmail(cleanEmail);
+    if (emailErr != null) throw AppException(emailErr);
+
+    final String? pwErr =
+        AppValidators.validatePassword(password, email: cleanEmail);
+    if (pwErr != null) throw AppException(pwErr);
+
+    if (config.mode == DataBackendMode.remoteApi) {
+      final Map<String, Object?> res = await _remote.postJson(
+        '/auth/register',
+        body: <String, Object?>{
+          'fullName': cleanName,
+          'email': cleanEmail,
+          'password': password,
+        },
+      );
+      final Map<String, Object?> userMap =
+          res['user']! as Map<String, Object?>;
+      final String token = res['token']! as String;
+      final String recoveryKey = res['recoveryKey']! as String;
+      final AppUser user = AppUser.fromMap(userMap);
+
+      await sessionVault.write(_keyRemoteJwt, token);
+      await sessionVault.write(_keyRemoteUserJson, jsonEncode(userMap));
+      return AuthRegistrationOutcome(user: user, recoveryKey: recoveryKey);
+    }
+
+    final Database db = await database.database;
+    final List<Map<String, Object?>> existing = await db.query(
+      'users',
+      columns: <String>['id'],
+      where: 'email = ?',
+      whereArgs: <Object?>[cleanEmail],
+      limit: 1,
+    );
+    if (existing.isNotEmpty) {
+      throw const AppException(
+        'Bu e-posta adresi ile kayıtlı bir hesap zaten bulunuyor.',
+      );
+    }
+
+    final String id = _uuid.v4();
+    final String recoveryKey = PasswordHasher.generateRecoveryKey();
+    final String passwordHash = PasswordHasher.hashSecret(
+      password,
+      salt: PasswordHasher.generateSalt(),
+      iterations: pbkdf2Iterations,
+    );
+    final String recoveryHash = PasswordHasher.hashSecret(
+      PasswordHasher.normalizeRecoveryKey(recoveryKey),
+      salt: PasswordHasher.generateSalt(),
+      iterations: pbkdf2Iterations,
+    );
+    final DateTime now = DateTime.now();
+
+    await db.insert('users', <String, Object?>{
+      'id': id,
+      'full_name': cleanName,
+      'email': cleanEmail,
+      'password_hash': passwordHash,
+      'recovery_hash': recoveryHash,
+      'failed_attempts': 0,
+      'locked_until': null,
+      'created_at': now.toIso8601String(),
+    });
+
+    await sessionVault.write(_keyActiveUserId, id);
+
+    final AppUser user = AppUser(
+      id: id,
+      fullName: cleanName,
+      email: cleanEmail,
+      createdAt: now,
+    );
+    return AuthRegistrationOutcome(user: user, recoveryKey: recoveryKey);
+  }
+
+  @override
+  Future<AppUser> signIn({
+    required String email,
+    required String password,
+  }) async {
+    final String cleanEmail = email.trim().toLowerCase();
+    final String? emailErr = AppValidators.validateEmail(cleanEmail);
+    if (emailErr != null) throw AppException(emailErr);
+    if (password.isEmpty) {
+      throw const AppException('Şifrenizi giriniz.');
+    }
+
+    if (config.mode == DataBackendMode.remoteApi) {
+      final Map<String, Object?> res = await _remote.postJson(
+        '/auth/login',
+        body: <String, Object?>{
+          'email': cleanEmail,
+          'password': password,
+        },
+      );
+      final Map<String, Object?> userMap =
+          res['user']! as Map<String, Object?>;
+      final String token = res['token']! as String;
+      await sessionVault.write(_keyRemoteJwt, token);
+      await sessionVault.write(_keyRemoteUserJson, jsonEncode(userMap));
+      return AppUser.fromMap(userMap);
+    }
+
+    final Database db = await database.database;
+    final List<Map<String, Object?>> rows = await db.query(
+      'users',
+      where: 'email = ?',
+      whereArgs: <Object?>[cleanEmail],
+      limit: 1,
+    );
+
+    if (rows.isEmpty) {
+      throw const AppException('E-posta adresi veya şifre hatalı.');
+    }
+
+    final Map<String, Object?> row = rows.first;
+    final String? lockedUntilRaw = row['locked_until'] as String?;
+    if (lockedUntilRaw != null) {
+      final DateTime lockedUntil = DateTime.parse(lockedUntilRaw);
+      if (lockedUntil.isAfter(DateTime.now())) {
+        final int remainingSec =
+            lockedUntil.difference(DateTime.now()).inSeconds;
+        final int mins = (remainingSec / 60).ceil();
+        throw AppException(
+          'Çok sayıda hatalı giriş denemesi yapıldı. Lütfen $mins dakika sonra tekrar deneyiniz.',
+        );
+      }
+    }
+
+    final String storedHash = row['password_hash']! as String;
+    final bool verified = PasswordHasher.verifySecret(password, storedHash);
+    if (!verified) {
+      final int attempts = ((row['failed_attempts'] as int?) ?? 0) + 1;
+      String? nextLock;
+      if (attempts >= AppConfig.maxFailedLoginAttempts) {
+        nextLock =
+            DateTime.now().add(AppConfig.lockoutDuration).toIso8601String();
+      }
+      await db.update(
+        'users',
+        <String, Object?>{
+          'failed_attempts': attempts,
+          'locked_until': nextLock,
+        },
+        where: 'id = ?',
+        whereArgs: <Object?>[row['id']],
+      );
+      throw const AppException('E-posta adresi veya şifre hatalı.');
+    }
+
+    await db.update(
+      'users',
+      <String, Object?>{
+        'failed_attempts': 0,
+        'locked_until': null,
+      },
+      where: 'id = ?',
+      whereArgs: <Object?>[row['id']],
+    );
+
+    final AppUser user = AppUser.fromMap(row);
+    await sessionVault.write(_keyActiveUserId, user.id);
+    return user;
+  }
+
+  @override
+  Future<void> resetPasswordWithRecoveryKey({
+    required String email,
+    required String recoveryKey,
+    required String newPassword,
+  }) async {
+    final String cleanEmail = email.trim().toLowerCase();
+    final String? emailErr = AppValidators.validateEmail(cleanEmail);
+    if (emailErr != null) throw AppException(emailErr);
+
+    final String normalizedKey =
+        PasswordHasher.normalizeRecoveryKey(recoveryKey);
+    if (normalizedKey.length < 10) {
+      throw const AppException(
+        'Kayıt sırasında verilen 12 haneli kurtarma anahtarını eksiksiz giriniz.',
+      );
+    }
+
+    final String? pwErr =
+        AppValidators.validatePassword(newPassword, email: cleanEmail);
+    if (pwErr != null) throw AppException(pwErr);
+
+    if (config.mode == DataBackendMode.remoteApi) {
+      await _remote.postJson(
+        '/auth/forgot-password',
+        body: <String, Object?>{
+          'email': cleanEmail,
+          'recoveryKey': normalizedKey,
+          'newPassword': newPassword,
+        },
+      );
+      return;
+    }
+
+    final Database db = await database.database;
+    final List<Map<String, Object?>> rows = await db.query(
+      'users',
+      where: 'email = ?',
+      whereArgs: <Object?>[cleanEmail],
+      limit: 1,
+    );
+    if (rows.isEmpty) {
+      throw const AppException(
+        'E-posta adresi veya kurtarma anahtarı doğrulanamadı.',
+      );
+    }
+
+    final Map<String, Object?> row = rows.first;
+    final String storedRecoveryHash = row['recovery_hash']! as String;
+    if (!PasswordHasher.verifySecret(normalizedKey, storedRecoveryHash)) {
+      throw const AppException(
+        'E-posta adresi veya kurtarma anahtarı doğrulanamadı.',
+      );
+    }
+
+    final String nextPasswordHash = PasswordHasher.hashSecret(
+      newPassword,
+      salt: PasswordHasher.generateSalt(),
+      iterations: pbkdf2Iterations,
+    );
+
+    await db.update(
+      'users',
+      <String, Object?>{
+        'password_hash': nextPasswordHash,
+        'failed_attempts': 0,
+        'locked_until': null,
+      },
+      where: 'id = ?',
+      whereArgs: <Object?>[row['id']],
+    );
+  }
+
+  @override
+  Future<void> changePassword({
+    required String userId,
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    if (config.mode == DataBackendMode.remoteApi) {
+      final String? token = await sessionVault.read(_keyRemoteJwt);
+      await _remote.postJson(
+        '/auth/change-password',
+        token: token,
+        body: <String, Object?>{
+          'currentPassword': currentPassword,
+          'newPassword': newPassword,
+        },
+      );
+      return;
+    }
+
+    final Database db = await database.database;
+    final List<Map<String, Object?>> rows = await db.query(
+      'users',
+      where: 'id = ?',
+      whereArgs: <Object?>[userId],
+      limit: 1,
+    );
+    if (rows.isEmpty) {
+      throw const AppException('Kullanıcı hesabı bulunamadı.');
+    }
+
+    final Map<String, Object?> row = rows.first;
+    final String email = row['email']! as String;
+    final String storedHash = row['password_hash']! as String;
+
+    if (!PasswordHasher.verifySecret(currentPassword, storedHash)) {
+      throw const AppException('Mevcut şifreniz hatalı.');
+    }
+
+    final String? pwErr =
+        AppValidators.validatePassword(newPassword, email: email);
+    if (pwErr != null) throw AppException(pwErr);
+
+    if (currentPassword == newPassword) {
+      throw const AppException(
+        'Yeni şifreniz mevcut şifrenizle aynı olamaz.',
+      );
+    }
+
+    final String nextHash = PasswordHasher.hashSecret(
+      newPassword,
+      salt: PasswordHasher.generateSalt(),
+      iterations: pbkdf2Iterations,
+    );
+    await db.update(
+      'users',
+      <String, Object?>{'password_hash': nextHash},
+      where: 'id = ?',
+      whereArgs: <Object?>[userId],
+    );
+  }
+
+  @override
+  Future<void> signOut() async {
+    if (config.mode == DataBackendMode.remoteApi) {
+      final String? token = await sessionVault.read(_keyRemoteJwt);
+      if (token != null) {
+        try {
+          await _remote.postJson(
+            '/auth/logout',
+            token: token,
+            body: const <String, Object?>{},
+          );
+        } catch (_) {
+          // Ağ çevrimdışı olsa bile cihaz üzerindeki jetonu temizle
+        }
+      }
+      await sessionVault.delete(_keyRemoteJwt);
+      await sessionVault.delete(_keyRemoteUserJson);
+      return;
+    }
+
+    await sessionVault.delete(_keyActiveUserId);
+  }
+}
