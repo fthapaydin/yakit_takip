@@ -7,6 +7,7 @@ import '../../domain/entities/expense_and_reminder.dart';
 import '../../domain/entities/fuel_entry.dart';
 import '../../domain/entities/vehicle.dart';
 import '../../domain/repositories/fleet_repository.dart';
+import '../../domain/services/analytics_and_export_service.dart';
 import '../../domain/services/fuel_analysis_engine.dart';
 import 'auth_provider.dart';
 
@@ -419,6 +420,54 @@ class FleetController extends Notifier<FleetState> {
           reminderId: reminderId,
         );
     await refreshAll();
+  }
+
+  /// Dış CSV metninden yakıt kayıtlarını mükerrer kilometreleri atlayarak topluca içe aktarır.
+  Future<int> importFuelCsv(String rawCsv) async {
+    final AppUser? user = _currentUser;
+    final Vehicle? vehicle = state.selectedVehicle;
+    if (user == null || vehicle == null) {
+      throw const AppException('Önce bir araç seçmelisiniz.');
+    }
+
+    final List<ImportedFuelRow> parsed =
+        AnalyticsAndExportService.parseExternalCsv(rawCsv);
+    if (parsed.isEmpty) {
+      throw const AppException(
+        'Geçerli CSV satırı bulunamadı. Örnek format: 2026-12-01;142300;45,00;46,50;2092,50;Opet',
+      );
+    }
+
+    final Set<int> existingKms =
+        state.entries.map((FuelEntry e) => e.odometerKm).toSet();
+    final FleetRepository repo = ref.read(fleetRepositoryProvider);
+    int importedCount = 0;
+
+    for (final ImportedFuelRow row in parsed) {
+      if (existingKms.contains(row.odometerKm)) {
+        continue;
+      }
+      try {
+        await repo.addFuelEntry(
+          ownerId: user.id,
+          vehicleId: vehicle.id,
+          odometerKm: row.odometerKm,
+          liters: row.liters,
+          pricePerLiter: row.pricePerLiter,
+          totalCost: row.totalCost,
+          isFullTank: true,
+          recordedAt: row.recordedAt,
+          stationName: row.stationName,
+        );
+        existingKms.add(row.odometerKm);
+        importedCount++;
+      } catch (_) {
+        // Kronolojik sıraya uymayan satırı güvenli biçimde atla
+      }
+    }
+
+    await refreshAll(preferredVehicleId: vehicle.id);
+    return importedCount;
   }
 }
 
