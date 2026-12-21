@@ -64,11 +64,31 @@ class FuelEntryCard extends StatelessWidget {
                           fg: AppColors.slateDark,
                         ),
                       if (!entry.isFullTank)
-                        const _SmallTag(
-                          icon: Icons.opacity,
-                          label: 'Kısmi Alım',
+                        _SmallTag(
+                          icon: entry.isReserveLightOn
+                              ? Icons.lightbulb_outline
+                              : Icons.opacity,
+                          label: analyzed.isReserveToReserveCalc
+                              ? 'Işık → Işık Kesin Hesap'
+                              : entry.isReserveLightOn
+                                  ? 'Yakıt Işığı Referansı'
+                                  : 'Kısmi Alım',
                           bg: AppColors.fuelAmberSoft,
                           fg: AppColors.fuelAmber,
+                        ),
+                      if (entry.isUttsVerified)
+                        const _SmallTag(
+                          icon: Icons.verified_outlined,
+                          label: 'UTTS',
+                          bg: AppColors.positiveSoft,
+                          fg: AppColors.positive,
+                        ),
+                      if (entry.drivingCondition != DrivingCondition.mixed)
+                        _SmallTag(
+                          icon: Icons.route_outlined,
+                          label: entry.drivingCondition.label,
+                          bg: AppColors.surfaceMuted,
+                          fg: AppColors.inkSecondary,
                         ),
                     ],
                   ),
@@ -295,6 +315,71 @@ class FuelEntryCard extends StatelessWidget {
               _ConsumptionDeltaBanner(
                 delta: analyzed.consumptionDeltaPer100Km!,
                 isAccumulated: analyzed.isAccumulatedPartialSpan,
+              ),
+            ],
+
+            // Suistimal & Anomali Dedektörü Uyarıları
+            if (analyzed.anomalies.isNotEmpty) ...<Widget>[
+              const SizedBox(height: 10),
+              ...analyzed.anomalies.map(
+                (FuelAnomalyFlag flag) => Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: flag.severity == AnomalySeverity.critical
+                          ? AppColors.dangerSoft
+                          : AppColors.fuelAmberSoft,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: (flag.severity == AnomalySeverity.critical
+                                ? AppColors.danger
+                                : AppColors.fuelAmber)
+                            .withValues(alpha: 0.35),
+                      ),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Icon(
+                          Icons.gpp_maybe_outlined,
+                          size: 17,
+                          color: flag.severity == AnomalySeverity.critical
+                              ? AppColors.danger
+                              : AppColors.fuelAmber,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: <Widget>[
+                              Text(
+                                flag.title,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w800,
+                                  color:
+                                      flag.severity == AnomalySeverity.critical
+                                          ? AppColors.danger
+                                          : AppColors.fuelAmber,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                flag.detail,
+                                style: const TextStyle(
+                                  fontSize: 11.5,
+                                  color: AppColors.ink,
+                                  height: 1.35,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ),
             ],
 

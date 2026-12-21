@@ -1,3 +1,37 @@
+enum DrivingCondition {
+  mixed('mixed', 'Karma'),
+  city('city', 'Şehir İçi'),
+  highway('highway', 'Uzun Yol');
+
+  const DrivingCondition(this.code, this.label);
+
+  final String code;
+  final String label;
+
+  static DrivingCondition fromCode(String? raw) {
+    for (final DrivingCondition c in DrivingCondition.values) {
+      if (c.code == raw) return c;
+    }
+    return DrivingCondition.mixed;
+  }
+}
+
+enum AnomalySeverity { warning, critical }
+
+class FuelAnomalyFlag {
+  const FuelAnomalyFlag({
+    required this.code,
+    required this.title,
+    required this.detail,
+    required this.severity,
+  });
+
+  final String code;
+  final String title;
+  final String detail;
+  final AnomalySeverity severity;
+}
+
 class FuelEntry {
   const FuelEntry({
     required this.id,
@@ -10,6 +44,10 @@ class FuelEntry {
     required this.isFullTank,
     required this.recordedAt,
     required this.createdAt,
+    this.isReserveLightOn = false,
+    this.isUttsVerified = false,
+    this.drivingCondition = DrivingCondition.mixed,
+    this.imageCapturedAt,
     this.fuelSubType,
     this.driverId,
     this.driverName,
@@ -29,7 +67,18 @@ class FuelEntry {
   final double totalCost;
   final bool isFullTank;
 
-  /// Çift yakıtlı (LPG + Benzin) araçlarda o an alınan yakıt ('lpg' veya 'gasoline')
+  /// Depo fullenmeden "Yakıt Işığı Yandığında" alındı mı? (Işık->Işık kesin tüketim referansı)
+  final bool isReserveLightOn;
+
+  /// UTTS (Ulusal Taşıt Tanıma Sistemi) doğrulanmış vergi/gider fişi mi?
+  final bool isUttsVerified;
+
+  /// Sürüş koşulu: Şehir İçi / Uzun Yol / Karma
+  final DrivingCondition drivingCondition;
+
+  /// Yüklenen kadran/fiş fotoğrafının EXIF / dosya çekim zamanı (eski görsel kontrolü için)
+  final DateTime? imageCapturedAt;
+
   final String? fuelSubType;
   final String? stationName;
   final String? notes;
@@ -44,13 +93,17 @@ class FuelEntry {
         _ => null,
       };
 
-  factory FuelEntry.fromMap(Map<String, Object?> map) {
-    final Object? fullRaw = map['is_full_tank'] ?? map['isFullTank'];
-    final bool fullTank = switch (fullRaw) {
+  static bool _parseBool(Object? raw, {bool fallback = false}) {
+    return switch (raw) {
       final bool b => b,
       final num n => n != 0,
-      _ => true,
+      _ => fallback,
     };
+  }
+
+  factory FuelEntry.fromMap(Map<String, Object?> map) {
+    final Object? capAtRaw =
+        map['image_captured_at'] ?? map['imageCapturedAt'];
     return FuelEntry(
       id: map['id']! as String,
       vehicleId: (map['vehicle_id'] ?? map['vehicleId'])! as String,
@@ -62,7 +115,22 @@ class FuelEntry {
       pricePerLiter:
           ((map['price_per_liter'] ?? map['pricePerLiter'])! as num).toDouble(),
       totalCost: ((map['total_cost'] ?? map['totalCost'])! as num).toDouble(),
-      isFullTank: fullTank,
+      isFullTank: _parseBool(
+        map['is_full_tank'] ?? map['isFullTank'],
+        fallback: true,
+      ),
+      isReserveLightOn: _parseBool(
+        map['is_reserve_light'] ?? map['isReserveLightOn'],
+      ),
+      isUttsVerified: _parseBool(
+        map['is_utts_verified'] ?? map['isUttsVerified'],
+      ),
+      drivingCondition: DrivingCondition.fromCode(
+        (map['driving_condition'] ?? map['drivingCondition']) as String?,
+      ),
+      imageCapturedAt: (capAtRaw is String && capAtRaw.isNotEmpty)
+          ? DateTime.tryParse(capAtRaw)
+          : null,
       fuelSubType: (map['fuel_sub_type'] ?? map['fuelSubType']) as String?,
       stationName: (map['station_name'] ?? map['stationName']) as String?,
       notes: map['notes'] as String?,
@@ -88,6 +156,10 @@ class FuelEntry {
         'pricePerLiter': pricePerLiter,
         'totalCost': totalCost,
         'isFullTank': isFullTank,
+        'isReserveLightOn': isReserveLightOn,
+        'isUttsVerified': isUttsVerified,
+        'drivingCondition': drivingCondition.code,
+        'imageCapturedAt': imageCapturedAt?.toIso8601String(),
         'fuelSubType': fuelSubType,
         'stationName': stationName,
         'notes': notes,
@@ -97,7 +169,6 @@ class FuelEntry {
       };
 }
 
-/// İki yakıt alımı arasındaki tüm fark ve verimlilik hesaplamalarını taşıyan model.
 class AnalyzedFuelEntry {
   const AnalyzedFuelEntry({
     required this.entry,
@@ -113,6 +184,8 @@ class AnalyzedFuelEntry {
     this.consumptionDeltaPer100Km,
     this.costPerKm,
     this.isAccumulatedPartialSpan = false,
+    this.isReserveToReserveCalc = false,
+    this.anomalies = const <FuelAnomalyFlag>[],
   });
 
   final FuelEntry entry;
@@ -128,6 +201,12 @@ class AnalyzedFuelEntry {
   final double? consumptionDeltaPer100Km;
   final double? costPerKm;
   final bool isAccumulatedPartialSpan;
+
+  /// Depoyu fullemeden iki "Yakıt Işığı Yandı" noktası arasındaki kesin hesap mı?
+  final bool isReserveToReserveCalc;
+
+  /// Suistimal, eski fotoğraf veya mekanik anomali uyarıları
+  final List<FuelAnomalyFlag> anomalies;
 }
 
 class VehicleFuelSummary {
@@ -138,7 +217,11 @@ class VehicleFuelSummary {
     required this.totalLiters,
     required this.totalCost,
     this.totalExpensesCost = 0,
+    this.uttsVerifiedCost = 0,
+    this.anomalyCount = 0,
     this.averageConsumptionPer100Km,
+    this.cityConsumptionPer100Km,
+    this.highwayConsumptionPer100Km,
     this.averageCostPerKm,
     this.totalOwnershipCostPerKm,
     this.latestAnalyzed,
@@ -150,12 +233,20 @@ class VehicleFuelSummary {
   final double totalLiters;
   final double totalCost;
   final double totalExpensesCost;
+  final double uttsVerifiedCost;
+  final int anomalyCount;
   final double? averageConsumptionPer100Km;
+  final double? cityConsumptionPer100Km;
+  final double? highwayConsumptionPer100Km;
   final double? averageCostPerKm;
-
-  /// Yakıt + Bakım/Sigorta/MTV dahil gerçek toplam km maliyeti (TCO)
   final double? totalOwnershipCostPerKm;
   final AnalyzedFuelEntry? latestAnalyzed;
 
   double get grandTotalCost => totalCost + totalExpensesCost;
+
+  /// Türkiye akaryakıt %20 KDV içinden KDV Hariç Net Matrah (UTTS onaylı fişler)
+  double get uttsNetTaxBase => uttsVerifiedCost / 1.20;
+
+  /// İndirilebilir %20 KDV tutarı
+  double get uttsDeductibleVat => uttsVerifiedCost - uttsNetTaxBase;
 }

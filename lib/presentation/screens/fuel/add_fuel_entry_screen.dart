@@ -46,6 +46,10 @@ class _AddFuelEntryScreenState extends ConsumerState<AddFuelEntryScreen> {
 
   late DateTime _recordedAt;
   bool _isFullTank = true;
+  bool _isReserveLightOn = false;
+  bool _isUttsVerified = false;
+  DrivingCondition _drivingCondition = DrivingCondition.mixed;
+  DateTime? _imageCapturedAt;
   String? _fuelSubType;
   String? _selectedDriverId;
   String? _odometerImagePath;
@@ -68,6 +72,10 @@ class _AddFuelEntryScreenState extends ConsumerState<AddFuelEntryScreen> {
       _notesCtrl.text = e.notes ?? '';
       _recordedAt = e.recordedAt;
       _isFullTank = e.isFullTank;
+      _isReserveLightOn = e.isReserveLightOn;
+      _isUttsVerified = e.isUttsVerified;
+      _drivingCondition = e.drivingCondition;
+      _imageCapturedAt = e.imageCapturedAt;
       _fuelSubType = e.fuelSubType;
       _selectedDriverId = e.driverId;
       _odometerImagePath = e.odometerImagePath;
@@ -157,6 +165,7 @@ class _AddFuelEntryScreenState extends ConsumerState<AddFuelEntryScreen> {
       final ReceiptFuelSuggestion rec = outcome.receiptSuggestion;
       setState(() {
         _odometerImagePath = outcome.savedImagePath;
+        _imageCapturedAt = outcome.imageCapturedAt;
         _ocrCandidates = outcome.candidates;
         if (outcome.candidates.isNotEmpty && _kmCtrl.text.trim().isEmpty) {
           _kmCtrl.text = TrFormatters.integer(
@@ -313,6 +322,10 @@ class _AddFuelEntryScreenState extends ConsumerState<AddFuelEntryScreen> {
               pricePerLiter: price!,
               totalCost: total!,
               isFullTank: _isFullTank,
+              isReserveLightOn: !_isFullTank && _isReserveLightOn,
+              isUttsVerified: _isUttsVerified,
+              drivingCondition: _drivingCondition,
+              imageCapturedAt: _imageCapturedAt,
               recordedAt: _recordedAt,
               fuelSubType:
                   widget.vehicle.fuelType.isDualFuel ? _fuelSubType : null,
@@ -329,6 +342,10 @@ class _AddFuelEntryScreenState extends ConsumerState<AddFuelEntryScreen> {
               pricePerLiter: price!,
               totalCost: total!,
               isFullTank: _isFullTank,
+              isReserveLightOn: !_isFullTank && _isReserveLightOn,
+              isUttsVerified: _isUttsVerified,
+              drivingCondition: _drivingCondition,
+              imageCapturedAt: _imageCapturedAt,
               recordedAt: _recordedAt,
               fuelSubType:
                   widget.vehicle.fuelType.isDualFuel ? _fuelSubType : null,
@@ -527,6 +544,40 @@ class _AddFuelEntryScreenState extends ConsumerState<AddFuelEntryScreen> {
                                 ),
                               ),
                             ],
+                          ),
+                        ],
+                        if (_imageCapturedAt != null &&
+                            _recordedAt
+                                    .difference(_imageCapturedAt!)
+                                    .inHours >
+                                48) ...<Widget>[
+                          const SizedBox(height: 10),
+                          Container(
+                            padding: const EdgeInsets.all(10),
+                            decoration: BoxDecoration(
+                              color: AppColors.dangerSoft,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Row(
+                              children: <Widget>[
+                                const Icon(
+                                  Icons.gpp_maybe_outlined,
+                                  size: 18,
+                                  color: AppColors.danger,
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    'Suistimal Kontrolü: Yüklenen fotoğraf ${TrFormatters.dateTime(_imageCapturedAt!)} tarihinde çekilmiş (kayıt tarihinden eski).',
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.danger,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ],
                         if (_ocrCandidates.isNotEmpty) ...<Widget>[
@@ -807,10 +858,75 @@ class _AddFuelEntryScreenState extends ConsumerState<AddFuelEntryScreen> {
                             'Kısmi alımlarda işaret kaldırılırsa sonraki tam depoda birleştirilir.',
                             style: TextStyle(fontSize: 12),
                           ),
-                          onChanged: (bool v) =>
-                              setState(() => _isFullTank = v),
+                          onChanged: (bool v) => setState(() {
+                            _isFullTank = v;
+                            if (v) _isReserveLightOn = false;
+                          }),
                         ),
-                        const Divider(height: 16),
+                        if (!_isFullTank) ...<Widget>[
+                          SwitchListTile(
+                            contentPadding: EdgeInsets.zero,
+                            value: _isReserveLightOn,
+                            activeThumbColor: AppColors.fuelAmber,
+                            title: const Text(
+                              'Yakıt Işığı Yandığında Aldım (Yedek Depo)',
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            subtitle: const Text(
+                              'Depoyu fullemeseniz bile iki ışık yanması arasında tüketimi %100 doğru hesaplar.',
+                              style: TextStyle(fontSize: 12),
+                            ),
+                            onChanged: (bool v) =>
+                                setState(() => _isReserveLightOn = v),
+                          ),
+                        ],
+                        SwitchListTile(
+                          contentPadding: EdgeInsets.zero,
+                          value: _isUttsVerified,
+                          activeThumbColor: AppColors.positive,
+                          title: const Text(
+                            'UTTS Doğrulanmış Ticari Gider Fişi (%20 KDV)',
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          subtitle: const Text(
+                            'İşletme/şirket araçlarında KDV indirim raporuna dahil edilir.',
+                            style: TextStyle(fontSize: 12),
+                          ),
+                          onChanged: (bool v) =>
+                              setState(() => _isUttsVerified = v),
+                        ),
+                        const SizedBox(height: 6),
+                        const Text(
+                          'Sürüş Koşulu',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.inkSecondary,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        SegmentedButton<DrivingCondition>(
+                          segments: DrivingCondition.values
+                              .map(
+                                (DrivingCondition c) =>
+                                    ButtonSegment<DrivingCondition>(
+                                  value: c,
+                                  label: Text(c.label),
+                                ),
+                              )
+                              .toList(growable: false),
+                          selected: <DrivingCondition>{_drivingCondition},
+                          onSelectionChanged: (Set<DrivingCondition> next) {
+                            setState(() => _drivingCondition = next.first);
+                          },
+                        ),
+                        const Divider(height: 18),
                         ListTile(
                           contentPadding: EdgeInsets.zero,
                           leading: const Icon(

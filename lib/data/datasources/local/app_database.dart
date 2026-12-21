@@ -19,17 +19,21 @@ class AppDatabase {
     _db = await activeFactory.openDatabase(
       path,
       options: OpenDatabaseOptions(
-        version: 2,
+        version: 3,
         onConfigure: (Database db) async {
           await db.execute('PRAGMA foreign_keys = ON');
         },
         onCreate: (Database db, int version) async {
           await _createV1Tables(db);
           await _applyV2Schema(db, isFreshCreate: true);
+          await _applyV3Schema(db);
         },
         onUpgrade: (Database db, int oldVersion, int newVersion) async {
           if (oldVersion < 2) {
             await _applyV2Schema(db, isFreshCreate: false);
+          }
+          if (oldVersion < 3) {
+            await _applyV3Schema(db);
           }
         },
       ),
@@ -162,5 +166,20 @@ class AppDatabase {
   Future<void> close() async {
     await _db?.close();
     _db = null;
+  }
+
+  Future<void> _applyV3Schema(Database db) async {
+    await db.execute(
+      'ALTER TABLE fuel_entries ADD COLUMN is_reserve_light INTEGER NOT NULL DEFAULT 0',
+    );
+    await db.execute(
+      'ALTER TABLE fuel_entries ADD COLUMN is_utts_verified INTEGER NOT NULL DEFAULT 0',
+    );
+    await db.execute(
+      "ALTER TABLE fuel_entries ADD COLUMN driving_condition TEXT NOT NULL DEFAULT 'mixed'",
+    );
+    await db.execute(
+      'ALTER TABLE fuel_entries ADD COLUMN image_captured_at TEXT',
+    );
   }
 }

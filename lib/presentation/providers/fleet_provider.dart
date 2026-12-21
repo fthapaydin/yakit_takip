@@ -160,16 +160,31 @@ class FleetController extends Notifier<FleetState> {
         );
       }
 
+      Vehicle? activeVehicle;
+      for (final Vehicle v in vehicles) {
+        if (v.id == activeVehicleId) {
+          activeVehicle = v;
+          break;
+        }
+      }
+
       state = FleetState(
         vehicles: vehicles,
         selectedVehicleId: activeVehicleId,
         drivers: drivers,
         filterDriverId: state.filterDriverId,
         entries: entries,
-        analyzedEntries: FuelAnalysisEngine.analyzeEntries(entries),
+        analyzedEntries: FuelAnalysisEngine.analyzeEntries(
+          entries,
+          vehicleTankCapacityLiters: activeVehicle?.tankCapacityLiters,
+        ),
         expenses: expenses,
         reminders: reminders,
-        summary: FuelAnalysisEngine.summarize(entries, expenses: expenses),
+        summary: FuelAnalysisEngine.summarize(
+          entries,
+          expenses: expenses,
+          vehicleTankCapacityLiters: activeVehicle?.tankCapacityLiters,
+        ),
         isLoading: false,
       );
     } on AppException catch (e) {
@@ -267,6 +282,10 @@ class FleetController extends Notifier<FleetState> {
     required double totalCost,
     required bool isFullTank,
     required DateTime recordedAt,
+    bool isReserveLightOn = false,
+    bool isUttsVerified = false,
+    DrivingCondition drivingCondition = DrivingCondition.mixed,
+    DateTime? imageCapturedAt,
     String? fuelSubType,
     String? driverId,
     String? stationName,
@@ -284,6 +303,10 @@ class FleetController extends Notifier<FleetState> {
           totalCost: totalCost,
           isFullTank: isFullTank,
           recordedAt: recordedAt,
+          isReserveLightOn: isReserveLightOn,
+          isUttsVerified: isUttsVerified,
+          drivingCondition: drivingCondition,
+          imageCapturedAt: imageCapturedAt,
           fuelSubType: fuelSubType,
           driverId: driverId,
           stationName: stationName,
@@ -302,6 +325,10 @@ class FleetController extends Notifier<FleetState> {
     required double totalCost,
     required bool isFullTank,
     required DateTime recordedAt,
+    bool isReserveLightOn = false,
+    bool isUttsVerified = false,
+    DrivingCondition drivingCondition = DrivingCondition.mixed,
+    DateTime? imageCapturedAt,
     String? fuelSubType,
     String? driverId,
     String? stationName,
@@ -320,6 +347,10 @@ class FleetController extends Notifier<FleetState> {
           totalCost: totalCost,
           isFullTank: isFullTank,
           recordedAt: recordedAt,
+          isReserveLightOn: isReserveLightOn,
+          isUttsVerified: isUttsVerified,
+          drivingCondition: drivingCondition,
+          imageCapturedAt: imageCapturedAt,
           fuelSubType: fuelSubType,
           driverId: driverId,
           stationName: stationName,
