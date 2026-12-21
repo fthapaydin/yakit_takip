@@ -16,6 +16,10 @@ test('Güvenli Auth, Şifre Politikası, Şifremi Unuttum ve Kronolojik KM Doğr
   const base = `http://127.0.0.1:${port}/api/v1`;
 
   try {
+    // 0. Bölgesel yakıt fiyatları proxy uç noktası çalışmalı
+    const priceRes = await fetch(`${base}/fuel-prices?city=ankara`);
+    assert.equal(priceRes.status, 200);
+
     // 1. Zayıf şifre reddedilmeli
     const weakRes = await fetch(`${base}/auth/register`, {
       method: 'POST',

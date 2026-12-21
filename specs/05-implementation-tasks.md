@@ -35,4 +35,4 @@ Her adım tamamlandığında derleme/test kontrolü yapılır ve `https://github
 - [x] **V3 Adım 2:** Veritabanı (`v3` migration), "Yakıt Işığı Yandı" (`isReserveLightOn`) tüketim algoritması ve Akıllı Suistimal / Fotoğraf Tarihi / Anomali Dedektörünün yazılıp pushlanması.
 - [x] **V3 Adım 3:** Türkiye UTTS & %20 KDV Muhasebe Özeti, Zam/İndirim Kuyruk Simülatörü, Sefer Kârlılığı ve Şehir İçi / Uzun Yol tüketim ayrımının yazılıp pushlanması.
 - [x] **V3 Adım 4:** Backend `/api/v1/fuel-prices` CollectAPI/Dağıtıcı Proxy uç noktası ve mobil "Bölgemdeki En Ucuz Yakıt" karşılaştırma ekranının yazılıp pushlanması.
-- [ ] **V3 Adım 5:** Tüm v3 birim, analiz ve entegrasyon testlerinin çalıştırılıp GitHub'a pushlanması.
+- [x] **V3 Adım 5:** Tüm v3 birim, analiz ve entegrasyon testlerinin çalıştırılıp GitHub'a pushlanması.
