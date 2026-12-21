@@ -1,0 +1,293 @@
+import '../config/app_config.dart';
+import '../formatters/tr_formatters.dart';
+
+class PasswordCheckResult {
+  const PasswordCheckResult({
+    required this.hasMinLength,
+    required this.hasMaxLength,
+    required this.hasUppercase,
+    required this.hasLowercase,
+    required this.hasDigit,
+    required this.hasSpecialChar,
+    required this.isNotWeakPattern,
+  });
+
+  final bool hasMinLength;
+  final bool hasMaxLength;
+  final bool hasUppercase;
+  final bool hasLowercase;
+  final bool hasDigit;
+  final bool hasSpecialChar;
+  final bool isNotWeakPattern;
+
+  bool get isValid =>
+      hasMinLength &&
+      hasMaxLength &&
+      hasUppercase &&
+      hasLowercase &&
+      hasDigit &&
+      hasSpecialChar &&
+      isNotWeakPattern;
+
+  int get passedRuleCount => <bool>[
+        hasMinLength && hasMaxLength,
+        hasUppercase,
+        hasLowercase,
+        hasDigit,
+        hasSpecialChar,
+      ].where((bool v) => v).length;
+
+  String? get firstErrorMessage {
+    if (!hasMinLength) return 'Şifre en az 8 karakter olmalıdır.';
+    if (!hasMaxLength) return 'Şifre en fazla 64 karakter olabilir.';
+    if (!hasUppercase) return 'Şifre en az 1 büyük harf içermelidir.';
+    if (!hasLowercase) return 'Şifre en az 1 küçük harf içermelidir.';
+    if (!hasDigit) return 'Şifre en az 1 rakam içermelidir.';
+    if (!hasSpecialChar) {
+      return 'Şifre en az 1 özel karakter (!@#\$%^&* vb.) içermelidir.';
+    }
+    if (!isNotWeakPattern) {
+      return 'Şifre çok yaygın bir kalıp veya e-posta adresinizi içeremez.';
+    }
+    return null;
+  }
+}
+
+class FuelEntryValidationSummary {
+  const FuelEntryValidationSummary({
+    this.hardErrors = const <String>[],
+    this.softWarnings = const <String>[],
+  });
+
+  final List<String> hardErrors;
+  final List<String> softWarnings;
+
+  bool get isValid => hardErrors.isEmpty;
+  bool get requiresConfirmation => hardErrors.isEmpty && softWarnings.isNotEmpty;
+}
+
+class AppValidators {
+  const AppValidators._();
+
+  static final RegExp _emailRegex = RegExp(
+    r'^[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}$',
+  );
+  static final RegExp _upperRegex = RegExp(r'[A-ZÇĞİÖŞÜ]');
+  static final RegExp _lowerRegex = RegExp(r'[a-zçğıöşü]');
+  static final RegExp _digitRegex = RegExp(r'[0-9]');
+  static final RegExp _specialRegex = RegExp(
+    r'[!@#\$%\^&\*\(\),\.\?":\{\}\|<>_\-\+=\[\]\\/~`+;]',
+  );
+
+  static const List<String> _bannedSubstrings = <String>[
+    '123456',
+    '654321',
+    'qwerty',
+    'asdfgh',
+    'password',
+    'parola',
+    '111111',
+    '000000',
+  ];
+
+  static String? validateFullName(String? value) {
+    final String trimmed = (value ?? '').trim();
+    if (trimmed.isEmpty) {
+      return 'Ad Soyad alanı boş bırakılamaz.';
+    }
+    if (trimmed.length < 3) {
+      return 'Ad Soyad en az 3 karakter olmalıdır.';
+    }
+    if (trimmed.length > 80) {
+      return 'Ad Soyad 80 karakteri aşamaz.';
+    }
+    return null;
+  }
+
+  static String? validateEmail(String? value) {
+    final String trimmed = (value ?? '').trim();
+    if (trimmed.isEmpty) {
+      return 'E-posta adresi zorunludur.';
+    }
+    if (!_emailRegex.hasMatch(trimmed)) {
+      return 'Geçerli bir e-posta adresi giriniz (örn. ad@ornek.com).';
+    }
+    return null;
+  }
+
+  static PasswordCheckResult evaluatePassword(
+    String password, {
+    String? email,
+  }) {
+    final String lower = password.toLowerCase();
+    bool notWeak = !_bannedSubstrings.any(lower.contains);
+
+    if (notWeak && email != null && email.contains('@')) {
+      final String localPart = email.split('@').first.trim().toLowerCase();
+      if (localPart.length >= 3 && lower.contains(localPart)) {
+        notWeak = false;
+      }
+    }
+
+    return PasswordCheckResult(
+      hasMinLength: password.length >= 8,
+      hasMaxLength: password.length <= 64,
+      hasUppercase: _upperRegex.hasMatch(password),
+      hasLowercase: _lowerRegex.hasMatch(password),
+      hasDigit: _digitRegex.hasMatch(password),
+      hasSpecialChar: _specialRegex.hasMatch(password),
+      isNotWeakPattern: notWeak,
+    );
+  }
+
+  static String? validatePassword(String? value, {String? email}) {
+    final String raw = value ?? '';
+    if (raw.isEmpty) {
+      return 'Şifre alanı boş bırakılamaz.';
+    }
+    return evaluatePassword(raw, email: email).firstErrorMessage;
+  }
+
+  static String? validatePasswordConfirmation(
+    String? confirmation,
+    String originalPassword,
+  ) {
+    if ((confirmation ?? '').isEmpty) {
+      return 'Şifre tekrarını giriniz.';
+    }
+    if (confirmation != originalPassword) {
+      return 'Girilen şifreler birbiriyle eşleşmiyor.';
+    }
+    return null;
+  }
+
+  static String? validateOdometerInput(
+    String? raw, {
+    int? previousKm,
+    int? nextKm,
+  }) {
+    final int? km = TrFormatters.parseInteger(raw);
+    if (km == null) {
+      return 'Geçerli bir kadran kilometresi giriniz.';
+    }
+    if (km < 0 || km > 9999999) {
+      return 'Kilometre 0 ile 9.999.999 km arasında olmalıdır.';
+    }
+    if (previousKm != null && km <= previousKm) {
+      return 'Girilen kilometre (${TrFormatters.km(km)}), bir önceki kayıttan (${TrFormatters.km(previousKm)}) düşük veya eşit olamaz.';
+    }
+    if (nextKm != null && km >= nextKm) {
+      return 'Girilen kilometre (${TrFormatters.km(km)}), sonraki tarihli kayıttan (${TrFormatters.km(nextKm)}) büyük veya eşit olamaz.';
+    }
+    return null;
+  }
+
+  static String? validateLitersInput(String? raw) {
+    final double? liters = TrFormatters.parseDecimal(raw);
+    if (liters == null) {
+      return 'Alınan yakıt miktarını (litre) giriniz.';
+    }
+    if (liters < 0.5 || liters > 1500.0) {
+      return 'Yakıt miktarı 0,50 L ile 1.500,00 L arasında olmalıdır.';
+    }
+    return null;
+  }
+
+  static String? validateUnitPriceInput(String? raw) {
+    final double? price = TrFormatters.parseDecimal(raw);
+    if (price == null) {
+      return 'Litre birim fiyatını giriniz.';
+    }
+    if (price < 1.0 || price > 500.0) {
+      return 'Birim fiyat 1,00 ₺ ile 500,00 ₺ arasında olmalıdır.';
+    }
+    return null;
+  }
+
+  static String? validateTotalCostInput(String? raw) {
+    final double? total = TrFormatters.parseDecimal(raw);
+    if (total == null) {
+      return 'Toplam ödenen tutarı giriniz.';
+    }
+    if (total < 1.0 || total > 10000000.0) {
+      return 'Toplam tutar 1,00 ₺ ile 10.000.000,00 ₺ arasında olmalıdır.';
+    }
+    return null;
+  }
+
+  /// Tüm kayıt alanlarını hem kesin hatalar (hardErrors) hem de anomali uyarıları
+  /// (softWarnings) açısından bütünleşik denetler.
+  static FuelEntryValidationSummary validateFuelEntry({
+    required int? odometerKm,
+    required double? liters,
+    required double? pricePerLiter,
+    required double? totalCost,
+    int? previousKm,
+    int? nextKm,
+    double? vehicleTankCapacityLiters,
+  }) {
+    final List<String> errors = <String>[];
+    final List<String> warnings = <String>[];
+
+    if (odometerKm == null) {
+      errors.add('Kadran kilometresi zorunludur.');
+    } else {
+      if (odometerKm < 0 || odometerKm > 9999999) {
+        errors.add('Kilometre 0 ile 9.999.999 km arasında olmalıdır.');
+      }
+      if (previousKm != null && odometerKm <= previousKm) {
+        errors.add(
+          'Girilen kilometre (${TrFormatters.km(odometerKm)}), önceki kayıttan (${TrFormatters.km(previousKm)}) büyük olmalıdır.',
+        );
+      }
+      if (nextKm != null && odometerKm >= nextKm) {
+        errors.add(
+          'Girilen kilometre (${TrFormatters.km(odometerKm)}), sonraki kayıttan (${TrFormatters.km(nextKm)}) küçük olmalıdır.',
+        );
+      }
+      if (previousKm != null && odometerKm > previousKm) {
+        final int deltaKm = odometerKm - previousKm;
+        if (deltaKm > AppConfig.highDistanceWarningThresholdKm) {
+          warnings.add(
+            'Son yakıt alımından bu yana ${TrFormatters.km(deltaKm)} gibi yüksek bir fark görünüyor.',
+          );
+        }
+      }
+    }
+
+    if (liters == null || liters < 0.5 || liters > 1500.0) {
+      errors.add('Yakıt miktarı 0,50 L ile 1.500,00 L arasında olmalıdır.');
+    } else if (vehicleTankCapacityLiters != null &&
+        vehicleTankCapacityLiters > 0 &&
+        liters > vehicleTankCapacityLiters * 1.15) {
+      warnings.add(
+        'Girilen miktar (${TrFormatters.liters(liters)}), aracın tanımlı depo kapasitesini (${TrFormatters.liters(vehicleTankCapacityLiters)}) aşıyor.',
+      );
+    }
+
+    if (pricePerLiter == null || pricePerLiter < 1.0 || pricePerLiter > 500.0) {
+      errors.add('Birim fiyat 1,00 ₺ ile 500,00 ₺ arasında olmalıdır.');
+    }
+
+    if (totalCost == null || totalCost < 1.0 || totalCost > 10000000.0) {
+      errors.add('Toplam tutar 1,00 ₺ ile 10.000.000,00 ₺ arasında olmalıdır.');
+    }
+
+    if (liters != null && pricePerLiter != null && totalCost != null) {
+      final double expectedTotal = liters * pricePerLiter;
+      final double diff = (expectedTotal - totalCost).abs();
+      final double tolerance =
+          (totalCost * 0.015) > 2.0 ? (totalCost * 0.015) : 2.0;
+      if (diff > tolerance) {
+        warnings.add(
+          'Litre × Birim Fiyat çarpımı (${TrFormatters.currency(expectedTotal)}) ile girilen toplam tutar (${TrFormatters.currency(totalCost)}) arasında fark var.',
+        );
+      }
+    }
+
+    return FuelEntryValidationSummary(
+      hardErrors: errors,
+      softWarnings: warnings,
+    );
+  }
+}

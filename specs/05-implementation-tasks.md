@@ -4,7 +4,7 @@ Her adım tamamlandığında derleme/test kontrolü yapılır ve `https://github
 
 - [x] **Adım 1 — Teknik Şartnameler (`specs/`):**
   - Anayasa, Ürün Gereksinimleri, Alan/Doğrulama Kuralları, Güvenlik/Mimari ve UI/UX şartnamelerinin yazılması ve Git'e pushlanması.
-- [ ] **Adım 2 — Mobil Proje Kurulumu ve Çekirdek Katman (`core/`):**
+- [x] **Adım 2 — Mobil Proje Kurulumu ve Çekirdek Katman (`core/`):**
   - Sadece `android` ve `ios` platformlarıyla Flutter projesinin oluşturulması.
   - `tr_TR` rakam/para/km biçimlendiricileri (`TrFormatters`), canlı `TrNumberInputFormatter`, şifre ve miktar doğrulayıcılarının (`Validators`) yazılması ve birim testleriyle doğrulanıp pushlanması.
 - [ ] **Adım 3 — Güvenli Backend Servisi (`backend/`):**
