@@ -26,3 +26,13 @@ Her adım tamamlandığında derleme/test kontrolü yapılır ve `https://github
 - [x] **V2 Adım 3:** Masraf/Bakım yönetimi, TÜVTÜRK/MTV/Sigorta/Bakım KM-Tarih hatırlatıcıları, Fiş+Kadran gelişmiş OCR ve yakıt kaydı düzenleme (Edit) modüllerinin yazılıp pushlanması.
 - [x] **V2 Adım 4:** Özel çizim Analiz Grafikleri, İstasyon & Şoför performans kıyaslaması, 3 Modlu Yol/Depo Hesaplayıcı ve CSV/JSON Dışa-İçe Aktarım modüllerinin yazılıp pushlanması.
 - [x] **V2 Adım 5:** Gece Sürüşü Koyu Tema (Dark Mode), yenilenen Ana Kabuk entegrasyonu, tüm birim/widget/backend testleri ve final GitHub push işlemi.
+
+---
+
+## Faz 3 — Özgün Algoritmalar & Bölgesel Fiyat API Güncellemesi (`specs/07-v3-smart-fraud-utts-and-regional-prices-spec.md`)
+
+- [x] **V3 Adım 1:** Yedek depo algoritması, suistimal dedektörü, UTTS/KDV, zam simülatörü ve il/ilçe fiyat API şartnamesinin yazılıp pushlanması.
+- [ ] **V3 Adım 2:** Veritabanı (`v3` migration), "Yakıt Işığı Yandı" (`isReserveLightOn`) tüketim algoritması ve Akıllı Suistimal / Fotoğraf Tarihi / Anomali Dedektörünün yazılıp pushlanması.
+- [ ] **V3 Adım 3:** Türkiye UTTS & %20 KDV Muhasebe Özeti, Zam/İndirim Kuyruk Simülatörü, Sefer Kârlılığı ve Şehir İçi / Uzun Yol tüketim ayrımının yazılıp pushlanması.
+- [ ] **V3 Adım 4:** Backend `/api/v1/fuel-prices` CollectAPI/Dağıtıcı Proxy uç noktası ve mobil "Bölgemdeki En Ucuz Yakıt" karşılaştırma ekranının yazılıp pushlanması.
+- [ ] **V3 Adım 5:** Tüm v3 birim, analiz ve entegrasyon testlerinin çalıştırılıp GitHub'a pushlanması.
