@@ -21,11 +21,14 @@ class YakitTakipApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final AuthState authState = ref.watch(authControllerProvider);
+    final ThemeMode themeMode = ref.watch(themeModeProvider);
 
     return MaterialApp(
       title: 'Yakıt Takip',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
+      darkTheme: AppTheme.dark(),
+      themeMode: themeMode,
       locale: const Locale('tr', 'TR'),
       supportedLocales: const <Locale>[
         Locale('tr', 'TR'),

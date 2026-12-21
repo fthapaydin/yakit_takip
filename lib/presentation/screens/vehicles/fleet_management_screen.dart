@@ -246,6 +246,7 @@ class FleetManagementView extends ConsumerWidget {
     final FleetState fleet = ref.watch(fleetControllerProvider);
     final AuthState auth = ref.watch(authControllerProvider);
     final AppConfig cfg = ref.watch(appConfigProvider);
+    final ThemeMode themeMode = ref.watch(themeModeProvider);
     final AppUser? user = auth.user;
 
     return ListView(
@@ -469,6 +470,36 @@ class FleetManagementView extends ConsumerWidget {
                   ),
                   subtitle: Text(user.email),
                 ),
+              const Divider(),
+              ListTile(
+                leading: const Icon(Icons.contrast_outlined, size: 20),
+                title: const Text(
+                  'Görünüm Teması',
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                ),
+                trailing: SegmentedButton<ThemeMode>(
+                  segments: const <ButtonSegment<ThemeMode>>[
+                    ButtonSegment<ThemeMode>(
+                      value: ThemeMode.light,
+                      label: Text('Açık'),
+                    ),
+                    ButtonSegment<ThemeMode>(
+                      value: ThemeMode.dark,
+                      label: Text('Koyu'),
+                    ),
+                    ButtonSegment<ThemeMode>(
+                      value: ThemeMode.system,
+                      label: Text('Oto'),
+                    ),
+                  ],
+                  selected: <ThemeMode>{themeMode},
+                  onSelectionChanged: (Set<ThemeMode> next) {
+                    ref
+                        .read(themeModeProvider.notifier)
+                        .setThemeMode(next.first);
+                  },
+                ),
+              ),
               const Divider(),
               ListTile(
                 leading: const Icon(Icons.shield_outlined, size: 20),

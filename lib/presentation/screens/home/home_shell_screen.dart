@@ -4,11 +4,14 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/formatters/tr_formatters.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../domain/entities/expense_and_reminder.dart';
 import '../../../domain/entities/fuel_entry.dart';
 import '../../../domain/entities/vehicle.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/fleet_provider.dart';
 import '../../widgets/fuel_entry_card.dart';
+import '../analytics/analytics_and_tools_screen.dart';
+import '../expenses/expenses_and_reminders_screen.dart';
 import '../fuel/add_fuel_entry_screen.dart';
 import '../vehicles/fleet_management_screen.dart';
 import '../vehicles/vehicle_form_sheet.dart';
@@ -23,7 +26,10 @@ class HomeShellScreen extends ConsumerStatefulWidget {
 class _HomeShellScreenState extends ConsumerState<HomeShellScreen> {
   int _tabIndex = 0;
 
-  Future<void> _openAddFuel(Vehicle? vehicle) async {
+  Future<void> _openAddOrEditFuel(
+    Vehicle? vehicle, {
+    FuelEntry? existingEntry,
+  }) async {
     if (vehicle == null) {
       final Vehicle? created = await showAddVehicleSheet(context);
       if (created == null || !mounted) return;
@@ -37,7 +43,10 @@ class _HomeShellScreenState extends ConsumerState<HomeShellScreen> {
 
     await Navigator.of(context).push(
       MaterialPageRoute<bool>(
-        builder: (_) => AddFuelEntryScreen(vehicle: vehicle),
+        builder: (_) => AddFuelEntryScreen(
+          vehicle: vehicle,
+          existingEntry: existingEntry,
+        ),
       ),
     );
   }
@@ -46,6 +55,7 @@ class _HomeShellScreenState extends ConsumerState<HomeShellScreen> {
   Widget build(BuildContext context) {
     final FleetState fleet = ref.watch(fleetControllerProvider);
     final AuthState auth = ref.watch(authControllerProvider);
+    final ThemeMode themeMode = ref.watch(themeModeProvider);
     final Vehicle? activeVehicle = fleet.selectedVehicle;
 
     return Scaffold(
@@ -54,11 +64,13 @@ class _HomeShellScreenState extends ConsumerState<HomeShellScreen> {
           switch (_tabIndex) {
             0 => 'Yakıt & Kadran Özeti',
             1 => 'Geçmiş ve Farklar',
-            _ => 'Araçlar ve Hesap',
+            2 => 'Bakım ve Masraflar',
+            3 => 'Analiz & Hesaplayıcı',
+            _ => 'Garajım ve Hesap',
           },
         ),
         actions: <Widget>[
-          if (_tabIndex != 2 && fleet.vehicles.length > 1)
+          if (_tabIndex != 4 && fleet.vehicles.length > 1)
             PopupMenuButton<String>(
               tooltip: 'Araç Değiştir',
               onSelected: (String id) =>
@@ -72,22 +84,34 @@ class _HomeShellScreenState extends ConsumerState<HomeShellScreen> {
                   )
                   .toList(growable: false),
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
+                padding: const EdgeInsets.symmetric(horizontal: 10),
                 child: Row(
                   children: <Widget>[
                     Text(
                       activeVehicle?.plate ?? '',
                       style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.slateDark,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w800,
                       ),
                     ),
-                    const Icon(Icons.arrow_drop_down, color: AppColors.slateDark),
+                    const Icon(Icons.arrow_drop_down),
                   ],
                 ),
               ),
             ),
+          IconButton(
+            tooltip: themeMode == ThemeMode.dark
+                ? 'Gündüz Görünümüne Geç'
+                : 'Gece Sürüşü Koyu Temaya Geç',
+            onPressed: () =>
+                ref.read(themeModeProvider.notifier).toggleLightDark(),
+            icon: Icon(
+              themeMode == ThemeMode.dark
+                  ? Icons.light_mode_outlined
+                  : Icons.dark_mode_outlined,
+              size: 20,
+            ),
+          ),
         ],
       ),
       body: Column(
@@ -100,36 +124,41 @@ class _HomeShellScreenState extends ConsumerState<HomeShellScreen> {
               children: <Widget>[
                 _DashboardTab(
                   fleet: fleet,
-                  onAddFuelTap: () => _openAddFuel(activeVehicle),
+                  onAddFuelTap: () => _openAddOrEditFuel(activeVehicle),
+                  onEditFuelTap: (FuelEntry e) =>
+                      _openAddOrEditFuel(activeVehicle, existingEntry: e),
                   onSeeAllTap: () => setState(() => _tabIndex = 1),
+                  onOpenRemindersTap: () => setState(() => _tabIndex = 2),
                 ),
                 _HistoryTab(
                   fleet: fleet,
-                  onAddFuelTap: () => _openAddFuel(activeVehicle),
+                  onAddFuelTap: () => _openAddOrEditFuel(activeVehicle),
+                  onEditFuelTap: (FuelEntry e) =>
+                      _openAddOrEditFuel(activeVehicle, existingEntry: e),
                 ),
+                const ExpensesAndRemindersView(),
+                const AnalyticsAndToolsView(),
                 const FleetManagementView(),
               ],
             ),
           ),
         ],
       ),
-      floatingActionButton: _tabIndex == 2
-          ? null
-          : FloatingActionButton.extended(
+      floatingActionButton: (_tabIndex == 0 || _tabIndex == 1)
+          ? FloatingActionButton.extended(
               backgroundColor: AppColors.fuelAmber,
               foregroundColor: Colors.white,
               elevation: 1,
-              onPressed: () => _openAddFuel(activeVehicle),
+              onPressed: () => _openAddOrEditFuel(activeVehicle),
               icon: const Icon(Icons.add_a_photo_outlined, size: 19),
               label: const Text(
                 'Yakıt / Kadran Ekle',
                 style: TextStyle(fontWeight: FontWeight.w700),
               ),
-            ),
+            )
+          : null,
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tabIndex,
-        backgroundColor: AppColors.surface,
-        indicatorColor: AppColors.surfaceMuted,
         onDestinationSelected: (int idx) => setState(() => _tabIndex = idx),
         destinations: const <NavigationDestination>[
           NavigationDestination(
@@ -140,12 +169,22 @@ class _HomeShellScreenState extends ConsumerState<HomeShellScreen> {
           NavigationDestination(
             icon: Icon(Icons.compare_arrows_outlined),
             selectedIcon: Icon(Icons.compare_arrows),
-            label: 'Geçmiş & Fark',
+            label: 'Geçmiş',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.build_circle_outlined),
+            selectedIcon: Icon(Icons.build_circle),
+            label: 'Bakım',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.insights_outlined),
+            selectedIcon: Icon(Icons.insights),
+            label: 'Analiz',
           ),
           NavigationDestination(
             icon: Icon(Icons.directions_car_outlined),
             selectedIcon: Icon(Icons.directions_car),
-            label: 'Araç & Hesap',
+            label: 'Garaj',
           ),
         ],
       ),
@@ -199,7 +238,7 @@ class _RecoveryKeyNoticeBanner extends ConsumerWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             decoration: BoxDecoration(
-              color: AppColors.surface,
+              color: Colors.white,
               borderRadius: BorderRadius.circular(8),
               border: Border.all(color: AppColors.border),
             ),
@@ -227,7 +266,8 @@ class _RecoveryKeyNoticeBanner extends ConsumerWidget {
                         Clipboard.setData(ClipboardData(text: recoveryKey));
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(
-                            content: Text('Kurtarma anahtarı panoya kopyalandı.'),
+                            content:
+                                Text('Kurtarma anahtarı panoya kopyalandı.'),
                           ),
                         );
                       },
@@ -255,12 +295,16 @@ class _DashboardTab extends ConsumerWidget {
   const _DashboardTab({
     required this.fleet,
     required this.onAddFuelTap,
+    required this.onEditFuelTap,
     required this.onSeeAllTap,
+    required this.onOpenRemindersTap,
   });
 
   final FleetState fleet;
   final VoidCallback onAddFuelTap;
+  final void Function(FuelEntry entry) onEditFuelTap;
   final VoidCallback onSeeAllTap;
+  final VoidCallback onOpenRemindersTap;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -297,12 +341,11 @@ class _DashboardTab extends ConsumerWidget {
                     style: TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.w800,
-                      color: AppColors.ink,
                     ),
                   ),
                   const SizedBox(height: 8),
                   const Text(
-                    'Aracınızı ekledikten sonra yakıt fişi ve kadran görüntülerini kaydedip her alım arasındaki kilometre ve tüketim farklarını görebilirsiniz.',
+                    'Aracınızı ekledikten sonra yakıt fişi ve kadran görüntülerini kaydedip her alım arasındaki kilometre, tüketim ve bakım zamanlarını takip edebilirsiniz.',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 13.5,
@@ -326,7 +369,7 @@ class _DashboardTab extends ConsumerWidget {
 
     final VehicleFuelSummary summary = fleet.summary;
     final AnalyzedFuelEntry? latest = summary.latestAnalyzed;
-    final int displayedKm = summary.latestOdometerKm ?? vehicle.initialKm;
+    final int displayedKm = fleet.currentVehicleKm;
 
     return RefreshIndicator(
       onRefresh: () => ref.read(fleetControllerProvider.notifier).refreshAll(),
@@ -342,7 +385,7 @@ class _DashboardTab extends ConsumerWidget {
                   vertical: 5,
                 ),
                 decoration: BoxDecoration(
-                  color: AppColors.surface,
+                  color: Theme.of(context).colorScheme.surface,
                   borderRadius: BorderRadius.circular(7),
                   border: Border.all(color: AppColors.border),
                 ),
@@ -352,7 +395,6 @@ class _DashboardTab extends ConsumerWidget {
                     fontSize: 13,
                     fontWeight: FontWeight.w800,
                     letterSpacing: 0.6,
-                    color: AppColors.slateDark,
                   ),
                 ),
               ),
@@ -363,7 +405,6 @@ class _DashboardTab extends ConsumerWidget {
                   style: const TextStyle(
                     fontSize: 14.5,
                     fontWeight: FontWeight.w700,
-                    color: AppColors.ink,
                   ),
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -465,9 +506,7 @@ class _DashboardTab extends ConsumerWidget {
                           child: _DarkStatItem(
                             label: 'SON TÜKETİM',
                             value: latest.consumptionPer100Km != null
-                                ? TrFormatters.consumption(
-                                    latest.consumptionPer100Km!,
-                                  )
+                                ? '${TrFormatters.decimal(latest.consumptionPer100Km!)} ${vehicle.fuelType.unitSymbol}/100km'
                                 : '-',
                           ),
                         ),
@@ -485,7 +524,18 @@ class _DashboardTab extends ConsumerWidget {
               ],
             ),
           ),
-          const SizedBox(height: 14),
+
+          // ANA EKRAN BAKIM / MUAYENE / SİGORTA KALAN KM & GÜN ŞERİDİ
+          if (fleet.activeReminders.isNotEmpty) ...<Widget>[
+            const SizedBox(height: 12),
+            _DashboardRemindersStrip(
+              reminders: fleet.activeReminders,
+              currentKm: displayedKm,
+              onTap: onOpenRemindersTap,
+            ),
+          ],
+
+          const SizedBox(height: 12),
 
           // TOPLAM METRİK KARTLARI (4'lü Grid)
           Row(
@@ -494,7 +544,7 @@ class _DashboardTab extends ConsumerWidget {
                 child: _SummaryStatCard(
                   label: 'Toplam Yapılan Yol',
                   value: TrFormatters.km(summary.totalTrackedDistanceKm),
-                  sub: '${summary.totalEntries} kayıt',
+                  sub: '${summary.totalEntries} yakıt kaydı',
                 ),
               ),
               const SizedBox(width: 10),
@@ -502,12 +552,10 @@ class _DashboardTab extends ConsumerWidget {
                 child: _SummaryStatCard(
                   label: 'Genel Ort. Tüketim',
                   value: summary.averageConsumptionPer100Km != null
-                      ? TrFormatters.consumption(
-                          summary.averageConsumptionPer100Km!,
-                        )
+                      ? '${TrFormatters.decimal(summary.averageConsumptionPer100Km!)} ${vehicle.fuelType.unitSymbol}/100 km'
                       : 'Bekleniyor',
-                  sub: summary.averageCostPerKm != null
-                      ? 'Ort. ${TrFormatters.costPerKm(summary.averageCostPerKm!)}'
+                  sub: summary.totalOwnershipCostPerKm != null
+                      ? 'Masraf dahil: ${TrFormatters.costPerKm(summary.totalOwnershipCostPerKm!)}'
                       : 'En az 2 kayıt gerekir',
                 ),
               ),
@@ -518,17 +566,20 @@ class _DashboardTab extends ConsumerWidget {
             children: <Widget>[
               Expanded(
                 child: _SummaryStatCard(
-                  label: 'Toplam Alınan Yakıt',
-                  value: TrFormatters.liters(summary.totalLiters),
-                  sub: vehicle.fuelType.label,
+                  label: 'Toplam Yakıt Tutarı',
+                  value: TrFormatters.currency(summary.totalCost),
+                  sub:
+                      '${TrFormatters.decimal(summary.totalLiters)} ${vehicle.fuelType.unitSymbol}',
                 ),
               ),
               const SizedBox(width: 10),
               Expanded(
                 child: _SummaryStatCard(
-                  label: 'Toplam Yakıt Tutarı',
-                  value: TrFormatters.currency(summary.totalCost),
-                  sub: 'Tüm alımlar toplamı',
+                  label: 'Yakıt + Bakım Toplamı',
+                  value: TrFormatters.currency(summary.grandTotalCost),
+                  sub: summary.totalExpensesCost > 0
+                      ? 'Bakım/MTV: ${TrFormatters.currency(summary.totalExpensesCost)}'
+                      : 'Ek masraf girilmedi',
                 ),
               ),
             ],
@@ -544,7 +595,6 @@ class _DashboardTab extends ConsumerWidget {
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w800,
-                  color: AppColors.ink,
                 ),
               ),
               if (fleet.analyzedNewestFirst.length > 3)
@@ -579,7 +629,10 @@ class _DashboardTab extends ConsumerWidget {
             ...fleet.analyzedNewestFirst.take(4).map(
                   (AnalyzedFuelEntry item) => Padding(
                     padding: const EdgeInsets.only(bottom: 10),
-                    child: FuelEntryCard(analyzed: item),
+                    child: FuelEntryCard(
+                      analyzed: item,
+                      onEdit: () => onEditFuelTap(item.entry),
+                    ),
                   ),
                 ),
         ],
@@ -588,45 +641,139 @@ class _DashboardTab extends ConsumerWidget {
   }
 }
 
-class _HistoryTab extends ConsumerWidget {
+class _DashboardRemindersStrip extends StatelessWidget {
+  const _DashboardRemindersStrip({
+    required this.reminders,
+    required this.currentKm,
+    required this.onTap,
+  });
+
+  final List<ServiceReminder> reminders;
+  final int currentKm;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final ServiceReminder top = reminders.first;
+    final ReminderStatus st = top.evaluate(currentOdometerKm: currentKm);
+    final Color bg = st.isOverdue
+        ? AppColors.dangerSoft
+        : st.isDueSoon
+            ? AppColors.fuelAmberSoft
+            : AppColors.positiveSoft;
+    final Color fg = st.isOverdue
+        ? AppColors.danger
+        : st.isDueSoon
+            ? AppColors.fuelAmber
+            : AppColors.positive;
+
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: fg.withValues(alpha: 0.3)),
+        ),
+        child: Row(
+          children: <Widget>[
+            Icon(
+              st.isOverdue
+                  ? Icons.warning_amber_rounded
+                  : Icons.notifications_active_outlined,
+              size: 19,
+              color: fg,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                '${top.title}: ${st.summaryLabel}',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: fg,
+                  fontFeatures: AppTheme.tabularNums,
+                ),
+              ),
+            ),
+            Icon(Icons.chevron_right, size: 18, color: fg),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _HistoryTab extends ConsumerStatefulWidget {
   const _HistoryTab({
     required this.fleet,
     required this.onAddFuelTap,
+    required this.onEditFuelTap,
   });
 
   final FleetState fleet;
   final VoidCallback onAddFuelTap;
+  final void Function(FuelEntry entry) onEditFuelTap;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final List<AnalyzedFuelEntry> list = fleet.analyzedNewestFirst;
+  ConsumerState<_HistoryTab> createState() => _HistoryTabState();
+}
+
+class _HistoryTabState extends ConsumerState<_HistoryTab> {
+  String _searchQuery = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final String q = _searchQuery.trim().toLowerCase();
+    final List<AnalyzedFuelEntry> list = widget.fleet.analyzedNewestFirst
+        .where((AnalyzedFuelEntry item) {
+      if (q.isEmpty) return true;
+      final FuelEntry e = item.entry;
+      return (e.stationName ?? '').toLowerCase().contains(q) ||
+          (e.notes ?? '').toLowerCase().contains(q) ||
+          (e.driverName ?? '').toLowerCase().contains(q) ||
+          e.odometerKm.toString().contains(q);
+    }).toList(growable: false);
 
     return Column(
       children: <Widget>[
-        if (fleet.drivers.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(18, 8, 18, 4),
+          child: TextField(
+            onChanged: (String v) => setState(() => _searchQuery = v),
+            decoration: const InputDecoration(
+              hintText: 'İstasyon, şoför, kilometre veya not ara...',
+              prefixIcon: Icon(Icons.search, size: 19),
+              isDense: true,
+            ),
+          ),
+        ),
+        if (widget.fleet.drivers.isNotEmpty)
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.fromLTRB(18, 8, 18, 6),
+            padding: const EdgeInsets.fromLTRB(18, 4, 18, 6),
             child: Row(
               children: <Widget>[
                 FilterChip(
                   label: const Text('Tüm Sürücüler'),
-                  selected: fleet.filterDriverId == null,
+                  selected: widget.fleet.filterDriverId == null,
                   onSelected: (_) => ref
                       .read(fleetControllerProvider.notifier)
                       .setDriverFilter(null),
                 ),
                 const SizedBox(width: 8),
-                ...fleet.drivers.map(
+                ...widget.fleet.drivers.map(
                   (Driver d) => Padding(
                     padding: const EdgeInsets.only(right: 8),
                     child: FilterChip(
                       label: Text(d.fullName),
-                      selected: fleet.filterDriverId == d.id,
+                      selected: widget.fleet.filterDriverId == d.id,
                       onSelected: (_) => ref
                           .read(fleetControllerProvider.notifier)
                           .setDriverFilter(
-                            fleet.filterDriverId == d.id ? null : d.id,
+                            widget.fleet.filterDriverId == d.id ? null : d.id,
                           ),
                     ),
                   ),
@@ -658,7 +805,7 @@ class _HistoryTab extends ConsumerWidget {
                         ),
                         const SizedBox(height: 12),
                         OutlinedButton.icon(
-                          onPressed: onAddFuelTap,
+                          onPressed: widget.onAddFuelTap,
                           icon: const Icon(Icons.add),
                           label: const Text('Yeni Kayıt Ekle'),
                         ),
@@ -674,13 +821,14 @@ class _HistoryTab extends ConsumerWidget {
                     final AnalyzedFuelEntry item = list[index];
                     return FuelEntryCard(
                       analyzed: item,
+                      onEdit: () => widget.onEditFuelTap(item.entry),
                       onDelete: () async {
                         final bool? confirm = await showDialog<bool>(
                           context: context,
                           builder: (BuildContext ctx) => AlertDialog(
                             title: const Text('Kaydı Sil'),
                             content: Text(
-                              '${TrFormatters.km(item.entry.odometerKm)} tarihli yakıt kaydını silmek istiyor musunuz?',
+                              '${TrFormatters.km(item.entry.odometerKm)} kadranlı yakıt kaydını silmek istiyor musunuz?',
                             ),
                             actions: <Widget>[
                               TextButton(
@@ -780,9 +928,8 @@ class _SummaryStatCard extends StatelessWidget {
             Text(
               value,
               style: const TextStyle(
-                fontSize: 16,
+                fontSize: 15.5,
                 fontWeight: FontWeight.w800,
-                color: AppColors.ink,
                 fontFeatures: AppTheme.tabularNums,
               ),
             ),

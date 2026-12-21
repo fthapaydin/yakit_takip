@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../core/config/app_config.dart';
 import '../../data/datasources/local/app_database.dart';
@@ -227,3 +228,40 @@ class AuthController extends Notifier<AuthState> {
 
 final NotifierProvider<AuthController, AuthState> authControllerProvider =
     NotifierProvider<AuthController, AuthState>(AuthController.new);
+
+class ThemeModeNotifier extends Notifier<ThemeMode> {
+  static const String _themeKey = 'preferred_theme_mode';
+
+  @override
+  ThemeMode build() {
+    final SessionVault vault = ref.watch(sessionVaultProvider);
+    Future<void>.microtask(() async {
+      final String? saved = await vault.read(_themeKey);
+      if (saved == 'dark') {
+        state = ThemeMode.dark;
+      } else if (saved == 'light') {
+        state = ThemeMode.light;
+      }
+    });
+    return ThemeMode.light;
+  }
+
+  Future<void> setThemeMode(ThemeMode mode) async {
+    state = mode;
+    final String code = switch (mode) {
+      ThemeMode.dark => 'dark',
+      ThemeMode.system => 'system',
+      ThemeMode.light => 'light',
+    };
+    await ref.read(sessionVaultProvider).write(_themeKey, code);
+  }
+
+  Future<void> toggleLightDark() async {
+    await setThemeMode(
+      state == ThemeMode.dark ? ThemeMode.light : ThemeMode.dark,
+    );
+  }
+}
+
+final NotifierProvider<ThemeModeNotifier, ThemeMode> themeModeProvider =
+    NotifierProvider<ThemeModeNotifier, ThemeMode>(ThemeModeNotifier.new);

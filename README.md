@@ -6,7 +6,11 @@ Araçların yakıt alımlarını, kadran (kilometre sayacı) ekran görüntüler
 
 - **Yalnızca Mobil (Android & iOS):** Flutter ile sadece `android` ve `ios` hedefleri için optimize edilmiştir.
 - **Türkiye (`tr_TR`) Rakam ve Para Standardı:** Binlik nokta, ondalık virgül (`1.000.000,00 ₺`, `143.050 km`, `48,50 L`) ve yazarken canlı binlik/virgül formatlama.
-- **Kadran Fotoğrafı & Cihaz İçi OCR + Elle Giriş:** Google ML Kit ile kadran fotoğrafından veya paylaşılan ekran görüntüsünden kilometreyi internet bağlantısı gerektirmeden cihaz içinde okur; tek dokunuşla seçmeye veya doğrudan elle girmeye olanak tanır.
+- **Kadran & Yakıt Fişi Cihaz İçi OCR + Elle Giriş:** Google ML Kit ile kadran ekran görüntüsünden kilometreyi, yakıt fişinden ise **Litre, Birim Fiyat ve Toplam Tutar (₺)** değerlerini çevrimdışı okur; tek dokunuşla seçmeye, sonradan **düzenlemeye (Edit)** veya doğrudan elle girmeye olanak tanır.
+- **Çift Yakıt (`LPG + Benzin`), Hibrit ve Elektrik (`kWh`) Desteği:** Türkiye'de yaygın çift yakıtlı araçlarda LPG ve Benzin dolumlarını ayrı ayrı işleyip toplam maliyeti birleşik hesaplar.
+- **Türkiye Araç Masraf Defteri & Bakım / Yasal Hatırlatıcılar:** **TÜVTÜRK Muayene**, **MTV**, **Trafik Sigortası**, **Kasko**, **Periyodik Yağ Bakımı**, **Lastik** ve **HGS/Otoyol** şablonları; ana ekranda bakıma kalan KM / muayeneye kalan gün uyarısı ve yakıt + masraf dahil gerçek `₺/km` toplam sahip olma maliyeti (TCO).
+- **Analiz Grafikleri & 3 Modlu Yol/Depo Hesaplayıcı:** Son 6 ay yakıt/masraf çubuk grafiği, `L/100 km` tüketim trend eğrisi, **En Ekonomik İstasyon** ve **Şoför Performans** sıralamaları; kişi başı ücret paylaşımlı yolculuk hesaplayıcı, bütçe-menzil hesaplayıcı ve kalan depo doluluk kaydırıcısı.
+- **Ücretsiz Excel CSV / JSON Yedekleme & Gece Sürüşü Koyu Tema:** Reklamsız ve abonelik kilidi olmadan Türkçe Excel uyumlu CSV raporu, tam JSON yedekleme, Fuelio/Drivvo CSV toplu içe aktarma ve gece sürüşü koyu teması.
 - **Akıllı Üçlü Yakıt Hesaplama & Kontroller:** Litre, Birim Fiyat ve Toplam Tutar alanlarından herhangi ikisi girildiğinde üçüncüsünü otomatik hesaplar; geriye düşen kilometreyi ve geçersiz miktarları engeller.
 - **Şahsi Kullanım + İsteğe Bağlı Şoför Takibi:** Varsayılan olarak şahsi aracınız için yalın çalışır; dilerseniz şoför ekleyip kimin kaç kilometre yaptığını filtreleyebilirsiniz.
 - **Sıfır Kurulumlu Donanım Güvenliği + Hazır REST API:**
