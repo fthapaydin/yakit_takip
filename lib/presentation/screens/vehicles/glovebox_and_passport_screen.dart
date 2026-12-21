@@ -9,6 +9,7 @@ import '../../../domain/entities/vehicle.dart';
 import '../../../domain/services/analytics_and_export_service.dart';
 import '../../../domain/services/verified_vehicle_passport_service.dart';
 import '../../providers/fleet_provider.dart';
+import '../../widgets/kontak_widgets.dart';
 
 class DigitalGloveboxScreen extends ConsumerStatefulWidget {
   const DigitalGloveboxScreen({
@@ -91,9 +92,7 @@ class _DigitalGloveboxScreenState extends ConsumerState<DigitalGloveboxScreen> {
           );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Dijital torpido ve lastik sicili kaydedildi.'),
-        ),
+        const SnackBar(content: Text('Torpido bilgileri kaydedildi.')),
       );
       Navigator.of(context).pop();
     } finally {
@@ -104,6 +103,7 @@ class _DigitalGloveboxScreenState extends ConsumerState<DigitalGloveboxScreen> {
   @override
   Widget build(BuildContext context) {
     final FleetState fleet = ref.watch(fleetControllerProvider);
+    final KontakTokens t = KontakTokens.of(context);
     final int currentKm = fleet.currentVehicleKm;
     final int? mountedKm = TrFormatters.parseInteger(_tireKmCtrl.text);
     final int? drivenOnTires =
@@ -116,13 +116,13 @@ class _DigitalGloveboxScreenState extends ConsumerState<DigitalGloveboxScreen> {
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            const Text('Dijital Torpido & Lastik Sicili'),
+            const Text('Dijital Torpido'),
             Text(
               '${widget.vehicle.name} • ${widget.vehicle.plate}',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w500,
-                color: AppColors.inkSecondary,
+                color: t.subInk,
               ),
             ),
           ],
@@ -130,56 +130,58 @@ class _DigitalGloveboxScreenState extends ConsumerState<DigitalGloveboxScreen> {
       ),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(18, 12, 18, 28),
+          padding: const EdgeInsets.fromLTRB(18, 10, 18, 28),
           children: <Widget>[
-            // 1. LASTİK VE KM SAYACI
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(15),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
-                    const Text(
-                      'Aktif Lastik Seti ve Kullanım Sayacı',
-                      style:
-                          TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+                    Text(
+                      'Lastik Seti',
+                      style: TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w800,
+                        color: t.ink,
+                      ),
                     ),
                     const SizedBox(height: 10),
-                    SegmentedButton<TireSeasonType>(
-                      segments: TireSeasonType.values
-                          .map(
-                            (TireSeasonType t) => ButtonSegment<TireSeasonType>(
-                              value: t,
-                              label: Text(
-                                switch (t) {
-                                  TireSeasonType.summer => 'Yazlık',
-                                  TireSeasonType.winter => 'Kışlık',
-                                  TireSeasonType.allSeason => '4 Mevsim',
-                                },
-                              ),
-                            ),
-                          )
-                          .toList(growable: false),
-                      selected: <TireSeasonType>{_tireSeason},
-                      onSelectionChanged: (Set<TireSeasonType> s) =>
-                          setState(() => _tireSeason = s.first),
+                    KontakTrackTabs<TireSeasonType>(
+                      selected: _tireSeason,
+                      onChanged: (TireSeasonType next) =>
+                          setState(() => _tireSeason = next),
+                      options: const <KontakTabOption<TireSeasonType>>[
+                        KontakTabOption<TireSeasonType>(
+                          value: TireSeasonType.summer,
+                          label: 'Yazlık',
+                        ),
+                        KontakTabOption<TireSeasonType>(
+                          value: TireSeasonType.winter,
+                          label: 'Kışlık',
+                        ),
+                        KontakTabOption<TireSeasonType>(
+                          value: TireSeasonType.allSeason,
+                          label: '4 Mevsim',
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 12),
                     TextField(
                       controller: _tireSpecCtrl,
                       decoration: const InputDecoration(
-                        labelText: 'Lastik Ebadı, Marka & Hava Basıncı',
-                        hintText: 'Örn. 215/55 R17 Continental • Ön/Arka 34 PSI',
+                        labelText: 'Ebat & Basınç',
+                        hintText: '215/55 R17 • 34 PSI',
                       ),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 10),
                     TextField(
                       controller: _tireKmCtrl,
                       keyboardType: TextInputType.number,
                       inputFormatters: [TrIntegerInputFormatter()],
                       onChanged: (_) => setState(() {}),
                       decoration: InputDecoration(
-                        labelText: 'Bu Lastik Setinin Takıldığı KM',
+                        labelText: 'Takıldığı KM',
                         hintText: TrFormatters.integer(currentKm),
                         suffixText: 'km',
                       ),
@@ -187,34 +189,37 @@ class _DigitalGloveboxScreenState extends ConsumerState<DigitalGloveboxScreen> {
                     if (drivenOnTires != null) ...<Widget>[
                       const SizedBox(height: 10),
                       Container(
-                        padding: const EdgeInsets.all(11),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 11,
+                          vertical: 9,
+                        ),
                         decoration: BoxDecoration(
                           color: drivenOnTires >= 40000
-                              ? AppColors.fuelAmberSoft
-                              : AppColors.positiveSoft,
+                              ? t.accentBg
+                              : t.positiveBg,
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: <Widget>[
                             Text(
-                              'Mevcut ${_tireSeason.label} ile yapılan yol:',
+                              'Kullanım',
                               style: TextStyle(
                                 fontSize: 12.5,
                                 fontWeight: FontWeight.w600,
                                 color: drivenOnTires >= 40000
-                                    ? AppColors.fuelAmber
-                                    : AppColors.positive,
+                                    ? t.accent
+                                    : t.positive,
                               ),
                             ),
                             Text(
                               TrFormatters.km(drivenOnTires),
                               style: TextStyle(
-                                fontSize: 14.5,
+                                fontSize: 14,
                                 fontWeight: FontWeight.w800,
                                 color: drivenOnTires >= 40000
-                                    ? AppColors.fuelAmber
-                                    : AppColors.positive,
+                                    ? t.accent
+                                    : t.positive,
                                 fontFeatures: AppTheme.tabularNums,
                               ),
                             ),
@@ -226,21 +231,22 @@ class _DigitalGloveboxScreenState extends ConsumerState<DigitalGloveboxScreen> {
                 ),
               ),
             ),
-            const SizedBox(height: 14),
-
-            // 2. MOTOR YAĞI, AKÜ VE PARÇA KODLARI
+            const SizedBox(height: 12),
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(15),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
-                    const Text(
-                      'Motor Yağı, Akü ve Yedek Parça Kodları',
-                      style:
-                          TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+                    Text(
+                      'Yağ, Akü & Parçalar',
+                      style: TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w800,
+                        color: t.ink,
+                      ),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 10),
                     Row(
                       children: <Widget>[
                         Expanded(
@@ -248,8 +254,8 @@ class _DigitalGloveboxScreenState extends ConsumerState<DigitalGloveboxScreen> {
                           child: TextField(
                             controller: _oilSpecCtrl,
                             decoration: const InputDecoration(
-                              labelText: 'Motor Yağı Tipi / Kodu',
-                              hintText: '5W-30 Tam Sentetik',
+                              labelText: 'Motor Yağı',
+                              hintText: '5W-30',
                             ),
                           ),
                         ),
@@ -258,81 +264,80 @@ class _DigitalGloveboxScreenState extends ConsumerState<DigitalGloveboxScreen> {
                           child: TextField(
                             controller: _oilCapCtrl,
                             decoration: const InputDecoration(
-                              labelText: 'Kapasite',
+                              labelText: 'Litre',
                               hintText: '4,7 L',
                             ),
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 10),
                     TextField(
                       controller: _batteryCtrl,
                       decoration: const InputDecoration(
-                        labelText: 'Akü Marka / Amper & Takılış Tarihi',
-                        hintText: 'Örn. Varta 72Ah EFB • Ekim 2025',
+                        labelText: 'Akü Bilgisi',
+                        hintText: '72Ah EFB • Ekim 2025',
                       ),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 10),
                     TextField(
                       controller: _partsCtrl,
                       maxLines: 2,
                       decoration: const InputDecoration(
-                        labelText: 'Filtre / Silecek / Bujiler & Özel Notlar',
-                        hintText: 'Ön silecek 650/450mm, Mann filtre kodu vb.',
+                        labelText: 'Parça Kodları / Notlar',
                       ),
                     ),
                   ],
                 ),
               ),
             ),
-            const SizedBox(height: 14),
-
-            // 3. SİGORTA, KASKO VE ACİL YOL YARDIM
+            const SizedBox(height: 12),
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(15),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
-                    const Text(
-                      'Poliçe Numaraları ve Acil Çekici / Yol Yardım',
-                      style:
-                          TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+                    Text(
+                      'Poliçe & Yol Yardım',
+                      style: TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w800,
+                        color: t.ink,
+                      ),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 10),
                     TextField(
                       controller: _insuranceCtrl,
                       decoration: const InputDecoration(
-                        labelText: 'Trafik Sigortası Şirket & Poliçe No',
+                        labelText: 'Trafik Sigortası & Poliçe No',
                       ),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 10),
                     TextField(
                       controller: _kaskoCtrl,
                       decoration: const InputDecoration(
-                        labelText: 'Kasko Şirket & Poliçe No',
+                        labelText: 'Kasko & Poliçe No',
                       ),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 10),
                     TextField(
                       controller: _roadsideCtrl,
                       keyboardType: TextInputType.phone,
                       decoration: const InputDecoration(
-                        labelText: 'Acil Yol Yardım / Çekici Telefonu',
-                        hintText: '0850 XXX XX XX',
-                        prefixIcon: Icon(Icons.phone_in_talk_outlined, size: 20),
+                        labelText: 'Çekici / Yol Yardım Tel',
+                        prefixIcon: Icon(Icons.phone_in_talk_outlined, size: 19),
                       ),
                     ),
                   ],
                 ),
               ),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 18),
             FilledButton.icon(
               onPressed: _saving ? null : _save,
-              icon: const Icon(Icons.save_outlined),
-              label: const Text('Torpido Bilgilerini Kaydet'),
+              icon: const Icon(Icons.check_rounded),
+              label: const Text('Kaydet'),
             ),
           ],
         ),
@@ -362,6 +367,7 @@ class _VerifiedResalePassportScreenState
   @override
   Widget build(BuildContext context) {
     final FleetState fleet = ref.watch(fleetControllerProvider);
+    final KontakTokens t = KontakTokens.of(context);
     final VerifiedPassportMetrics metrics =
         VerifiedVehiclePassportService.computeMetrics(
       vehicle: widget.vehicle,
@@ -380,14 +386,11 @@ class _VerifiedResalePassportScreenState
     );
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Doğrulanmış KM & Ekspertiz Karnesi'),
-      ),
+      appBar: AppBar(title: const Text('Doğrulanmış KM Karnesi')),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(18, 12, 18, 28),
+          padding: const EdgeInsets.fromLTRB(18, 10, 18, 28),
           children: <Widget>[
-            // ÜST ROZET KARTI
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
@@ -404,24 +407,24 @@ class _VerifiedResalePassportScreenState
                             ? Icons.verified_rounded
                             : Icons.info_outline,
                         color: const Color(0xFF6EE7B7),
-                        size: 22,
+                        size: 20,
                       ),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
                           metrics.isChronologyIntact
-                              ? 'Kronolojik Kilometre Bütünlüğü Doğrulandı'
-                              : 'Kilometre Kayıt Özeti',
+                              ? 'Kronolojik KM Doğrulandı'
+                              : 'KM Özeti',
                           style: const TextStyle(
                             color: Colors.white,
-                            fontSize: 15,
+                            fontSize: 14.5,
                             fontWeight: FontWeight.w800,
                           ),
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 8),
                   Text(
                     '${widget.vehicle.name} • ${_hidePlate ? VerifiedVehiclePassportService.maskPlate(widget.vehicle.plate) : widget.vehicle.plate}',
                     style: const TextStyle(
@@ -435,7 +438,7 @@ class _VerifiedResalePassportScreenState
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: <Widget>[
                       _PassportBadgeMetric(
-                        label: 'TAKİP EDİLEN YOL',
+                        label: 'KAYITLI YOL',
                         value: TrFormatters.km(metrics.verifiedDistanceSpanKm),
                       ),
                       _PassportBadgeMetric(
@@ -443,92 +446,81 @@ class _VerifiedResalePassportScreenState
                         value: '%${metrics.photoCoveragePercent}',
                       ),
                       _PassportBadgeMetric(
-                        label: 'KAYITLI BAKIM',
-                        value: '${metrics.maintenanceRecordCount} işlem',
+                        label: 'BAKIM',
+                        value: '${metrics.maintenanceRecordCount} kayıt',
                       ),
                     ],
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: 12),
-
-            // GİZLİLİK SEÇENEKLERİ
+            const SizedBox(height: 10),
             Card(
               child: Column(
                 children: <Widget>[
                   SwitchListTile(
+                    dense: true,
                     value: _hideFinancialAmounts,
-                    activeThumbColor: AppColors.fuelAmber,
+                    activeThumbColor: t.accent,
                     title: const Text(
-                      'Ödenen TL Tutarlarını Gizle',
+                      'TL Tutarlarını Gizle',
                       style:
                           TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
-                    ),
-                    subtitle: const Text(
-                      'Alıcıya sadece kilometre tutarlılığını, tüketimi ve yapılan bakımları gösterir.',
-                      style: TextStyle(fontSize: 12),
                     ),
                     onChanged: (bool v) =>
                         setState(() => _hideFinancialAmounts = v),
                   ),
                   const Divider(),
                   SwitchListTile(
+                    dense: true,
                     value: _hidePlate,
-                    activeThumbColor: AppColors.fuelAmber,
+                    activeThumbColor: t.accent,
                     title: const Text(
-                      'Plakayı Maskele (34 *** 34)',
+                      'Plakayı Maskele',
                       style:
                           TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
-                    ),
-                    subtitle: const Text(
-                      'İlan sitelerinde paylaşırken plakanızı gizler.',
-                      style: TextStyle(fontSize: 12),
                     ),
                     onChanged: (bool v) => setState(() => _hidePlate = v),
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: 12),
-
-            // CANLI KARNE METNİ ÖNİZLEMESİ
+            const SizedBox(height: 10),
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(14),
                 child: SelectableText(
                   reportText,
-                  style: const TextStyle(
-                    fontSize: 12,
+                  style: TextStyle(
+                    fontSize: 11.5,
                     height: 1.45,
+                    color: t.ink,
                     fontFamily: 'monospace',
                     fontFeatures: AppTheme.tabularNums,
                   ),
                 ),
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
             FilledButton.icon(
               onPressed: () async {
                 await Clipboard.setData(ClipboardData(text: reportText));
                 final String savedPath =
                     await AnalyticsAndExportService.saveExportFile(
                   fileName:
-                      'ekspertiz_karnesi_${widget.vehicle.plate.replaceAll(' ', '_')}.txt',
+                      'kontak_karne_${widget.vehicle.plate.replaceAll(' ', '_')}.txt',
                   content: reportText,
                   includeUtf8Bom: true,
                 );
                 if (!context.mounted) return;
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
-                    content: Text(
-                      'Ekspertiz karnesi kopyalandı ve kaydedildi ($savedPath).',
-                    ),
+                    content: Text('Karne kopyalandı ($savedPath).'),
                   ),
                 );
               },
-              icon: const Icon(Icons.share_outlined, size: 18),
-              label: const Text('Ekspertiz Karnesini Kopyala & Dosyaya Kaydet'),
+              icon: const Icon(Icons.copy_outlined, size: 18),
+              label: const Text('Kopyala & Dosyaya Kaydet'),
             ),
           ],
         ),
@@ -561,7 +553,7 @@ class _PassportBadgeMetric extends StatelessWidget {
           value,
           style: const TextStyle(
             color: Colors.white,
-            fontSize: 14.5,
+            fontSize: 14,
             fontWeight: FontWeight.w800,
             fontFeatures: AppTheme.tabularNums,
           ),

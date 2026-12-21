@@ -1,5 +1,5 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/validators/app_validators.dart';
@@ -36,19 +36,16 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
     FocusScope.of(context).unfocus();
     if (!(_formKey.currentState?.validate() ?? false)) return;
 
-    final bool ok = await ref
-        .read(authControllerProvider.notifier)
-        .resetPassword(
-          email: _emailCtrl.text,
-          recoveryKey: _recoveryKeyCtrl.text,
-          newPassword: _newPasswordCtrl.text,
-        );
+    final bool ok =
+        await ref.read(authControllerProvider.notifier).resetPassword(
+              email: _emailCtrl.text,
+              recoveryKey: _recoveryKeyCtrl.text,
+              newPassword: _newPasswordCtrl.text,
+            );
 
     if (!mounted || !ok) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Şifreniz başarıyla sıfırlandı. Yeni şifrenizle giriş yapabilirsiniz.'),
-      ),
+      const SnackBar(content: Text('Şifreniz güncellendi.')),
     );
     Navigator.of(context).pop();
   }
@@ -56,14 +53,13 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   @override
   Widget build(BuildContext context) {
     final AuthState authState = ref.watch(authControllerProvider);
+    final KontakTokens t = KontakTokens.of(context);
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Şifremi Unuttum'),
-      ),
+      appBar: AppBar(title: const Text('Şifre Sıfırla')),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 440),
             child: Form(
@@ -71,35 +67,23 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
-                  const Text(
-                    'Hesap kaydı sırasında size verilen 12 karakterli Kurtarma Anahtarını ve e-posta adresinizi girerek yeni şifre belirleyebilirsiniz.',
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: AppColors.inkSecondary,
-                      height: 1.4,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
                   if (authState.errorMessage != null) ...<Widget>[
                     Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: AppColors.dangerSoft,
+                        color: t.dangerBg,
                         borderRadius: BorderRadius.circular(10),
-                        border: Border.all(
-                          color: AppColors.danger.withValues(alpha: 0.35),
-                        ),
                       ),
                       child: Text(
                         authState.errorMessage!,
-                        style: const TextStyle(
-                          color: AppColors.danger,
+                        style: TextStyle(
+                          color: t.danger,
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
                     ),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 12),
                   ],
                   Card(
                     child: Padding(
@@ -115,11 +99,11 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                             onChanged: (_) => setState(() {}),
                             validator: AppValidators.validateEmail,
                             decoration: const InputDecoration(
-                              labelText: 'Kayıtlı E-posta Adresi',
-                              prefixIcon: Icon(Icons.mail_outline, size: 20),
+                              labelText: 'E-posta',
+                              prefixIcon: Icon(Icons.mail_outline, size: 19),
                             ),
                           ),
-                          const SizedBox(height: 14),
+                          const SizedBox(height: 12),
                           TextFormField(
                             controller: _recoveryKeyCtrl,
                             textCapitalization: TextCapitalization.characters,
@@ -130,17 +114,17 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                                   .replaceAll(' ', '')
                                   .trim();
                               if (cleaned.length < 10) {
-                                return 'Kurtarma anahtarını giriniz (örn. K7M4-9P2X-W3R8).';
+                                return '12 haneli kurtarma anahtarını giriniz.';
                               }
                               return null;
                             },
                             decoration: const InputDecoration(
                               labelText: 'Kurtarma Anahtarı',
                               hintText: 'XXXX-XXXX-XXXX',
-                              prefixIcon: Icon(Icons.key_outlined, size: 20),
+                              prefixIcon: Icon(Icons.key_outlined, size: 19),
                             ),
                           ),
-                          const SizedBox(height: 14),
+                          const SizedBox(height: 12),
                           TextFormField(
                             controller: _newPasswordCtrl,
                             obscureText: _obscurePassword,
@@ -154,7 +138,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                             decoration: InputDecoration(
                               labelText: 'Yeni Şifre',
                               prefixIcon:
-                                  const Icon(Icons.lock_reset, size: 20),
+                                  const Icon(Icons.lock_reset, size: 19),
                               suffixIcon: IconButton(
                                 onPressed: () {
                                   setState(() {
@@ -165,17 +149,17 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                                   _obscurePassword
                                       ? Icons.visibility_outlined
                                       : Icons.visibility_off_outlined,
-                                  size: 20,
+                                  size: 19,
                                 ),
                               ),
                             ),
                           ),
-                          const SizedBox(height: 12),
+                          const SizedBox(height: 10),
                           PasswordPolicyChecklist(
                             password: _newPasswordCtrl.text,
                             email: _emailCtrl.text,
                           ),
-                          const SizedBox(height: 14),
+                          const SizedBox(height: 12),
                           TextFormField(
                             controller: _confirmCtrl,
                             obscureText: _obscurePassword,
@@ -190,11 +174,11 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                               labelText: 'Yeni Şifre Tekrar',
                               prefixIcon: Icon(
                                 Icons.verified_user_outlined,
-                                size: 20,
+                                size: 19,
                               ),
                             ),
                           ),
-                          const SizedBox(height: 20),
+                          const SizedBox(height: 18),
                           FilledButton(
                             onPressed: authState.isSubmitting ? null : _submit,
                             child: authState.isSubmitting
@@ -206,7 +190,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                                       color: Colors.white,
                                     ),
                                   )
-                                : const Text('Şifreyi Sıfırla'),
+                                : const Text('Şifreyi Güncelle'),
                           ),
                         ],
                       ),

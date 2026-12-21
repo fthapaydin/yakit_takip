@@ -1,10 +1,11 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../core/config/app_config.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/validators/app_validators.dart';
 import '../../providers/auth_provider.dart';
+import '../../widgets/kontak_widgets.dart';
 import 'forgot_password_screen.dart';
 import 'sign_up_screen.dart';
 
@@ -47,13 +48,13 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppColors.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
       builder: (BuildContext ctx) {
         return StatefulBuilder(
           builder: (BuildContext ctx, StateSetter setModalState) {
+            final KontakTokens t = KontakTokens.of(ctx);
             return Padding(
               padding: EdgeInsets.only(
                 left: 20,
@@ -63,49 +64,39 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
               ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
-                  const Text(
-                    'Veri ve Güvenlik Altyapısı',
+                  Text(
+                    'Veri Kaynağı',
                     style: TextStyle(
                       fontSize: 17,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.ink,
+                      fontWeight: FontWeight.w800,
+                      color: t.ink,
                     ),
                   ),
-                  const SizedBox(height: 6),
-                  const Text(
-                    'Varsayılan olarak telefonunuzun donanım kasasında sıfır kurulumla çalışır. Sunucu kurduğunuzda Uzak API moduna geçebilirsiniz.',
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: AppColors.inkSecondary,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  _BackendModeOptionTile(
-                    title: 'Cihaz İçi Güvenli Kasa (Önerilen • Kurulumsuz)',
-                    subtitle: 'iOS Keychain / Android Keystore + Yerel Veritabanı',
-                    selected: selectedMode == DataBackendMode.localSecure,
-                    onTap: () => setModalState(
-                      () => selectedMode = DataBackendMode.localSecure,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  _BackendModeOptionTile(
-                    title: 'Merkezi Sunucu (REST API)',
-                    subtitle: 'Çoklu cihaz ve ekip senkronizasyonu için',
-                    selected: selectedMode == DataBackendMode.remoteApi,
-                    onTap: () => setModalState(
-                      () => selectedMode = DataBackendMode.remoteApi,
-                    ),
+                  const SizedBox(height: 12),
+                  KontakTrackTabs<DataBackendMode>(
+                    selected: selectedMode,
+                    onChanged: (DataBackendMode m) =>
+                        setModalState(() => selectedMode = m),
+                    options: const <KontakTabOption<DataBackendMode>>[
+                      KontakTabOption<DataBackendMode>(
+                        value: DataBackendMode.localSecure,
+                        label: 'Cihaz Kasası',
+                      ),
+                      KontakTabOption<DataBackendMode>(
+                        value: DataBackendMode.remoteApi,
+                        label: 'Merkezi Sunucu',
+                      ),
+                    ],
                   ),
                   if (selectedMode == DataBackendMode.remoteApi) ...<Widget>[
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 12),
                     TextField(
                       controller: urlCtrl,
                       keyboardType: TextInputType.url,
                       decoration: const InputDecoration(
-                        labelText: 'Sunucu API Adresi',
+                        labelText: 'API Adresi',
                         hintText: 'https://api.ornek.com/api/v1',
                       ),
                     ),
@@ -119,7 +110,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                           );
                       Navigator.of(ctx).pop();
                     },
-                    child: const Text('Kaydet'),
+                    child: const Text('Uygula'),
                   ),
                 ],
               ),
@@ -134,6 +125,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
   Widget build(BuildContext context) {
     final AuthState authState = ref.watch(authControllerProvider);
     final AppConfig cfg = ref.watch(appConfigProvider);
+    final KontakTokens t = KontakTokens.of(context);
 
     return Scaffold(
       body: SafeArea(
@@ -153,42 +145,13 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                       spacing: 8,
                       runSpacing: 8,
                       children: <Widget>[
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 8,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppColors.slateDark,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: const Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: <Widget>[
-                              Icon(
-                                Icons.local_gas_station_outlined,
-                                color: Colors.white,
-                                size: 18,
-                              ),
-                              SizedBox(width: 8),
-                              Text(
-                                'YAKIT DEFTERİ',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
-                                  letterSpacing: 1.1,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
+                        const KontakBrandMark(size: 38, showWordmark: true),
                         TextButton.icon(
                           onPressed: _openBackendModeSheet,
-                          icon: const Icon(Icons.shield_outlined, size: 16),
+                          icon: const Icon(Icons.shield_outlined, size: 15),
                           label: Text(
                             cfg.mode == DataBackendMode.localSecure
-                                ? 'Güvenli Yerel'
+                                ? 'Yerel Kasa'
                                 : 'Bulut API',
                             style: const TextStyle(fontSize: 12.5),
                           ),
@@ -196,48 +159,44 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                       ],
                     ),
                     const SizedBox(height: 28),
-                    const Text(
+                    Text(
                       'Hesabınıza Giriş Yapın',
                       style: TextStyle(
-                        fontSize: 26,
+                        fontSize: 25,
                         fontWeight: FontWeight.w800,
-                        color: AppColors.ink,
+                        color: t.ink,
                         letterSpacing: -0.5,
                       ),
                     ),
-                    const SizedBox(height: 8),
-                    const Text(
-                      'Araçlarınızın yakıt alımlarını, kadran görüntülerini ve iki alım arasındaki kilometre farklarını takip edin.',
+                    const SizedBox(height: 6),
+                    Text(
+                      'Yakıt, kadran ve araç gider defteri.',
                       style: TextStyle(
-                        fontSize: 14.5,
-                        height: 1.45,
-                        color: AppColors.inkSecondary,
+                        fontSize: 14,
+                        color: t.subInk,
                       ),
                     ),
-                    const SizedBox(height: 26),
+                    const SizedBox(height: 22),
                     if (authState.errorMessage != null) ...<Widget>[
                       Container(
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: AppColors.dangerSoft,
+                          color: t.dangerBg,
                           borderRadius: BorderRadius.circular(10),
-                          border: Border.all(
-                            color: AppColors.danger.withValues(alpha: 0.35),
-                          ),
                         ),
                         child: Row(
                           children: <Widget>[
-                            const Icon(
+                            Icon(
                               Icons.error_outline,
-                              color: AppColors.danger,
-                              size: 19,
+                              color: t.danger,
+                              size: 18,
                             ),
-                            const SizedBox(width: 10),
+                            const SizedBox(width: 9),
                             Expanded(
                               child: Text(
                                 authState.errorMessage!,
-                                style: const TextStyle(
-                                  color: AppColors.danger,
+                                style: TextStyle(
+                                  color: t.danger,
                                   fontSize: 13,
                                   fontWeight: FontWeight.w600,
                                 ),
@@ -246,11 +205,11 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                           ],
                         ),
                       ),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 14),
                     ],
                     Card(
                       child: Padding(
-                        padding: const EdgeInsets.all(18),
+                        padding: const EdgeInsets.all(16),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: <Widget>[
@@ -261,12 +220,12 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                               autocorrect: false,
                               validator: AppValidators.validateEmail,
                               decoration: const InputDecoration(
-                                labelText: 'E-posta Adresi',
-                                hintText: 'ornek@eposta.com',
-                                prefixIcon: Icon(Icons.mail_outline, size: 20),
+                                labelText: 'E-posta',
+                                hintText: 'ad@eposta.com',
+                                prefixIcon: Icon(Icons.mail_outline, size: 19),
                               ),
                             ),
-                            const SizedBox(height: 14),
+                            const SizedBox(height: 12),
                             TextFormField(
                               controller: _passwordCtrl,
                               obscureText: _obscurePassword,
@@ -278,7 +237,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                               decoration: InputDecoration(
                                 labelText: 'Şifre',
                                 prefixIcon:
-                                    const Icon(Icons.lock_outline, size: 20),
+                                    const Icon(Icons.lock_outline, size: 19),
                                 suffixIcon: IconButton(
                                   onPressed: () {
                                     setState(() {
@@ -289,12 +248,12 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                                     _obscurePassword
                                         ? Icons.visibility_outlined
                                         : Icons.visibility_off_outlined,
-                                    size: 20,
+                                    size: 19,
                                   ),
                                 ),
                               ),
                             ),
-                            const SizedBox(height: 8),
+                            const SizedBox(height: 4),
                             Align(
                               alignment: Alignment.centerRight,
                               child: TextButton(
@@ -309,17 +268,17 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                                     ),
                                   );
                                 },
-                                child: const Text(
+                                child: Text(
                                   'Şifremi Unuttum',
                                   style: TextStyle(
-                                    color: AppColors.fuelAmber,
-                                    fontWeight: FontWeight.w600,
-                                    fontSize: 13.5,
+                                    color: t.accent,
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 13,
                                   ),
                                 ),
                               ),
                             ),
-                            const SizedBox(height: 6),
+                            const SizedBox(height: 4),
                             FilledButton(
                               onPressed:
                                   authState.isSubmitting ? null : _submit,
@@ -338,7 +297,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                         ),
                       ),
                     ),
-                    const SizedBox(height: 18),
+                    const SizedBox(height: 14),
                     OutlinedButton(
                       onPressed: authState.isSubmitting
                           ? null
@@ -359,74 +318,6 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
               ),
             ),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _BackendModeOptionTile extends StatelessWidget {
-  const _BackendModeOptionTile({
-    required this.title,
-    required this.subtitle,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String title;
-  final String subtitle;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(10),
-      child: Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(
-            color: selected ? AppColors.slateDark : AppColors.border,
-            width: selected ? 1.6 : 1,
-          ),
-          color: selected ? AppColors.surfaceMuted : AppColors.surface,
-        ),
-        child: Row(
-          children: <Widget>[
-            Icon(
-              selected
-                  ? Icons.radio_button_checked
-                  : Icons.radio_button_unchecked,
-              size: 20,
-              color: selected ? AppColors.slateDark : AppColors.inkMuted,
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text(
-                    title,
-                    style: const TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.ink,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    subtitle,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: AppColors.inkSecondary,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
         ),
       ),
     );

@@ -51,6 +51,7 @@ build/
 **/ios/Runner/GeneratedPluginRegistrant.*
 
 # Backend
+data/
 backend/node_modules/
 backend/dist/
 backend/data/*.db

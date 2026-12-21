@@ -10,6 +10,7 @@ import '../../../domain/entities/vehicle.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/fleet_provider.dart';
 import '../../widgets/fuel_entry_card.dart';
+import '../../widgets/kontak_widgets.dart';
 import '../analytics/analytics_and_tools_screen.dart';
 import '../expenses/expenses_and_reminders_screen.dart';
 import '../fuel/add_fuel_entry_screen.dart';
@@ -60,14 +61,20 @@ class _HomeShellScreenState extends ConsumerState<HomeShellScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(
-          switch (_tabIndex) {
-            0 => 'Yakıt & Kadran Özeti',
-            1 => 'Geçmiş ve Farklar',
-            2 => 'Bakım ve Masraflar',
-            3 => 'Analiz & Hesaplayıcı',
-            _ => 'Garajım ve Hesap',
-          },
+        title: Row(
+          children: <Widget>[
+            const KontakBrandMark(size: 28),
+            const SizedBox(width: 10),
+            Text(
+              switch (_tabIndex) {
+                0 => 'Kontak',
+                1 => 'Geçmiş',
+                2 => 'Bakım & Gider',
+                3 => 'Rapor & Araçlar',
+                _ => 'Garajım',
+              },
+            ),
+          ],
         ),
         actions: <Widget>[
           if (_tabIndex != 4 && fleet.vehicles.length > 1)
@@ -100,9 +107,7 @@ class _HomeShellScreenState extends ConsumerState<HomeShellScreen> {
               ),
             ),
           IconButton(
-            tooltip: themeMode == ThemeMode.dark
-                ? 'Gündüz Görünümüne Geç'
-                : 'Gece Sürüşü Koyu Temaya Geç',
+            tooltip: 'Tema Değiştir',
             onPressed: () =>
                 ref.read(themeModeProvider.notifier).toggleLightDark(),
             icon: Icon(
@@ -150,9 +155,9 @@ class _HomeShellScreenState extends ConsumerState<HomeShellScreen> {
               foregroundColor: Colors.white,
               elevation: 1,
               onPressed: () => _openAddOrEditFuel(activeVehicle),
-              icon: const Icon(Icons.add_a_photo_outlined, size: 19),
+              icon: const Icon(Icons.local_gas_station_rounded, size: 19),
               label: const Text(
-                'Yakıt / Kadran Ekle',
+                'Yakıt Ekle',
                 style: TextStyle(fontWeight: FontWeight.w700),
               ),
             )
@@ -163,27 +168,27 @@ class _HomeShellScreenState extends ConsumerState<HomeShellScreen> {
         destinations: const <NavigationDestination>[
           NavigationDestination(
             icon: Icon(Icons.speed_outlined),
-            selectedIcon: Icon(Icons.speed),
+            selectedIcon: Icon(Icons.speed_rounded),
             label: 'Özet',
           ),
           NavigationDestination(
-            icon: Icon(Icons.compare_arrows_outlined),
-            selectedIcon: Icon(Icons.compare_arrows),
+            icon: Icon(Icons.receipt_long_outlined),
+            selectedIcon: Icon(Icons.receipt_long_rounded),
             label: 'Geçmiş',
           ),
           NavigationDestination(
-            icon: Icon(Icons.build_circle_outlined),
-            selectedIcon: Icon(Icons.build_circle),
+            icon: Icon(Icons.handyman_outlined),
+            selectedIcon: Icon(Icons.handyman_rounded),
             label: 'Bakım',
           ),
           NavigationDestination(
-            icon: Icon(Icons.insights_outlined),
-            selectedIcon: Icon(Icons.insights),
-            label: 'Analiz',
+            icon: Icon(Icons.equalizer_rounded),
+            selectedIcon: Icon(Icons.equalizer_rounded),
+            label: 'Rapor',
           ),
           NavigationDestination(
             icon: Icon(Icons.directions_car_outlined),
-            selectedIcon: Icon(Icons.directions_car),
+            selectedIcon: Icon(Icons.directions_car_rounded),
             label: 'Garaj',
           ),
         ],
@@ -199,86 +204,77 @@ class _RecoveryKeyNoticeBanner extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final KontakTokens t = KontakTokens.of(context);
     return Container(
       width: double.infinity,
-      margin: const EdgeInsets.fromLTRB(18, 8, 18, 4),
-      padding: const EdgeInsets.all(14),
+      margin: const EdgeInsets.fromLTRB(18, 6, 18, 4),
+      padding: const EdgeInsets.all(13),
       decoration: BoxDecoration(
-        color: AppColors.fuelAmberSoft,
+        color: t.accentBg,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: AppColors.fuelAmber.withValues(alpha: 0.45),
-        ),
+        border: Border.all(color: t.accent.withValues(alpha: 0.4)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          const Row(
+          Row(
             children: <Widget>[
-              Icon(Icons.key_outlined, size: 18, color: AppColors.fuelAmber),
-              SizedBox(width: 8),
+              Icon(Icons.key_outlined, size: 17, color: t.accent),
+              const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  'Şifre Kurtarma Anahtarınız (Lütfen Saklayın)',
+                  'Şifre Kurtarma Anahtarınız',
                   style: TextStyle(
-                    fontSize: 13.5,
+                    fontSize: 13,
                     fontWeight: FontWeight.w800,
-                    color: AppColors.ink,
+                    color: t.ink,
                   ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 6),
-          const Text(
-            'Şifrenizi unuttuğunuzda hesabınızı sıfırlamak için bu anahtara ihtiyacınız olacak:',
-            style: TextStyle(fontSize: 12.5, color: AppColors.inkSecondary),
-          ),
           const SizedBox(height: 8),
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: t.card,
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: AppColors.border),
+              border: Border.all(color: t.border),
             ),
             child: Wrap(
               alignment: WrapAlignment.spaceBetween,
               crossAxisAlignment: WrapCrossAlignment.center,
               spacing: 8,
-              runSpacing: 4,
               children: <Widget>[
                 Text(
                   recoveryKey,
-                  style: const TextStyle(
-                    fontSize: 16,
+                  style: TextStyle(
+                    fontSize: 15.5,
                     fontWeight: FontWeight.w800,
-                    letterSpacing: 1.2,
-                    color: AppColors.slateDark,
+                    letterSpacing: 1.1,
+                    color: t.ink,
                     fontFeatures: AppTheme.tabularNums,
                   ),
                 ),
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
-                    TextButton.icon(
+                    TextButton(
                       onPressed: () {
                         Clipboard.setData(ClipboardData(text: recoveryKey));
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(
-                            content:
-                                Text('Kurtarma anahtarı panoya kopyalandı.'),
+                            content: Text('Kurtarma anahtarı kopyalandı.'),
                           ),
                         );
                       },
-                      icon: const Icon(Icons.copy, size: 15),
-                      label: const Text('Kopyala'),
+                      child: const Text('Kopyala'),
                     ),
                     TextButton(
                       onPressed: () => ref
                           .read(authControllerProvider.notifier)
                           .dismissRecoveryKeyBanner(),
-                      child: const Text('Not Ettim'),
+                      child: const Text('Tamam'),
                     ),
                   ],
                 ),
@@ -314,59 +310,16 @@ class _DashboardTab extends ConsumerWidget {
 
     final Vehicle? vehicle = fleet.selectedVehicle;
     if (vehicle == null) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Card(
-            child: Padding(
-              padding: const EdgeInsets.all(22),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: AppColors.surfaceMuted,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: const Icon(
-                      Icons.directions_car_outlined,
-                      size: 32,
-                      color: AppColors.slateDark,
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  const Text(
-                    'İlk Aracınızı Tanımlayın',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    'Aracınızı ekledikten sonra yakıt fişi ve kadran görüntülerini kaydedip her alım arasındaki kilometre, tüketim ve bakım zamanlarını takip edebilirsiniz.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 13.5,
-                      color: AppColors.inkSecondary,
-                      height: 1.45,
-                    ),
-                  ),
-                  const SizedBox(height: 18),
-                  FilledButton.icon(
-                    onPressed: () => showAddVehicleSheet(context),
-                    icon: const Icon(Icons.add),
-                    label: const Text('Araç Ekle'),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
+      return KontakEmptyState(
+        icon: Icons.directions_car_outlined,
+        title: 'İlk Aracınızı Ekleyin',
+        subtitle: 'Plaka ve mevcut kilometreyi girerek başlayın.',
+        actionLabel: 'Araç Ekle',
+        onAction: () => showAddVehicleSheet(context),
       );
     }
 
+    final KontakTokens t = KontakTokens.of(context);
     final VehicleFuelSummary summary = fleet.summary;
     final AnalyzedFuelEntry? latest = summary.latestAnalyzed;
     final int displayedKm = fleet.currentVehicleKm;
@@ -374,27 +327,27 @@ class _DashboardTab extends ConsumerWidget {
     return RefreshIndicator(
       onRefresh: () => ref.read(fleetControllerProvider.notifier).refreshAll(),
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(18, 10, 18, 92),
+        padding: const EdgeInsets.fromLTRB(18, 8, 18, 92),
         children: <Widget>[
-          // Araç başlık şeridi
           Row(
             children: <Widget>[
               Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 10,
-                  vertical: 5,
+                  vertical: 4.5,
                 ),
                 decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.surface,
+                  color: t.card,
                   borderRadius: BorderRadius.circular(7),
-                  border: Border.all(color: AppColors.border),
+                  border: Border.all(color: t.border),
                 ),
                 child: Text(
                   vehicle.plate,
-                  style: const TextStyle(
-                    fontSize: 13,
+                  style: TextStyle(
+                    fontSize: 12.5,
                     fontWeight: FontWeight.w800,
                     letterSpacing: 0.6,
+                    color: t.ink,
                   ),
                 ),
               ),
@@ -402,18 +355,19 @@ class _DashboardTab extends ConsumerWidget {
               Expanded(
                 child: Text(
                   '${vehicle.name} • ${vehicle.fuelType.label}',
-                  style: const TextStyle(
-                    fontSize: 14.5,
+                  style: TextStyle(
+                    fontSize: 14,
                     fontWeight: FontWeight.w700,
+                    color: t.ink,
                   ),
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
 
-          // ANA KADRAN VE SON ALIM FARK GÖSTERGESİ
+          // KADRAN GÖSTERGESİ
           Container(
             padding: const EdgeInsets.all(18),
             decoration: BoxDecoration(
@@ -430,7 +384,7 @@ class _DashboardTab extends ConsumerWidget {
                       'GÜNCEL KADRAN',
                       style: TextStyle(
                         color: Colors.white60,
-                        fontSize: 11,
+                        fontSize: 10.5,
                         fontWeight: FontWeight.w700,
                         letterSpacing: 1.0,
                       ),
@@ -446,39 +400,42 @@ class _DashboardTab extends ConsumerWidget {
                   ],
                 ),
                 const SizedBox(height: 6),
-                Text(
-                  TrFormatters.km(displayedKm),
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 30,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.5,
-                    fontFeatures: AppTheme.tabularNums,
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    TrFormatters.km(displayedKm),
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 30,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.5,
+                      fontFeatures: AppTheme.tabularNums,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 14),
                 if (latest == null)
                   const Text(
-                    'Henüz yakıt alımı girilmedi. İlk yakıt ve kadran kaydınızı ekleyerek takibi başlatın.',
-                    style: TextStyle(
-                      color: Colors.white70,
-                      fontSize: 13,
-                      height: 1.4,
-                    ),
+                    'İlk yakıt veya kadran kaydını ekleyin.',
+                    style: TextStyle(color: Colors.white70, fontSize: 13),
                   )
                 else if (latest.isBaseline)
                   Container(
-                    padding: const EdgeInsets.all(11),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 11,
+                      vertical: 9,
+                    ),
                     decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.09),
-                      borderRadius: BorderRadius.circular(9),
+                      color: Colors.white.withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(
-                      'Başlangıç kaydı alındı (${TrFormatters.liters(latest.entry.liters)} • ${TrFormatters.currency(latest.entry.totalCost)}). Bir sonraki yakıt alışında yapılan KM ve farklar otomatik hesaplanacak.',
+                      'Başlangıç: ${TrFormatters.liters(latest.entry.liters)} • ${TrFormatters.currency(latest.entry.totalCost)}',
                       style: const TextStyle(
                         color: Colors.white,
                         fontSize: 12.5,
-                        height: 1.4,
+                        fontWeight: FontWeight.w600,
                         fontFeatures: AppTheme.tabularNums,
                       ),
                     ),
@@ -494,7 +451,7 @@ class _DashboardTab extends ConsumerWidget {
                       children: <Widget>[
                         Expanded(
                           child: _DarkStatItem(
-                            label: 'SON YAPILAN YOL',
+                            label: 'SON MESAFE',
                             value: TrFormatters.km(
                               latest.distanceDeltaKm ?? 0,
                               showPlusSign: true,
@@ -504,18 +461,18 @@ class _DashboardTab extends ConsumerWidget {
                         ),
                         Expanded(
                           child: _DarkStatItem(
-                            label: 'SON TÜKETİM',
+                            label: 'TÜKETİM',
                             value: latest.consumptionPer100Km != null
-                                ? '${TrFormatters.decimal(latest.consumptionPer100Km!)} ${vehicle.fuelType.unitSymbol}/100km'
-                                : '-',
+                                ? '${TrFormatters.decimal(latest.consumptionPer100Km!)} ${vehicle.fuelType.unitSymbol}/100'
+                                : '—',
                           ),
                         ),
                         Expanded(
                           child: _DarkStatItem(
-                            label: 'KM MALİYETİ',
+                            label: 'MALİYET',
                             value: latest.costPerKm != null
                                 ? TrFormatters.costPerKm(latest.costPerKm!)
-                                : '-',
+                                : '—',
                           ),
                         ),
                       ],
@@ -525,51 +482,43 @@ class _DashboardTab extends ConsumerWidget {
             ),
           ),
 
-          // ANA EKRAN SUİSTİMAL / ANOMALİ UYARI ŞERİDİ
           if (summary.anomalyCount > 0) ...<Widget>[
-            const SizedBox(height: 12),
+            const SizedBox(height: 10),
             InkWell(
               onTap: onSeeAllTap,
               borderRadius: BorderRadius.circular(10),
               child: Container(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 11,
+                  horizontal: 13,
+                  vertical: 10,
                 ),
                 decoration: BoxDecoration(
-                  color: AppColors.dangerSoft,
+                  color: t.dangerBg,
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(
-                    color: AppColors.danger.withValues(alpha: 0.35),
-                  ),
                 ),
                 child: Row(
                   children: <Widget>[
-                    const Icon(
-                      Icons.gpp_maybe_outlined,
-                      size: 19,
-                      color: AppColors.danger,
-                    ),
-                    const SizedBox(width: 10),
+                    Icon(Icons.gpp_maybe_outlined, size: 18, color: t.danger),
+                    const SizedBox(width: 9),
                     Expanded(
                       child: Text(
-                        'Denetim Uyarısı: Kayıtlarda ${summary.anomalyCount} adet suistimal / tüketim anomalisi tespit edildi. İncelemek için dokunun.',
-                        style: const TextStyle(
+                        '${summary.anomalyCount} kayıtta tüketim/görsel uyarısı var',
+                        style: TextStyle(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w700,
-                          color: AppColors.danger,
+                          color: t.danger,
                         ),
                       ),
                     ),
+                    Icon(Icons.chevron_right, size: 18, color: t.danger),
                   ],
                 ),
               ),
             ),
           ],
 
-          // ANA EKRAN BAKIM / MUAYENE / SİGORTA KALAN KM & GÜN ŞERİDİ
           if (fleet.activeReminders.isNotEmpty) ...<Widget>[
-            const SizedBox(height: 12),
+            const SizedBox(height: 10),
             _DashboardRemindersStrip(
               reminders: fleet.activeReminders,
               currentKm: displayedKm,
@@ -579,26 +528,25 @@ class _DashboardTab extends ConsumerWidget {
 
           const SizedBox(height: 12),
 
-          // TOPLAM METRİK KARTLARI (4'lü Grid)
           Row(
             children: <Widget>[
               Expanded(
                 child: _SummaryStatCard(
-                  label: 'Toplam Yapılan Yol',
+                  label: 'Toplam Mesafe',
                   value: TrFormatters.km(summary.totalTrackedDistanceKm),
-                  sub: '${summary.totalEntries} yakıt kaydı',
+                  sub: '${summary.totalEntries} kayıt',
                 ),
               ),
               const SizedBox(width: 10),
               Expanded(
                 child: _SummaryStatCard(
-                  label: 'Genel Ort. Tüketim',
+                  label: 'Ort. Tüketim',
                   value: summary.averageConsumptionPer100Km != null
-                      ? '${TrFormatters.decimal(summary.averageConsumptionPer100Km!)} ${vehicle.fuelType.unitSymbol}/100 km'
-                      : 'Bekleniyor',
+                      ? '${TrFormatters.decimal(summary.averageConsumptionPer100Km!)} ${vehicle.fuelType.unitSymbol}/100'
+                      : '—',
                   sub: summary.totalOwnershipCostPerKm != null
-                      ? 'Masraf dahil: ${TrFormatters.costPerKm(summary.totalOwnershipCostPerKm!)}'
-                      : 'En az 2 kayıt gerekir',
+                      ? 'Toplam: ${TrFormatters.costPerKm(summary.totalOwnershipCostPerKm!)}'
+                      : '2. kayıtta hesaplanır',
                 ),
               ),
             ],
@@ -608,7 +556,7 @@ class _DashboardTab extends ConsumerWidget {
             children: <Widget>[
               Expanded(
                 child: _SummaryStatCard(
-                  label: 'Toplam Yakıt Tutarı',
+                  label: 'Yakıt Toplamı',
                   value: TrFormatters.currency(summary.totalCost),
                   sub:
                       '${TrFormatters.decimal(summary.totalLiters)} ${vehicle.fuelType.unitSymbol}',
@@ -617,32 +565,32 @@ class _DashboardTab extends ConsumerWidget {
               const SizedBox(width: 10),
               Expanded(
                 child: _SummaryStatCard(
-                  label: 'Yakıt + Bakım Toplamı',
+                  label: 'Genel Gider',
                   value: TrFormatters.currency(summary.grandTotalCost),
                   sub: summary.totalExpensesCost > 0
-                      ? 'Bakım/MTV: ${TrFormatters.currency(summary.totalExpensesCost)}'
-                      : 'Ek masraf girilmedi',
+                      ? 'Bakım: ${TrFormatters.currency(summary.totalExpensesCost)}'
+                      : 'Ek gider yok',
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 18),
 
-          // SON KAYITLAR VE KARŞILAŞTIRMA LİSTESİ
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: <Widget>[
-              const Text(
-                'Son Yakıt ve Kadran Kayıtları',
+              Text(
+                'Son Kayıtlar',
                 style: TextStyle(
-                  fontSize: 16,
+                  fontSize: 15.5,
                   fontWeight: FontWeight.w800,
+                  color: t.ink,
                 ),
               ),
               if (fleet.analyzedNewestFirst.length > 3)
                 TextButton(
                   onPressed: onSeeAllTap,
-                  child: const Text('Tümünü Gör'),
+                  child: const Text('Tümü'),
                 ),
             ],
           ),
@@ -650,20 +598,11 @@ class _DashboardTab extends ConsumerWidget {
           if (fleet.analyzedNewestFirst.isEmpty)
             Card(
               child: Padding(
-                padding: const EdgeInsets.all(18),
-                child: Column(
-                  children: <Widget>[
-                    const Text(
-                      'Bu araç için henüz yakıt kaydı bulunmuyor.',
-                      style: TextStyle(color: AppColors.inkSecondary),
-                    ),
-                    const SizedBox(height: 12),
-                    OutlinedButton.icon(
-                      onPressed: onAddFuelTap,
-                      icon: const Icon(Icons.add, size: 18),
-                      label: const Text('İlk Yakıt ve Kadranı Gir'),
-                    ),
-                  ],
+                padding: const EdgeInsets.all(16),
+                child: OutlinedButton.icon(
+                  onPressed: onAddFuelTap,
+                  icon: const Icon(Icons.add, size: 18),
+                  label: const Text('İlk Yakıt Kaydını Ekle'),
                 ),
               ),
             )
@@ -696,28 +635,28 @@ class _DashboardRemindersStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final KontakTokens t = KontakTokens.of(context);
     final ServiceReminder top = reminders.first;
     final ReminderStatus st = top.evaluate(currentOdometerKm: currentKm);
     final Color bg = st.isOverdue
-        ? AppColors.dangerSoft
+        ? t.dangerBg
         : st.isDueSoon
-            ? AppColors.fuelAmberSoft
-            : AppColors.positiveSoft;
+            ? t.accentBg
+            : t.positiveBg;
     final Color fg = st.isOverdue
-        ? AppColors.danger
+        ? t.danger
         : st.isDueSoon
-            ? AppColors.fuelAmber
-            : AppColors.positive;
+            ? t.accent
+            : t.positive;
 
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(10),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
         decoration: BoxDecoration(
           color: bg,
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: fg.withValues(alpha: 0.3)),
         ),
         child: Row(
           children: <Widget>[
@@ -725,13 +664,13 @@ class _DashboardRemindersStrip extends StatelessWidget {
               st.isOverdue
                   ? Icons.warning_amber_rounded
                   : Icons.notifications_active_outlined,
-              size: 19,
+              size: 18,
               color: fg,
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: 9),
             Expanded(
               child: Text(
-                '${top.title}: ${st.summaryLabel}',
+                '${top.title} • ${st.summaryLabel}',
                 style: TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w700,
@@ -786,7 +725,7 @@ class _HistoryTabState extends ConsumerState<_HistoryTab> {
           child: TextField(
             onChanged: (String v) => setState(() => _searchQuery = v),
             decoration: const InputDecoration(
-              hintText: 'İstasyon, şoför, kilometre veya not ara...',
+              hintText: 'İstasyon, sürücü veya KM ara',
               prefixIcon: Icon(Icons.search, size: 19),
               isDense: true,
             ),
@@ -799,7 +738,7 @@ class _HistoryTabState extends ConsumerState<_HistoryTab> {
             child: Row(
               children: <Widget>[
                 FilterChip(
-                  label: const Text('Tüm Sürücüler'),
+                  label: const Text('Tümü'),
                   selected: widget.fleet.filterDriverId == null,
                   onSelected: (_) => ref
                       .read(fleetControllerProvider.notifier)
@@ -825,38 +764,14 @@ class _HistoryTabState extends ConsumerState<_HistoryTab> {
           ),
         Expanded(
           child: list.isEmpty
-              ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: <Widget>[
-                        const Icon(
-                          Icons.receipt_long_outlined,
-                          size: 40,
-                          color: AppColors.inkMuted,
-                        ),
-                        const SizedBox(height: 10),
-                        const Text(
-                          'Gösterilecek yakıt kaydı bulunamadı.',
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.inkSecondary,
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        OutlinedButton.icon(
-                          onPressed: widget.onAddFuelTap,
-                          icon: const Icon(Icons.add),
-                          label: const Text('Yeni Kayıt Ekle'),
-                        ),
-                      ],
-                    ),
-                  ),
+              ? KontakEmptyState(
+                  icon: Icons.receipt_long_outlined,
+                  title: 'Kayıt Bulunamadı',
+                  actionLabel: 'Yakıt Ekle',
+                  onAction: widget.onAddFuelTap,
                 )
               : ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(18, 10, 18, 92),
+                  padding: const EdgeInsets.fromLTRB(18, 8, 18, 92),
                   itemCount: list.length,
                   separatorBuilder: (_, _) => const SizedBox(height: 10),
                   itemBuilder: (BuildContext context, int index) {
@@ -870,12 +785,12 @@ class _HistoryTabState extends ConsumerState<_HistoryTab> {
                           builder: (BuildContext ctx) => AlertDialog(
                             title: const Text('Kaydı Sil'),
                             content: Text(
-                              '${TrFormatters.km(item.entry.odometerKm)} kadranlı yakıt kaydını silmek istiyor musunuz?',
+                              '${TrFormatters.km(item.entry.odometerKm)} kaydı silinsin mi?',
                             ),
                             actions: <Widget>[
                               TextButton(
                                 onPressed: () => Navigator.of(ctx).pop(false),
-                                child: const Text('Vazgeç'),
+                                child: const Text('İptal'),
                               ),
                               FilledButton(
                                 onPressed: () => Navigator.of(ctx).pop(true),
@@ -912,29 +827,36 @@ class _DarkStatItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        Text(
-          label,
-          style: const TextStyle(
-            color: Colors.white60,
-            fontSize: 9.5,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 0.5,
+    return Padding(
+      padding: const EdgeInsets.only(right: 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(
+            label,
+            style: const TextStyle(
+              color: Colors.white60,
+              fontSize: 9.5,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.5,
+            ),
           ),
-        ),
-        const SizedBox(height: 3),
-        Text(
-          value,
-          style: TextStyle(
-            color: accent ?? Colors.white,
-            fontSize: 13.5,
-            fontWeight: FontWeight.w800,
-            fontFeatures: AppTheme.tabularNums,
+          const SizedBox(height: 3),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              value,
+              style: TextStyle(
+                color: accent ?? Colors.white,
+                fontSize: 13.5,
+                fontWeight: FontWeight.w800,
+                fontFeatures: AppTheme.tabularNums,
+              ),
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -952,35 +874,43 @@ class _SummaryStatCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final KontakTokens t = KontakTokens.of(context);
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(13),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             Text(
               label,
-              style: const TextStyle(
-                fontSize: 12,
+              style: TextStyle(
+                fontSize: 11.5,
                 fontWeight: FontWeight.w600,
-                color: AppColors.inkSecondary,
+                color: t.subInk,
               ),
             ),
-            const SizedBox(height: 6),
-            Text(
-              value,
-              style: const TextStyle(
-                fontSize: 15.5,
-                fontWeight: FontWeight.w800,
-                fontFeatures: AppTheme.tabularNums,
+            const SizedBox(height: 5),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                value,
+                style: TextStyle(
+                  fontSize: 15.5,
+                  fontWeight: FontWeight.w800,
+                  color: t.ink,
+                  fontFeatures: AppTheme.tabularNums,
+                ),
               ),
             ),
             const SizedBox(height: 3),
             Text(
               sub,
-              style: const TextStyle(
-                fontSize: 11.5,
-                color: AppColors.inkMuted,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 11,
+                color: t.hintInk,
                 fontFeatures: AppTheme.tabularNums,
               ),
             ),

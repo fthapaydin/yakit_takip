@@ -1,5 +1,5 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/validators/app_validators.dart';
@@ -36,13 +36,12 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
     FocusScope.of(context).unfocus();
     if (!(_formKey.currentState?.validate() ?? false)) return;
 
-    final String? recoveryKey = await ref
-        .read(authControllerProvider.notifier)
-        .register(
-          fullName: _nameCtrl.text,
-          email: _emailCtrl.text,
-          password: _passwordCtrl.text,
-        );
+    final String? recoveryKey =
+        await ref.read(authControllerProvider.notifier).register(
+              fullName: _nameCtrl.text,
+              email: _emailCtrl.text,
+              password: _passwordCtrl.text,
+            );
 
     if (!mounted || recoveryKey == null) return;
     Navigator.of(context).popUntil((Route<dynamic> r) => r.isFirst);
@@ -51,14 +50,13 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
   @override
   Widget build(BuildContext context) {
     final AuthState authState = ref.watch(authControllerProvider);
+    final KontakTokens t = KontakTokens.of(context);
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Yeni Hesap Oluştur'),
-      ),
+      appBar: AppBar(title: const Text('Yeni Hesap')),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 440),
             child: Form(
@@ -66,35 +64,23 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
-                  const Text(
-                    'Şahsi araçlarınızı ve şoför yakıt kayıtlarınızı güvenle saklamak için bilgilerinizi girin.',
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: AppColors.inkSecondary,
-                      height: 1.4,
-                    ),
-                  ),
-                  const SizedBox(height: 18),
                   if (authState.errorMessage != null) ...<Widget>[
                     Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: AppColors.dangerSoft,
+                        color: t.dangerBg,
                         borderRadius: BorderRadius.circular(10),
-                        border: Border.all(
-                          color: AppColors.danger.withValues(alpha: 0.35),
-                        ),
                       ),
                       child: Text(
                         authState.errorMessage!,
-                        style: const TextStyle(
-                          color: AppColors.danger,
+                        style: TextStyle(
+                          color: t.danger,
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
                     ),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 12),
                   ],
                   Card(
                     child: Padding(
@@ -109,11 +95,10 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
                             validator: AppValidators.validateFullName,
                             decoration: const InputDecoration(
                               labelText: 'Ad Soyad',
-                              hintText: 'Örn. Fatih Apaydın',
-                              prefixIcon: Icon(Icons.person_outline, size: 20),
+                              prefixIcon: Icon(Icons.person_outline, size: 19),
                             ),
                           ),
-                          const SizedBox(height: 14),
+                          const SizedBox(height: 12),
                           TextFormField(
                             controller: _emailCtrl,
                             keyboardType: TextInputType.emailAddress,
@@ -122,12 +107,11 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
                             onChanged: (_) => setState(() {}),
                             validator: AppValidators.validateEmail,
                             decoration: const InputDecoration(
-                              labelText: 'E-posta Adresi',
-                              hintText: 'ornek@eposta.com',
-                              prefixIcon: Icon(Icons.mail_outline, size: 20),
+                              labelText: 'E-posta',
+                              prefixIcon: Icon(Icons.mail_outline, size: 19),
                             ),
                           ),
-                          const SizedBox(height: 14),
+                          const SizedBox(height: 12),
                           TextFormField(
                             controller: _passwordCtrl,
                             obscureText: _obscurePassword,
@@ -141,7 +125,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
                             decoration: InputDecoration(
                               labelText: 'Şifre',
                               prefixIcon:
-                                  const Icon(Icons.lock_outline, size: 20),
+                                  const Icon(Icons.lock_outline, size: 19),
                               suffixIcon: IconButton(
                                 onPressed: () {
                                   setState(() {
@@ -152,17 +136,17 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
                                   _obscurePassword
                                       ? Icons.visibility_outlined
                                       : Icons.visibility_off_outlined,
-                                  size: 20,
+                                  size: 19,
                                 ),
                               ),
                             ),
                           ),
-                          const SizedBox(height: 12),
+                          const SizedBox(height: 10),
                           PasswordPolicyChecklist(
                             password: _passwordCtrl.text,
                             email: _emailCtrl.text,
                           ),
-                          const SizedBox(height: 14),
+                          const SizedBox(height: 12),
                           TextFormField(
                             controller: _confirmCtrl,
                             obscureText: _obscureConfirm,
@@ -177,7 +161,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
                               labelText: 'Şifre Tekrar',
                               prefixIcon: const Icon(
                                 Icons.verified_user_outlined,
-                                size: 20,
+                                size: 19,
                               ),
                               suffixIcon: IconButton(
                                 onPressed: () {
@@ -189,12 +173,12 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
                                   _obscureConfirm
                                       ? Icons.visibility_outlined
                                       : Icons.visibility_off_outlined,
-                                  size: 20,
+                                  size: 19,
                                 ),
                               ),
                             ),
                           ),
-                          const SizedBox(height: 20),
+                          const SizedBox(height: 18),
                           FilledButton(
                             onPressed: authState.isSubmitting ? null : _submit,
                             child: authState.isSubmitting
@@ -206,7 +190,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
                                       color: Colors.white,
                                     ),
                                   )
-                                : const Text('Hesabı Oluştur ve Başla'),
+                                : const Text('Hesap Oluştur'),
                           ),
                         ],
                       ),

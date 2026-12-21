@@ -10,7 +10,9 @@ import '../../../domain/entities/app_user.dart';
 import '../../../domain/entities/expense_and_reminder.dart';
 import '../../../domain/entities/vehicle.dart';
 import '../../providers/fleet_provider.dart';
+import '../../widgets/kontak_widgets.dart';
 import '../../widgets/odometer_photo_viewer.dart';
+import '../vehicles/vehicle_form_sheet.dart';
 
 class ExpensesAndRemindersView extends ConsumerStatefulWidget {
   const ExpensesAndRemindersView({super.key});
@@ -22,7 +24,7 @@ class ExpensesAndRemindersView extends ConsumerStatefulWidget {
 
 class _ExpensesAndRemindersViewState
     extends ConsumerState<ExpensesAndRemindersView> {
-  int _section = 0; // 0: Hatırlatıcılar, 1: Masraflar
+  int _section = 0; // 0: Hatırlatıcılar, 1: Giderler
 
   Future<void> _showAddReminderSheet(
     BuildContext context,
@@ -56,6 +58,7 @@ class _ExpensesAndRemindersViewState
       builder: (BuildContext ctx) {
         return StatefulBuilder(
           builder: (BuildContext ctx, StateSetter setModalState) {
+            final KontakTokens t = KontakTokens.of(ctx);
             return Padding(
               padding: EdgeInsets.only(
                 left: 20,
@@ -68,33 +71,30 @@ class _ExpensesAndRemindersViewState
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
-                    const Text(
-                      'Bakım / Yasal Hatırlatıcı Ekle',
+                    Text(
+                      'Hatırlatıcı Ekle',
                       style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      'Güncel kadran: ${TrFormatters.km(currentKm)}',
-                      style: const TextStyle(
-                        fontSize: 12.5,
-                        color: AppColors.inkSecondary,
-                        fontFeatures: AppTheme.tabularNums,
+                        color: t.ink,
                       ),
                     ),
                     const SizedBox(height: 12),
                     DropdownButtonFormField<ReminderType>(
                       initialValue: selectedType,
+                      isExpanded: true,
                       decoration: const InputDecoration(
-                        labelText: 'Hatırlatıcı Türü',
+                        labelText: 'Tür',
                       ),
                       items: ReminderType.values
                           .map(
-                            (ReminderType t) => DropdownMenuItem<ReminderType>(
-                              value: t,
-                              child: Text(t.label),
+                            (ReminderType type) =>
+                                DropdownMenuItem<ReminderType>(
+                              value: type,
+                              child: Text(
+                                type.label,
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             ),
                           )
                           .toList(growable: false),
@@ -119,39 +119,33 @@ class _ExpensesAndRemindersViewState
                         });
                       },
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 10),
                     TextField(
                       controller: titleCtrl,
-                      decoration: const InputDecoration(
-                        labelText: 'Başlık',
-                      ),
+                      decoration: const InputDecoration(labelText: 'Başlık'),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 10),
                     TextField(
                       controller: targetKmCtrl,
                       keyboardType: TextInputType.number,
                       inputFormatters: [TrIntegerInputFormatter()],
                       decoration: const InputDecoration(
-                        labelText: 'Hedef Kilometre (Opsiyonel)',
-                        hintText: 'Örn. 150.000',
+                        labelText: 'Hedef KM',
                         suffixText: 'km',
                       ),
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 8),
                     ListTile(
                       contentPadding: EdgeInsets.zero,
-                      leading: const Icon(Icons.event_outlined, size: 20),
-                      title: const Text(
-                        'Hedef Tarih (Muayene / Sigorta / MTV)',
-                        style: TextStyle(fontSize: 13),
-                      ),
-                      subtitle: Text(
+                      dense: true,
+                      leading: const Icon(Icons.event_outlined, size: 19),
+                      title: Text(
                         targetDate != null
                             ? TrFormatters.dateTime(
                                 targetDate!,
                                 includeTime: false,
                               )
-                            : 'Tarih seçilmedi',
+                            : 'Hedef Tarih Seçilmedi',
                         style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
                       trailing: Row(
@@ -183,17 +177,18 @@ class _ExpensesAndRemindersViewState
                               visualDensity: VisualDensity.compact,
                               onPressed: () =>
                                   setModalState(() => targetDate = null),
-                              icon: const Icon(Icons.clear, size: 18),
+                              icon: const Icon(Icons.clear, size: 17),
                             ),
                         ],
                       ),
                     ),
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
+                      dense: true,
                       value: recurring,
-                      activeThumbColor: AppColors.fuelAmber,
+                      activeThumbColor: t.accent,
                       title: const Text(
-                        'Tamamlandığında otomatik yenile',
+                        'Periyodik Yenile',
                         style: TextStyle(
                           fontSize: 13.5,
                           fontWeight: FontWeight.w600,
@@ -202,7 +197,7 @@ class _ExpensesAndRemindersViewState
                       onChanged: (bool v) =>
                           setModalState(() => recurring = v),
                     ),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 12),
                     FilledButton(
                       onPressed: () async {
                         final int? tKm =
@@ -231,7 +226,7 @@ class _ExpensesAndRemindersViewState
                           );
                         }
                       },
-                      child: const Text('Hatırlatıcıyı Kaydet'),
+                      child: const Text('Kaydet'),
                     ),
                   ],
                 ),
@@ -279,24 +274,28 @@ class _ExpensesAndRemindersViewState
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
                     const Text(
-                      'Araç Masraf / Bakım Kaydı Ekle',
+                      'Gider Ekle',
                       style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 12),
                     DropdownButtonFormField<ExpenseCategory>(
                       initialValue: category,
+                      isExpanded: true,
                       decoration: const InputDecoration(
-                        labelText: 'Masraf Kategorisi',
+                        labelText: 'Kategori',
                       ),
                       items: ExpenseCategory.values
                           .map(
                             (ExpenseCategory c) =>
                                 DropdownMenuItem<ExpenseCategory>(
                               value: c,
-                              child: Text(c.label),
+                              child: Text(
+                                c.label,
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             ),
                           )
                           .toList(growable: false),
@@ -308,14 +307,12 @@ class _ExpensesAndRemindersViewState
                         });
                       },
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 10),
                     TextField(
                       controller: titleCtrl,
-                      decoration: const InputDecoration(
-                        labelText: 'Açıklama / İşlem Başlığı',
-                      ),
+                      decoration: const InputDecoration(labelText: 'Başlık'),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 10),
                     Row(
                       children: <Widget>[
                         Expanded(
@@ -341,21 +338,19 @@ class _ExpensesAndRemindersViewState
                             keyboardType: TextInputType.number,
                             inputFormatters: [TrIntegerInputFormatter()],
                             decoration: const InputDecoration(
-                              labelText: 'Kadran (Opsiyonel)',
+                              labelText: 'Kadran',
                               suffixText: 'km',
                             ),
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 10),
                     TextField(
                       controller: notesCtrl,
-                      decoration: const InputDecoration(
-                        labelText: 'Servis / Poliçe Notu (Opsiyonel)',
-                      ),
+                      decoration: const InputDecoration(labelText: 'Not'),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 10),
                     OutlinedButton.icon(
                       onPressed: () async {
                         final String? saved = await ref
@@ -372,12 +367,10 @@ class _ExpensesAndRemindersViewState
                         size: 18,
                       ),
                       label: Text(
-                        receiptPath != null
-                            ? 'Fatura / Fiş Görseli Eklendi'
-                            : 'Fatura / Fiş Fotoğrafı Ekle (Opsiyonel)',
+                        receiptPath != null ? 'Fiş Eklendi' : 'Fiş / Fatura Ekle',
                       ),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 14),
                     FilledButton(
                       onPressed: () async {
                         final double? amount =
@@ -412,7 +405,7 @@ class _ExpensesAndRemindersViewState
                           );
                         }
                       },
-                      child: const Text('Masrafı Kaydet'),
+                      child: const Text('Kaydet'),
                     ),
                   ],
                 ),
@@ -430,11 +423,12 @@ class _ExpensesAndRemindersViewState
     final Vehicle? vehicle = fleet.selectedVehicle;
 
     if (vehicle == null) {
-      return const Center(
-        child: Padding(
-          padding: EdgeInsets.all(24),
-          child: Text('Önce Özet sekmesinden aracınızı tanımlayınız.'),
-        ),
+      return KontakEmptyState(
+        icon: Icons.handyman_outlined,
+        title: 'Araç Seçilmedi',
+        subtitle: 'Bakım hatırlatıcıları ve masraf takibi için araç ekleyin.',
+        actionLabel: 'Araç Ekle',
+        onAction: () => showAddVehicleSheet(context),
       );
     }
 
@@ -443,23 +437,20 @@ class _ExpensesAndRemindersViewState
     return Column(
       children: <Widget>[
         Padding(
-          padding: const EdgeInsets.fromLTRB(18, 10, 18, 6),
-          child: SegmentedButton<int>(
-            segments: <ButtonSegment<int>>[
-              ButtonSegment<int>(
+          padding: const EdgeInsets.fromLTRB(18, 8, 18, 8),
+          child: KontakTrackTabs<int>(
+            selected: _section,
+            onChanged: (int s) => setState(() => _section = s),
+            options: <KontakTabOption<int>>[
+              KontakTabOption<int>(
                 value: 0,
-                icon: const Icon(Icons.notifications_active_outlined, size: 18),
-                label: Text('Hatırlatıcılar (${fleet.activeReminders.length})'),
+                label: 'Hatırlatıcılar (${fleet.activeReminders.length})',
               ),
-              ButtonSegment<int>(
+              KontakTabOption<int>(
                 value: 1,
-                icon: const Icon(Icons.build_outlined, size: 18),
-                label: Text('Masraflar (${fleet.expenses.length})'),
+                label: 'Giderler (${fleet.expenses.length})',
               ),
             ],
-            selected: <int>{_section},
-            onSelectionChanged: (Set<int> s) =>
-                setState(() => _section = s.first),
           ),
         ),
         Expanded(
@@ -477,72 +468,71 @@ class _ExpensesAndRemindersViewState
     Vehicle vehicle,
     int currentKm,
   ) {
-    final List<ReminderType> quickTemplates = <ReminderType>[
-      ReminderType.periodicService,
-      ReminderType.tuvturkInspection,
-      ReminderType.trafficInsurance,
-      ReminderType.kasko,
-      ReminderType.mtv,
+    final KontakTokens t = KontakTokens.of(context);
+    final List<(String, ReminderType)> quickTemplates = <(String, ReminderType)>[
+      ('Yağ Bakımı', ReminderType.periodicService),
+      ('TÜVTÜRK', ReminderType.tuvturkInspection),
+      ('Trafik Sigortası', ReminderType.trafficInsurance),
+      ('Kasko', ReminderType.kasko),
+      ('MTV', ReminderType.mtv),
     ];
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(18, 8, 18, 88),
+      padding: const EdgeInsets.fromLTRB(18, 6, 18, 88),
       children: <Widget>[
-        const Text(
-          'Hızlı Türkiye Şablonları (Tek Dokunuşla Kur)',
-          style: TextStyle(
-            fontSize: 12.5,
-            fontWeight: FontWeight.w700,
-            color: AppColors.inkSecondary,
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: quickTemplates
+                .map(
+                  ((String, ReminderType) item) => Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ActionChip(
+                      avatar: const Icon(Icons.add, size: 15),
+                      label: Text(
+                        item.$1,
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                      onPressed: () => _showAddReminderSheet(
+                        context,
+                        vehicle,
+                        currentKm,
+                        initialType: item.$2,
+                      ),
+                    ),
+                  ),
+                )
+                .toList(growable: false),
           ),
         ),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 6,
-          children: quickTemplates
-              .map(
-                (ReminderType t) => ActionChip(
-                  avatar: const Icon(Icons.add_alarm, size: 16),
-                  label: Text(t.label, style: const TextStyle(fontSize: 12)),
-                  onPressed: () => _showAddReminderSheet(
-                    context,
-                    vehicle,
-                    currentKm,
-                    initialType: t,
-                  ),
-                ),
-              )
-              .toList(growable: false),
-        ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 12),
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: <Widget>[
-            const Text(
-              'Aktif Takip Listesi',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+            Text(
+              'Takip Listesi',
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w800,
+                color: t.ink,
+              ),
             ),
             TextButton.icon(
               onPressed: () =>
                   _showAddReminderSheet(context, vehicle, currentKm),
-              icon: const Icon(Icons.add, size: 18),
-              label: const Text('Özel Ekle'),
+              icon: const Icon(Icons.add, size: 17),
+              label: const Text('Ekle'),
             ),
           ],
         ),
         const SizedBox(height: 6),
         if (fleet.reminders.isEmpty)
-          const Card(
+          Card(
             child: Padding(
-              padding: EdgeInsets.all(18),
+              padding: const EdgeInsets.all(16),
               child: Text(
-                'Henüz hatırlatıcı kurulmadı. Yukarıdaki hazır şablonlardan yağ bakımı, TÜVTÜRK muayene, MTV veya sigorta hatırlatıcısı ekleyebilirsiniz; kalan KM ve gün ana ekranda da görünür.',
-                style: TextStyle(
-                  fontSize: 13,
-                  color: AppColors.inkSecondary,
-                  height: 1.45,
-                ),
+                'Aktif hatırlatıcı yok. Üstteki etiketlerden hızlıca ekleyebilirsiniz.',
+                style: TextStyle(fontSize: 13, color: t.subInk),
               ),
             ),
           )
@@ -551,19 +541,19 @@ class _ExpensesAndRemindersViewState
             final ReminderStatus st =
                 r.evaluate(currentOdometerKm: currentKm);
             final Color badgeBg = r.isCompleted
-                ? AppColors.surfaceMuted
+                ? t.muted
                 : st.isOverdue
-                    ? AppColors.dangerSoft
+                    ? t.dangerBg
                     : st.isDueSoon
-                        ? AppColors.fuelAmberSoft
-                        : AppColors.positiveSoft;
+                        ? t.accentBg
+                        : t.positiveBg;
             final Color badgeFg = r.isCompleted
-                ? AppColors.inkSecondary
+                ? t.subInk
                 : st.isOverdue
-                    ? AppColors.danger
+                    ? t.danger
                     : st.isDueSoon
-                        ? AppColors.fuelAmber
-                        : AppColors.positive;
+                        ? t.accent
+                        : t.positive;
 
             return Padding(
               padding: const EdgeInsets.only(bottom: 10),
@@ -579,8 +569,9 @@ class _ExpensesAndRemindersViewState
                             child: Text(
                               r.title,
                               style: TextStyle(
-                                fontSize: 15,
+                                fontSize: 14.5,
                                 fontWeight: FontWeight.w800,
+                                color: t.ink,
                                 decoration: r.isCompleted
                                     ? TextDecoration.lineThrough
                                     : null,
@@ -589,8 +580,8 @@ class _ExpensesAndRemindersViewState
                           ),
                           Container(
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 9,
-                              vertical: 4,
+                              horizontal: 8,
+                              vertical: 3.5,
                             ),
                             decoration: BoxDecoration(
                               color: badgeBg,
@@ -608,21 +599,24 @@ class _ExpensesAndRemindersViewState
                           ),
                         ],
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 6),
                       Text(
                         <String>[
                           if (r.targetKm != null)
                             'Hedef: ${TrFormatters.km(r.targetKm!)}',
                           if (r.targetDate != null)
-                            'Tarih: ${TrFormatters.dateTime(r.targetDate!, includeTime: false)}',
-                        ].join('  •  '),
-                        style: const TextStyle(
-                          fontSize: 12.5,
-                          color: AppColors.inkSecondary,
+                            TrFormatters.dateTime(
+                              r.targetDate!,
+                              includeTime: false,
+                            ),
+                        ].join(' • '),
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: t.subInk,
                           fontFeatures: AppTheme.tabularNums,
                         ),
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 4),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.end,
                         children: <Widget>[
@@ -631,23 +625,21 @@ class _ExpensesAndRemindersViewState
                               onPressed: () => ref
                                   .read(fleetControllerProvider.notifier)
                                   .completeReminder(r),
-                              icon: const Icon(Icons.check_circle_outline, size: 17),
-                              label: Text(
-                                (r.intervalKm != null ||
-                                        r.intervalMonths != null)
-                                    ? 'Yapıldı (Sonrakine Aktar)'
-                                    : 'Tamamlandı İşaretle',
+                              icon: const Icon(
+                                Icons.check_circle_outline,
+                                size: 16,
                               ),
+                              label: const Text('Tamamla'),
                             ),
                           IconButton(
                             visualDensity: VisualDensity.compact,
                             onPressed: () => ref
                                 .read(fleetControllerProvider.notifier)
                                 .removeReminder(r.id),
-                            icon: const Icon(
+                            icon: Icon(
                               Icons.delete_outline,
-                              size: 19,
-                              color: AppColors.inkMuted,
+                              size: 18,
+                              color: t.hintInk,
                             ),
                           ),
                         ],
@@ -668,8 +660,9 @@ class _ExpensesAndRemindersViewState
     Vehicle vehicle,
     int currentKm,
   ) {
+    final KontakTokens t = KontakTokens.of(context);
     return ListView(
-      padding: const EdgeInsets.fromLTRB(18, 8, 18, 88),
+      padding: const EdgeInsets.fromLTRB(18, 6, 18, 88),
       children: <Widget>[
         Container(
           padding: const EdgeInsets.all(15),
@@ -678,43 +671,37 @@ class _ExpensesAndRemindersViewState
             borderRadius: BorderRadius.circular(12),
           ),
           child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: <Widget>[
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  const Text(
-                    'TOPLAM BAKIM / VERGİ / SİGORTA',
-                    style: TextStyle(
-                      color: Colors.white60,
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w700,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    const Text(
+                      'TOPLAM GİDER',
+                      style: TextStyle(
+                        color: Colors.white60,
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    TrFormatters.currency(fleet.summary.totalExpensesCost),
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 20,
-                      fontWeight: FontWeight.w800,
-                      fontFeatures: AppTheme.tabularNums,
-                    ),
-                  ),
-                  if (fleet.summary.totalOwnershipCostPerKm != null) ...<Widget>[
                     const SizedBox(height: 4),
-                    Text(
-                      'Yakıt + Masraf Gerçek Maliyet: ${TrFormatters.costPerKm(fleet.summary.totalOwnershipCostPerKm!)}',
-                      style: const TextStyle(
-                        color: Color(0xFFF59E56),
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        fontFeatures: AppTheme.tabularNums,
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        TrFormatters.currency(fleet.summary.totalExpensesCost),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 21,
+                          fontWeight: FontWeight.w800,
+                          fontFeatures: AppTheme.tabularNums,
+                        ),
                       ),
                     ),
                   ],
-                ],
+                ),
               ),
+              const SizedBox(width: 10),
               FilledButton.icon(
                 style: FilledButton.styleFrom(
                   backgroundColor: AppColors.fuelAmber,
@@ -722,34 +709,36 @@ class _ExpensesAndRemindersViewState
                 ),
                 onPressed: () =>
                     _showAddExpenseSheet(context, vehicle, currentKm),
-                icon: const Icon(Icons.add, size: 18),
-                label: const Text('Masraf Ekle'),
+                icon: const Icon(Icons.add, size: 17),
+                label: const Text('Gider Ekle'),
               ),
             ],
           ),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 12),
         if (fleet.expenses.isEmpty)
-          const Card(
+          Card(
             child: Padding(
-              padding: EdgeInsets.all(18),
+              padding: const EdgeInsets.all(16),
               child: Text(
-                'Henüz bakım, MTV, sigorta, kasko, muayene veya HGS masrafı eklenmedi.',
-                style: TextStyle(color: AppColors.inkSecondary),
+                'Henüz bakım, vergi veya sigorta gideri girilmedi.',
+                style: TextStyle(color: t.subInk, fontSize: 13),
               ),
             ),
           )
         else
           ...fleet.expenses.map(
             (VehicleExpense exp) => Padding(
-              padding: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.only(bottom: 8),
               child: Card(
                 child: ListTile(
                   title: Text(
                     exp.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       fontWeight: FontWeight.w700,
-                      fontSize: 14.5,
+                      fontSize: 14,
                     ),
                   ),
                   subtitle: Text(
@@ -758,10 +747,9 @@ class _ExpensesAndRemindersViewState
                       TrFormatters.shortDate(exp.recordedAt),
                       if (exp.odometerKm != null)
                         TrFormatters.km(exp.odometerKm!),
-                      if (exp.notes != null && exp.notes!.isNotEmpty) exp.notes!,
                     ].join(' • '),
                     style: const TextStyle(
-                      fontSize: 12,
+                      fontSize: 11.5,
                       fontFeatures: AppTheme.tabularNums,
                     ),
                   ),
@@ -783,13 +771,13 @@ class _ExpensesAndRemindersViewState
                               ),
                             );
                           },
-                          icon: const Icon(Icons.receipt_outlined, size: 19),
+                          icon: const Icon(Icons.receipt_outlined, size: 18),
                         ),
                       Text(
                         TrFormatters.currency(exp.amount),
                         style: const TextStyle(
                           fontWeight: FontWeight.w800,
-                          fontSize: 14,
+                          fontSize: 13.5,
                           fontFeatures: AppTheme.tabularNums,
                         ),
                       ),
@@ -798,10 +786,10 @@ class _ExpensesAndRemindersViewState
                         onPressed: () => ref
                             .read(fleetControllerProvider.notifier)
                             .removeExpense(exp.id),
-                        icon: const Icon(
+                        icon: Icon(
                           Icons.delete_outline,
                           size: 18,
-                          color: AppColors.inkMuted,
+                          color: t.hintInk,
                         ),
                       ),
                     ],

@@ -1,17 +1,17 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../core/formatters/tr_formatters.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../domain/entities/app_user.dart';
 import '../../../domain/entities/vehicle.dart';
 import '../../providers/fleet_provider.dart';
+import '../../widgets/kontak_widgets.dart';
 
 Future<Vehicle?> showAddVehicleSheet(BuildContext context) {
   return showModalBottomSheet<Vehicle>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: AppColors.surface,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
     ),
@@ -75,6 +75,7 @@ class _VehicleFormSheetState extends ConsumerState<_VehicleFormSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final KontakTokens t = KontakTokens.of(context);
     return Padding(
       padding: EdgeInsets.only(
         left: 20,
@@ -89,33 +90,28 @@ class _VehicleFormSheetState extends ConsumerState<_VehicleFormSheet> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              const Text(
-                'Yeni Araç Tanımla',
+              Text(
+                'Yeni Araç',
                 style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w800,
-                  color: AppColors.ink,
+                  color: t.ink,
                 ),
               ),
-              const SizedBox(height: 6),
-              const Text(
-                'Şahsi aracınızı veya takip etmek istediğiniz şirket aracını ekleyin.',
-                style: TextStyle(fontSize: 13, color: AppColors.inkSecondary),
-              ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 14),
               TextFormField(
                 controller: _nameCtrl,
                 textInputAction: TextInputAction.next,
                 textCapitalization: TextCapitalization.words,
                 validator: (String? v) => (v == null || v.trim().length < 2)
-                    ? 'Araç marka/model adını giriniz.'
+                    ? 'Marka ve model giriniz.'
                     : null,
                 decoration: const InputDecoration(
-                  labelText: 'Araç Marka / Model',
-                  hintText: 'Örn. VW Passat 2.0 TDI',
+                  labelText: 'Marka / Model',
+                  hintText: 'VW Passat 2.0 TDI',
                 ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
               TextFormField(
                 controller: _plateCtrl,
                 textInputAction: TextInputAction.next,
@@ -125,29 +121,17 @@ class _VehicleFormSheetState extends ConsumerState<_VehicleFormSheet> {
                     : null,
                 decoration: const InputDecoration(
                   labelText: 'Plaka',
-                  hintText: 'Örn. 34 ABC 123',
+                  hintText: '34 ABC 123',
                 ),
               ),
               const SizedBox(height: 12),
-              const Text(
-                'Yakıt Türü',
-                style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.inkSecondary,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Wrap(
-                spacing: 8,
-                runSpacing: 6,
-                children: FuelType.values
+              KontakModeChips<FuelType>(
+                selected: _fuelType,
+                onChanged: (FuelType next) => setState(() => _fuelType = next),
+                options: FuelType.values
                     .map(
-                      (FuelType t) => ChoiceChip(
-                        label: Text(t.label),
-                        selected: _fuelType == t,
-                        onSelected: (_) => setState(() => _fuelType = t),
-                      ),
+                      (FuelType f) =>
+                          KontakTabOption<FuelType>(value: f, label: f.label),
                     )
                     .toList(growable: false),
               ),
@@ -161,7 +145,7 @@ class _VehicleFormSheetState extends ConsumerState<_VehicleFormSheet> {
                       inputFormatters: [TrIntegerInputFormatter()],
                       validator: (String? v) =>
                           TrFormatters.parseInteger(v) == null
-                              ? 'Geçerli KM giriniz.'
+                              ? 'KM giriniz.'
                               : null,
                       decoration: const InputDecoration(
                         labelText: 'Mevcut KM',
@@ -169,7 +153,7 @@ class _VehicleFormSheetState extends ConsumerState<_VehicleFormSheet> {
                       ),
                     ),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 10),
                   Expanded(
                     child: TextFormField(
                       controller: _capacityCtrl,
@@ -179,16 +163,16 @@ class _VehicleFormSheetState extends ConsumerState<_VehicleFormSheet> {
                       inputFormatters: [
                         TrDecimalInputFormatter(maxIntegerDigits: 4),
                       ],
-                      decoration: const InputDecoration(
-                        labelText: 'Depo (Opsiyonel)',
+                      decoration: InputDecoration(
+                        labelText: 'Depo',
                         hintText: '60,00',
-                        suffixText: 'L',
+                        suffixText: _fuelType.unitSymbol,
                       ),
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 18),
               FilledButton(
                 onPressed: _saving ? null : _save,
                 child: _saving
@@ -200,7 +184,7 @@ class _VehicleFormSheetState extends ConsumerState<_VehicleFormSheet> {
                           color: Colors.white,
                         ),
                       )
-                    : const Text('Aracı Kaydet'),
+                    : const Text('Kaydet'),
               ),
             ],
           ),

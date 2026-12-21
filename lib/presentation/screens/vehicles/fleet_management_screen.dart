@@ -9,6 +9,7 @@ import '../../../domain/entities/app_user.dart';
 import '../../../domain/entities/vehicle.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/fleet_provider.dart';
+import '../../widgets/kontak_widgets.dart';
 import '../../widgets/password_policy_checklist.dart';
 import 'glovebox_and_passport_screen.dart';
 import 'vehicle_form_sheet.dart';
@@ -25,7 +26,6 @@ class FleetManagementView extends ConsumerWidget {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppColors.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
@@ -44,48 +44,34 @@ class FleetManagementView extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
                 const Text(
-                  'Şoför / Sürücü Ekle',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.ink,
-                  ),
+                  'Sürücü Ekle',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
                 ),
-                const SizedBox(height: 6),
-                const Text(
-                  'Kadran görüntüsü gönderen şoförlerinizi ekleyerek kimin kaç kilometre yaptığını ayrı ayrı takip edebilirsiniz.',
-                  style: TextStyle(fontSize: 13, color: AppColors.inkSecondary),
-                ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 12),
                 TextFormField(
                   controller: nameCtrl,
                   textCapitalization: TextCapitalization.words,
-                  validator: (String? v) =>
-                      (v == null || v.trim().length < 2)
-                          ? 'Şoför adını giriniz.'
-                          : null,
+                  validator: (String? v) => (v == null || v.trim().length < 2)
+                      ? 'Sürücü adını giriniz.'
+                      : null,
                   decoration: const InputDecoration(
                     labelText: 'Ad Soyad',
-                    hintText: 'Örn. Ahmet Yılmaz',
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 10),
                 TextFormField(
                   controller: phoneCtrl,
                   keyboardType: TextInputType.phone,
                   decoration: const InputDecoration(
-                    labelText: 'Telefon (Opsiyonel)',
-                    hintText: '05XX XXX XX XX',
+                    labelText: 'Telefon',
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 10),
                 TextFormField(
                   controller: noteCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Not / Bölge (Opsiyonel)',
-                  ),
+                  decoration: const InputDecoration(labelText: 'Not'),
                 ),
-                const SizedBox(height: 18),
+                const SizedBox(height: 16),
                 FilledButton(
                   onPressed: () async {
                     if (!(formKey.currentState?.validate() ?? false)) return;
@@ -105,7 +91,7 @@ class FleetManagementView extends ConsumerWidget {
                       );
                     }
                   },
-                  child: const Text('Şoförü Kaydet'),
+                  child: const Text('Kaydet'),
                 ),
               ],
             ),
@@ -128,7 +114,6 @@ class FleetManagementView extends ConsumerWidget {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppColors.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
@@ -154,10 +139,9 @@ class FleetManagementView extends ConsumerWidget {
                         style: TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.w800,
-                          color: AppColors.ink,
                         ),
                       ),
-                      const SizedBox(height: 14),
+                      const SizedBox(height: 12),
                       TextFormField(
                         controller: currentCtrl,
                         obscureText: true,
@@ -168,7 +152,7 @@ class FleetManagementView extends ConsumerWidget {
                           labelText: 'Mevcut Şifre',
                         ),
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 10),
                       TextFormField(
                         controller: nextCtrl,
                         obscureText: true,
@@ -187,7 +171,7 @@ class FleetManagementView extends ConsumerWidget {
                         password: nextCtrl.text,
                         email: userEmail,
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 10),
                       TextFormField(
                         controller: confirmCtrl,
                         obscureText: true,
@@ -200,7 +184,7 @@ class FleetManagementView extends ConsumerWidget {
                           labelText: 'Yeni Şifre Tekrar',
                         ),
                       ),
-                      const SizedBox(height: 18),
+                      const SizedBox(height: 16),
                       FilledButton(
                         onPressed: () async {
                           if (!(formKey.currentState?.validate() ?? false)) {
@@ -217,7 +201,7 @@ class FleetManagementView extends ConsumerWidget {
                             Navigator.of(ctx).pop();
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(
-                                content: Text('Şifreniz başarıyla güncellendi.'),
+                                content: Text('Şifreniz güncellendi.'),
                               ),
                             );
                           } else {
@@ -229,7 +213,7 @@ class FleetManagementView extends ConsumerWidget {
                             );
                           }
                         },
-                        child: const Text('Şifreyi Güncelle'),
+                        child: const Text('Güncelle'),
                       ),
                     ],
                   ),
@@ -248,26 +232,26 @@ class FleetManagementView extends ConsumerWidget {
     final AuthState auth = ref.watch(authControllerProvider);
     final AppConfig cfg = ref.watch(appConfigProvider);
     final ThemeMode themeMode = ref.watch(themeModeProvider);
+    final KontakTokens t = KontakTokens.of(context);
     final AppUser? user = auth.user;
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(18, 12, 18, 32),
+      padding: const EdgeInsets.fromLTRB(18, 10, 18, 32),
       children: <Widget>[
-        // 1. ARAÇLARIM BÖLÜMÜ
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: <Widget>[
-            const Text(
+            Text(
               'Araçlarım',
               style: TextStyle(
-                fontSize: 17,
+                fontSize: 16,
                 fontWeight: FontWeight.w800,
-                color: AppColors.ink,
+                color: t.ink,
               ),
             ),
             TextButton.icon(
               onPressed: () => showAddVehicleSheet(context),
-              icon: const Icon(Icons.add, size: 18),
+              icon: const Icon(Icons.add, size: 17),
               label: const Text('Araç Ekle'),
             ),
           ],
@@ -276,62 +260,48 @@ class FleetManagementView extends ConsumerWidget {
         if (fleet.vehicles.isEmpty)
           Card(
             child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                children: <Widget>[
-                  const Text(
-                    'Henüz kayıtlı bir araç yok.',
-                    style: TextStyle(color: AppColors.inkSecondary),
-                  ),
-                  const SizedBox(height: 10),
-                  OutlinedButton.icon(
-                    onPressed: () => showAddVehicleSheet(context),
-                    icon: const Icon(Icons.directions_car_outlined, size: 18),
-                    label: const Text('İlk Aracı Tanımla'),
-                  ),
-                ],
+              padding: const EdgeInsets.all(14),
+              child: OutlinedButton.icon(
+                onPressed: () => showAddVehicleSheet(context),
+                icon: const Icon(Icons.directions_car_outlined, size: 18),
+                label: const Text('İlk Aracı Tanımla'),
               ),
             ),
           )
         else
-          ...fleet.vehicles.map(
-            (Vehicle v) => Padding(
-              padding: const EdgeInsets.only(bottom: 10),
+          ...fleet.vehicles.map((Vehicle v) {
+            final bool selected = v.id == fleet.selectedVehicle?.id;
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 8),
               child: Card(
                 child: ListTile(
                   onTap: () => ref
                       .read(fleetControllerProvider.notifier)
                       .selectVehicle(v.id),
                   leading: CircleAvatar(
-                    backgroundColor: v.id == fleet.selectedVehicle?.id
-                        ? AppColors.slateDark
-                        : AppColors.surfaceMuted,
-                    foregroundColor: v.id == fleet.selectedVehicle?.id
-                        ? Colors.white
-                        : AppColors.ink,
-                    child: const Icon(Icons.directions_car_outlined, size: 20),
+                    backgroundColor: selected ? t.accent : t.muted,
+                    foregroundColor: selected ? Colors.white : t.ink,
+                    child: const Icon(Icons.directions_car_outlined, size: 19),
                   ),
                   title: Text(
                     '${v.name} (${v.plate})',
                     style: const TextStyle(
                       fontWeight: FontWeight.w700,
-                      fontSize: 14.5,
+                      fontSize: 14,
                     ),
                   ),
                   subtitle: Text(
-                    '${v.fuelType.label} • Başlangıç: ${TrFormatters.km(v.initialKm)}'
-                    '${v.tankCapacityLiters != null ? ' • Depo: ${TrFormatters.liters(v.tankCapacityLiters!)}' : ''}',
+                    '${v.fuelType.label} • ${TrFormatters.km(v.initialKm)}',
                     style: const TextStyle(
-                      fontSize: 12.5,
+                      fontSize: 12,
                       fontFeatures: AppTheme.tabularNums,
                     ),
                   ),
                   trailing: IconButton(
-                    tooltip: 'Aracı Sil',
-                    icon: const Icon(
+                    icon: Icon(
                       Icons.delete_outline,
-                      color: AppColors.inkMuted,
-                      size: 20,
+                      color: t.hintInk,
+                      size: 19,
                     ),
                     onPressed: () async {
                       final bool? confirm = await showDialog<bool>(
@@ -339,12 +309,12 @@ class FleetManagementView extends ConsumerWidget {
                         builder: (BuildContext ctx) => AlertDialog(
                           title: const Text('Aracı Sil'),
                           content: Text(
-                            '${v.name} (${v.plate}) ve bu araca ait tüm yakıt kayıtları silinecek. Onaylıyor musunuz?',
+                            '${v.name} (${v.plate}) ve tüm kayıtları silinsin mi?',
                           ),
                           actions: <Widget>[
                             TextButton(
                               onPressed: () => Navigator.of(ctx).pop(false),
-                              child: const Text('Vazgeç'),
+                              child: const Text('İptal'),
                             ),
                             FilledButton(
                               onPressed: () => Navigator.of(ctx).pop(true),
@@ -362,18 +332,17 @@ class FleetManagementView extends ConsumerWidget {
                   ),
                 ),
               ),
-            ),
-          ),
+            );
+          }),
 
-        const SizedBox(height: 18),
-
-        // 1.5 SEÇİLİ ARAÇ DİJİTİL TORPİDO & EKSPERTİZ KARNESİ
         if (fleet.selectedVehicle != null) ...<Widget>[
+          const SizedBox(height: 14),
           Text(
-            '${fleet.selectedVehicle!.name} — Özel Araç Sicili',
-            style: const TextStyle(
+            'Araç Sicili',
+            style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w800,
+              color: t.ink,
             ),
           ),
           const SizedBox(height: 8),
@@ -390,13 +359,13 @@ class FleetManagementView extends ConsumerWidget {
                       ),
                     );
                   },
-                  leading: const CircleAvatar(
-                    backgroundColor: AppColors.fuelAmberSoft,
-                    foregroundColor: AppColors.fuelAmber,
-                    child: Icon(Icons.folder_special_outlined, size: 20),
+                  leading: CircleAvatar(
+                    backgroundColor: t.accentBg,
+                    foregroundColor: t.accent,
+                    child: const Icon(Icons.folder_special_outlined, size: 19),
                   ),
                   title: const Text(
-                    'Dijital Torpido & Lastik KM Sayacı',
+                    'Dijital Torpido & Lastik KM',
                     style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
                   ),
                   subtitle: Text(
@@ -404,14 +373,14 @@ class FleetManagementView extends ConsumerWidget {
                               fleet.currentVehicleKm,
                             ) !=
                             null
-                        ? '${fleet.gloveboxProfile!.activeTireSeason.label}: ${TrFormatters.km(fleet.gloveboxProfile!.drivenKmOnCurrentTires(fleet.currentVehicleKm)!)} yapıldı'
-                        : 'Motor yağı kodu, yazlık/kışlık lastik km, poliçe & çekici no',
+                        ? '${fleet.gloveboxProfile!.activeTireSeason.label}: ${TrFormatters.km(fleet.gloveboxProfile!.drivenKmOnCurrentTires(fleet.currentVehicleKm)!)}'
+                        : 'Yağ kodu, lastik sayacı, poliçe & çekici',
                     style: const TextStyle(
                       fontSize: 12,
                       fontFeatures: AppTheme.tabularNums,
                     ),
                   ),
-                  trailing: const Icon(Icons.chevron_right, size: 20),
+                  trailing: const Icon(Icons.chevron_right, size: 19),
                 ),
                 const Divider(),
                 ListTile(
@@ -424,58 +393,54 @@ class FleetManagementView extends ConsumerWidget {
                       ),
                     );
                   },
-                  leading: const CircleAvatar(
-                    backgroundColor: AppColors.positiveSoft,
-                    foregroundColor: AppColors.positive,
-                    child: Icon(Icons.verified_outlined, size: 20),
+                  leading: CircleAvatar(
+                    backgroundColor: t.positiveBg,
+                    foregroundColor: t.positive,
+                    child: const Icon(Icons.verified_outlined, size: 19),
                   ),
                   title: const Text(
-                    'İkinci El Satış & Doğrulanmış KM Karnesi',
+                    'Doğrulanmış KM Karnesi',
                     style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
                   ),
                   subtitle: const Text(
-                    'Alıcıya veya denetçiye özel fiyat/plaka gizlemeli resmi araç sicil raporu',
+                    'Satış ve denetim için resmi araç özeti',
                     style: TextStyle(fontSize: 12),
                   ),
-                  trailing: const Icon(Icons.chevron_right, size: 20),
+                  trailing: const Icon(Icons.chevron_right, size: 19),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 18),
         ],
 
-        // 2. ŞOFÖR / EKİP YÖNETİMİ (İSTEĞE BAĞLI)
+        const SizedBox(height: 16),
+
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: <Widget>[
-            const Text(
-              'Şoförler (İsteğe Bağlı Ekip Takibi)',
+            Text(
+              'Sürücüler',
               style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w800,
-                color: AppColors.ink,
+                color: t.ink,
               ),
             ),
             TextButton.icon(
               onPressed: () => _showAddDriverSheet(context, ref),
-              icon: const Icon(Icons.person_add_alt_1_outlined, size: 18),
-              label: const Text('Şoför Ekle'),
+              icon: const Icon(Icons.person_add_alt_1_outlined, size: 17),
+              label: const Text('Ekle'),
             ),
           ],
         ),
         const SizedBox(height: 4),
         if (fleet.drivers.isEmpty)
-          const Card(
+          Card(
             child: Padding(
-              padding: EdgeInsets.all(14),
+              padding: const EdgeInsets.all(14),
               child: Text(
-                'Şahsi kullanımda şoför eklemenize gerek yoktur. Aracı başka sürücüler de kullanıyorsa şoför ekleyerek kayıtları sürücü bazında filtreleyebilirsiniz.',
-                style: TextStyle(
-                  fontSize: 12.5,
-                  color: AppColors.inkSecondary,
-                  height: 1.4,
-                ),
+                'Ek sürücü tanımlanmadı.',
+                style: TextStyle(fontSize: 12.5, color: t.subInk),
               ),
             ),
           )
@@ -485,10 +450,10 @@ class FleetManagementView extends ConsumerWidget {
               padding: const EdgeInsets.only(bottom: 8),
               child: Card(
                 child: ListTile(
-                  leading: const CircleAvatar(
-                    backgroundColor: AppColors.surfaceMuted,
-                    foregroundColor: AppColors.ink,
-                    child: Icon(Icons.badge_outlined, size: 19),
+                  leading: CircleAvatar(
+                    backgroundColor: t.muted,
+                    foregroundColor: t.ink,
+                    child: const Icon(Icons.badge_outlined, size: 18),
                   ),
                   title: Text(
                     d.fullName,
@@ -503,14 +468,14 @@ class FleetManagementView extends ConsumerWidget {
                             if (d.phone != null) d.phone!,
                             if (d.note != null) d.note!,
                           ].join(' • '),
-                          style: const TextStyle(fontSize: 12.5),
+                          style: const TextStyle(fontSize: 12),
                         )
                       : null,
                   trailing: IconButton(
-                    icon: const Icon(
+                    icon: Icon(
                       Icons.delete_outline,
-                      size: 20,
-                      color: AppColors.inkMuted,
+                      size: 19,
+                      color: t.hintInk,
                     ),
                     onPressed: () => ref
                         .read(fleetControllerProvider.notifier)
@@ -521,15 +486,14 @@ class FleetManagementView extends ConsumerWidget {
             ),
           ),
 
-        const SizedBox(height: 22),
+        const SizedBox(height: 18),
 
-        // 3. HESAP VE GÜVENLİK
-        const Text(
-          'Hesap ve Güvenlik',
+        Text(
+          'Hesap',
           style: TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.w800,
-            color: AppColors.ink,
+            color: t.ink,
           ),
         ),
         const SizedBox(height: 8),
@@ -538,11 +502,7 @@ class FleetManagementView extends ConsumerWidget {
             children: <Widget>[
               if (user != null)
                 ListTile(
-                  leading: const CircleAvatar(
-                    backgroundColor: AppColors.slateDark,
-                    foregroundColor: Colors.white,
-                    child: Icon(Icons.person_outline, size: 20),
-                  ),
+                  leading: const KontakBrandMark(size: 36),
                   title: Text(
                     user.fullName,
                     style: const TextStyle(fontWeight: FontWeight.w700),
@@ -558,57 +518,49 @@ class FleetManagementView extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
-                    const Row(
-                      children: <Widget>[
-                        Icon(Icons.contrast_outlined, size: 20),
-                        SizedBox(width: 16),
-                        Text(
-                          'Görünüm Teması',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
+                    const Text(
+                      'Görünüm',
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
-                    const SizedBox(height: 10),
-                    SegmentedButton<ThemeMode>(
-                      segments: const <ButtonSegment<ThemeMode>>[
-                        ButtonSegment<ThemeMode>(
+                    const SizedBox(height: 8),
+                    KontakTrackTabs<ThemeMode>(
+                      selected: themeMode,
+                      onChanged: (ThemeMode m) => ref
+                          .read(themeModeProvider.notifier)
+                          .setThemeMode(m),
+                      options: const <KontakTabOption<ThemeMode>>[
+                        KontakTabOption<ThemeMode>(
                           value: ThemeMode.light,
-                          label: Text('Açık'),
+                          label: 'Açık',
                         ),
-                        ButtonSegment<ThemeMode>(
+                        KontakTabOption<ThemeMode>(
                           value: ThemeMode.dark,
-                          label: Text('Koyu'),
+                          label: 'Koyu',
                         ),
-                        ButtonSegment<ThemeMode>(
+                        KontakTabOption<ThemeMode>(
                           value: ThemeMode.system,
-                          label: Text('Otomatik'),
+                          label: 'Sistem',
                         ),
                       ],
-                      selected: <ThemeMode>{themeMode},
-                      onSelectionChanged: (Set<ThemeMode> next) {
-                        ref
-                            .read(themeModeProvider.notifier)
-                            .setThemeMode(next.first);
-                      },
                     ),
                   ],
                 ),
               ),
               const Divider(),
               ListTile(
-                leading: const Icon(Icons.shield_outlined, size: 20),
+                leading: const Icon(Icons.shield_outlined, size: 19),
                 title: const Text(
-                  'Veri Güvenlik Modu',
+                  'Veri Kasası',
                   style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
                 ),
                 subtitle: Text(
                   cfg.mode == DataBackendMode.localSecure
-                      ? 'Donanım Destekli Cihaz Kasası (PBKDF2 + Keychain/Keystore)'
-                      : 'Merkezi REST API (${cfg.apiBaseUrl})',
-                  style: const TextStyle(fontSize: 12.5),
+                      ? 'Cihaz Donanım Kasası (Keychain / Keystore)'
+                      : 'Merkezi Sunucu (${cfg.apiBaseUrl})',
+                  style: const TextStyle(fontSize: 12),
                 ),
               ),
               if (user != null) ...<Widget>[
@@ -619,12 +571,12 @@ class FleetManagementView extends ConsumerWidget {
                     ref,
                     user.email,
                   ),
-                  leading: const Icon(Icons.lock_reset, size: 20),
+                  leading: const Icon(Icons.lock_reset, size: 19),
                   title: const Text(
                     'Şifre Değiştir',
                     style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
                   ),
-                  trailing: const Icon(Icons.chevron_right, size: 20),
+                  trailing: const Icon(Icons.chevron_right, size: 19),
                 ),
               ],
               const Divider(),
@@ -632,17 +584,13 @@ class FleetManagementView extends ConsumerWidget {
                 onTap: () async {
                   await ref.read(authControllerProvider.notifier).signOut();
                 },
-                leading: const Icon(
-                  Icons.logout,
-                  size: 20,
-                  color: AppColors.danger,
-                ),
-                title: const Text(
-                  'Güvenli Çıkış Yap',
+                leading: Icon(Icons.logout, size: 19, color: t.danger),
+                title: Text(
+                  'Çıkış Yap',
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
-                    color: AppColors.danger,
+                    color: t.danger,
                   ),
                 ),
               ),
