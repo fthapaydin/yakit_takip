@@ -1,5 +1,6 @@
 import '../entities/expense_and_reminder.dart';
 import '../entities/fuel_entry.dart';
+import '../entities/glovebox_profile.dart';
 import '../entities/vehicle.dart';
 
 abstract class FleetRepository {
@@ -144,4 +145,11 @@ abstract class FleetRepository {
     required String ownerId,
     required String reminderId,
   });
+
+  Future<VehicleGloveboxProfile?> getGloveboxProfile({
+    required String ownerId,
+    required String vehicleId,
+  });
+
+  Future<void> saveGloveboxProfile(VehicleGloveboxProfile profile);
 }

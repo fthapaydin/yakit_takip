@@ -9,6 +9,7 @@ import '../../core/validators/app_validators.dart';
 import '../../domain/entities/app_user.dart';
 import '../../domain/entities/expense_and_reminder.dart';
 import '../../domain/entities/fuel_entry.dart';
+import '../../domain/entities/glovebox_profile.dart';
 import '../../domain/entities/vehicle.dart';
 import '../../domain/repositories/fleet_repository.dart';
 import '../datasources/local/app_database.dart';
@@ -956,6 +957,32 @@ class HybridFleetRepository implements FleetRepository {
       'service_reminders',
       where: 'id = ? AND owner_id = ?',
       whereArgs: <Object?>[reminderId, ownerId],
+    );
+  }
+
+  @override
+  Future<VehicleGloveboxProfile?> getGloveboxProfile({
+    required String ownerId,
+    required String vehicleId,
+  }) async {
+    final Database db = await database.database;
+    final List<Map<String, Object?>> rows = await db.query(
+      'vehicle_glovebox_profiles',
+      where: 'vehicle_id = ? AND owner_id = ?',
+      whereArgs: <Object?>[vehicleId, ownerId],
+      limit: 1,
+    );
+    if (rows.isEmpty) return null;
+    return VehicleGloveboxProfile.fromMap(rows.first);
+  }
+
+  @override
+  Future<void> saveGloveboxProfile(VehicleGloveboxProfile profile) async {
+    final Database db = await database.database;
+    await db.insert(
+      'vehicle_glovebox_profiles',
+      profile.toDbMap(),
+      conflictAlgorithm: ConflictAlgorithm.replace,
     );
   }
 }

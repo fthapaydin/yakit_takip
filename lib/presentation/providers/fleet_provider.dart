@@ -6,6 +6,7 @@ import '../../data/services/regional_fuel_prices_service.dart';
 import '../../domain/entities/app_user.dart';
 import '../../domain/entities/expense_and_reminder.dart';
 import '../../domain/entities/fuel_entry.dart';
+import '../../domain/entities/glovebox_profile.dart';
 import '../../domain/entities/vehicle.dart';
 import '../../domain/repositories/fleet_repository.dart';
 import '../../domain/services/analytics_and_export_service.dart';
@@ -45,6 +46,7 @@ class FleetState {
     this.analyzedEntries = const <AnalyzedFuelEntry>[],
     this.expenses = const <VehicleExpense>[],
     this.reminders = const <ServiceReminder>[],
+    this.gloveboxProfile,
     this.summary = const VehicleFuelSummary(
       totalEntries: 0,
       latestOdometerKm: null,
@@ -64,6 +66,7 @@ class FleetState {
   final List<AnalyzedFuelEntry> analyzedEntries;
   final List<VehicleExpense> expenses;
   final List<ServiceReminder> reminders;
+  final VehicleGloveboxProfile? gloveboxProfile;
   final VehicleFuelSummary summary;
   final bool isLoading;
   final String? errorMessage;
@@ -96,6 +99,7 @@ class FleetState {
     List<AnalyzedFuelEntry>? analyzedEntries,
     List<VehicleExpense>? expenses,
     List<ServiceReminder>? reminders,
+    VehicleGloveboxProfile? gloveboxProfile,
     VehicleFuelSummary? summary,
     bool? isLoading,
     String? errorMessage,
@@ -111,6 +115,7 @@ class FleetState {
       analyzedEntries: analyzedEntries ?? this.analyzedEntries,
       expenses: expenses ?? this.expenses,
       reminders: reminders ?? this.reminders,
+      gloveboxProfile: gloveboxProfile ?? this.gloveboxProfile,
       summary: summary ?? this.summary,
       isLoading: isLoading ?? this.isLoading,
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
@@ -152,6 +157,7 @@ class FleetController extends Notifier<FleetState> {
       List<FuelEntry> entries = const <FuelEntry>[];
       List<VehicleExpense> expenses = const <VehicleExpense>[];
       List<ServiceReminder> reminders = const <ServiceReminder>[];
+      VehicleGloveboxProfile? glovebox;
 
       if (activeVehicleId != null) {
         entries = await repo.listFuelEntries(
@@ -164,6 +170,10 @@ class FleetController extends Notifier<FleetState> {
           vehicleId: activeVehicleId,
         );
         reminders = await repo.listReminders(
+          ownerId: user.id,
+          vehicleId: activeVehicleId,
+        );
+        glovebox = await repo.getGloveboxProfile(
           ownerId: user.id,
           vehicleId: activeVehicleId,
         );
@@ -189,6 +199,7 @@ class FleetController extends Notifier<FleetState> {
         ),
         expenses: expenses,
         reminders: reminders,
+        gloveboxProfile: glovebox,
         summary: FuelAnalysisEngine.summarize(
           entries,
           expenses: expenses,
@@ -460,6 +471,41 @@ class FleetController extends Notifier<FleetState> {
           reminderId: reminderId,
         );
     await refreshAll();
+  }
+
+  Future<void> saveGloveboxProfile({
+    required String vehicleId,
+    String? engineOilSpec,
+    String? oilCapacityLiters,
+    String? tireSizeAndPressure,
+    TireSeasonType activeTireSeason = TireSeasonType.summer,
+    int? tireMountedAtKm,
+    String? batteryInstallDate,
+    String? insuranceCompanyAndPolicyNo,
+    String? kaskoCompanyAndPolicyNo,
+    String? roadsideAssistancePhone,
+    String? partCodesAndNotes,
+  }) async {
+    final AppUser? user = _currentUser;
+    if (user == null) throw const AppException('Oturum açık değil.');
+
+    final VehicleGloveboxProfile profile = VehicleGloveboxProfile(
+      vehicleId: vehicleId,
+      ownerId: user.id,
+      engineOilSpec: engineOilSpec,
+      oilCapacityLiters: oilCapacityLiters,
+      tireSizeAndPressure: tireSizeAndPressure,
+      activeTireSeason: activeTireSeason,
+      tireMountedAtKm: tireMountedAtKm,
+      batteryInstallDate: batteryInstallDate,
+      insuranceCompanyAndPolicyNo: insuranceCompanyAndPolicyNo,
+      kaskoCompanyAndPolicyNo: kaskoCompanyAndPolicyNo,
+      roadsideAssistancePhone: roadsideAssistancePhone,
+      partCodesAndNotes: partCodesAndNotes,
+      updatedAt: DateTime.now(),
+    );
+    await ref.read(fleetRepositoryProvider).saveGloveboxProfile(profile);
+    await refreshAll(preferredVehicleId: vehicleId);
   }
 
   /// Dış CSV metninden yakıt kayıtlarını mükerrer kilometreleri atlayarak topluca içe aktarır.

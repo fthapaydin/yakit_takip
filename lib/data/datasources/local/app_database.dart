@@ -19,7 +19,7 @@ class AppDatabase {
     _db = await activeFactory.openDatabase(
       path,
       options: OpenDatabaseOptions(
-        version: 3,
+        version: 4,
         onConfigure: (Database db) async {
           await db.execute('PRAGMA foreign_keys = ON');
         },
@@ -27,6 +27,7 @@ class AppDatabase {
           await _createV1Tables(db);
           await _applyV2Schema(db, isFreshCreate: true);
           await _applyV3Schema(db);
+          await _applyV4Schema(db);
         },
         onUpgrade: (Database db, int oldVersion, int newVersion) async {
           if (oldVersion < 2) {
@@ -34,6 +35,9 @@ class AppDatabase {
           }
           if (oldVersion < 3) {
             await _applyV3Schema(db);
+          }
+          if (oldVersion < 4) {
+            await _applyV4Schema(db);
           }
         },
       ),
@@ -181,5 +185,27 @@ class AppDatabase {
     await db.execute(
       'ALTER TABLE fuel_entries ADD COLUMN image_captured_at TEXT',
     );
+  }
+
+  Future<void> _applyV4Schema(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS vehicle_glovebox_profiles (
+        vehicle_id TEXT PRIMARY KEY,
+        owner_id TEXT NOT NULL,
+        engine_oil_spec TEXT,
+        oil_capacity_liters TEXT,
+        tire_size_pressure TEXT,
+        active_tire_season TEXT NOT NULL DEFAULT 'summer',
+        tire_mounted_at_km INTEGER,
+        battery_install_date TEXT,
+        insurance_policy_no TEXT,
+        kasko_policy_no TEXT,
+        roadside_phone TEXT,
+        part_codes_notes TEXT,
+        updated_at TEXT NOT NULL,
+        FOREIGN KEY (vehicle_id) REFERENCES vehicles(id) ON DELETE CASCADE,
+        FOREIGN KEY (owner_id) REFERENCES users(id) ON DELETE CASCADE
+      )
+    ''');
   }
 }

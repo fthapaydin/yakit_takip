@@ -42,6 +42,6 @@ Her adım tamamlandığında derleme/test kontrolü yapılır ve `https://github
 ## Faz 4 — Dijital Torpido, Lastik KM Sayacı & Ekspertiz Karnesi (`specs/08-v4-digital-glovebox-and-verified-resale-report-spec.md`)
 
 - [x] **V4 Adım 1:** Dijital Torpido, Lastik KM Sayacı ve Doğrulanmış Ekspertiz Karnesi şartnamesinin yazılıp pushlanması.
-- [ ] **V4 Adım 2:** Veritabanı `v4` güncellemesi, `VehicleGloveboxProfile` modeli ve Garaj sekmesine Dijital Torpido + Lastik KM takip ekranının eklenmesi.
-- [ ] **V4 Adım 3:** Fiyat/Plaka gizleme seçenekli "Doğrulanmış Araç & KM Ekspertiz Karnesi" oluşturucu ve önizleme/paylaşım ekranının eklenmesi.
-- [ ] **V4 Adım 4:** Tüm v4 testlerinin doğrulanıp GitHub'a pushlanması.
+- [x] **V4 Adım 2:** Veritabanı `v4` güncellemesi, `VehicleGloveboxProfile` modeli ve Garaj sekmesine Dijital Torpido + Lastik KM takip ekranının eklenmesi.
+- [x] **V4 Adım 3:** Fiyat/Plaka gizleme seçenekli "Doğrulanmış Araç & KM Ekspertiz Karnesi" oluşturucu ve önizleme/paylaşım ekranının eklenmesi.
+- [x] **V4 Adım 4:** Tüm v4 testlerinin doğrulanıp GitHub'a pushlanması.

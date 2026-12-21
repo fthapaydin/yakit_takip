@@ -10,6 +10,7 @@ import '../../../domain/entities/vehicle.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/fleet_provider.dart';
 import '../../widgets/password_policy_checklist.dart';
+import 'glovebox_and_passport_screen.dart';
 import 'vehicle_form_sheet.dart';
 
 class FleetManagementView extends ConsumerWidget {
@@ -365,6 +366,84 @@ class FleetManagementView extends ConsumerWidget {
           ),
 
         const SizedBox(height: 18),
+
+        // 1.5 SEÇİLİ ARAÇ DİJİTİL TORPİDO & EKSPERTİZ KARNESİ
+        if (fleet.selectedVehicle != null) ...<Widget>[
+          Text(
+            '${fleet.selectedVehicle!.name} — Özel Araç Sicili',
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Card(
+            child: Column(
+              children: <Widget>[
+                ListTile(
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => DigitalGloveboxScreen(
+                          vehicle: fleet.selectedVehicle!,
+                        ),
+                      ),
+                    );
+                  },
+                  leading: const CircleAvatar(
+                    backgroundColor: AppColors.fuelAmberSoft,
+                    foregroundColor: AppColors.fuelAmber,
+                    child: Icon(Icons.folder_special_outlined, size: 20),
+                  ),
+                  title: const Text(
+                    'Dijital Torpido & Lastik KM Sayacı',
+                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                  ),
+                  subtitle: Text(
+                    fleet.gloveboxProfile?.drivenKmOnCurrentTires(
+                              fleet.currentVehicleKm,
+                            ) !=
+                            null
+                        ? '${fleet.gloveboxProfile!.activeTireSeason.label}: ${TrFormatters.km(fleet.gloveboxProfile!.drivenKmOnCurrentTires(fleet.currentVehicleKm)!)} yapıldı'
+                        : 'Motor yağı kodu, yazlık/kışlık lastik km, poliçe & çekici no',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontFeatures: AppTheme.tabularNums,
+                    ),
+                  ),
+                  trailing: const Icon(Icons.chevron_right, size: 20),
+                ),
+                const Divider(),
+                ListTile(
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => VerifiedResalePassportScreen(
+                          vehicle: fleet.selectedVehicle!,
+                        ),
+                      ),
+                    );
+                  },
+                  leading: const CircleAvatar(
+                    backgroundColor: AppColors.positiveSoft,
+                    foregroundColor: AppColors.positive,
+                    child: Icon(Icons.verified_outlined, size: 20),
+                  ),
+                  title: const Text(
+                    'İkinci El Satış & Doğrulanmış KM Karnesi',
+                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                  ),
+                  subtitle: const Text(
+                    'Alıcıya veya denetçiye özel fiyat/plaka gizlemeli resmi araç sicil raporu',
+                    style: TextStyle(fontSize: 12),
+                  ),
+                  trailing: const Icon(Icons.chevron_right, size: 20),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 18),
+        ],
 
         // 2. ŞOFÖR / EKİP YÖNETİMİ (İSTEĞE BAĞLI)
         Row(
