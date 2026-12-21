@@ -153,6 +153,54 @@ export function createApiServer(options: ApiServerOptions): http.Server {
         return;
       }
 
+      // İL / BÖLGE AKARYAKIT FİYATLARI PROXY UÇ NOKTASI (CollectAPI anahtarını istemciden gizler)
+      if (method === 'GET' && pathname === '/api/v1/fuel-prices') {
+        const city = (parsedUrl.searchParams.get('city') ?? 'istanbul')
+          .trim()
+          .toLowerCase();
+        const collectApiKey = process.env.COLLECTAPI_KEY?.trim();
+
+        if (collectApiKey) {
+          try {
+            const upstream = await fetch(
+              `https://api.collectapi.com/gasPrice/turkeyDiesel?city=${encodeURIComponent(city)}`,
+              {
+                headers: {
+                  'content-type': 'application/json',
+                  authorization: `apikey ${collectApiKey}`,
+                },
+              },
+            );
+            if (upstream.ok) {
+              const payload = (await upstream.json()) as Record<string, unknown>;
+              sendJson(res, 200, {
+                source: 'collectapi_live',
+                city,
+                upstream: payload,
+              });
+              return;
+            }
+          } catch {
+            // Upstream erişilemezse yerel referans bültene düş
+          }
+        }
+
+        sendJson(res, 200, {
+          source: 'reference_bulletin',
+          city,
+          prices: [
+            { brand: 'Türkiye Petrolleri', gasoline: 46.12, diesel: 46.48, lpg: 25.15 },
+            { brand: 'Aytemiz', gasoline: 46.19, diesel: 46.54, lpg: 25.22 },
+            { brand: 'Lukoil', gasoline: 46.24, diesel: 46.60, lpg: 25.28 },
+            { brand: 'TotalEnergies', gasoline: 46.35, diesel: 46.72, lpg: 25.40 },
+            { brand: 'Petrol Ofisi', gasoline: 46.42, diesel: 46.81, lpg: 25.49 },
+            { brand: 'Opet', gasoline: 46.46, diesel: 46.86, lpg: 25.55 },
+            { brand: 'Shell', gasoline: 46.52, diesel: 46.94, lpg: 25.64 },
+          ],
+        });
+        return;
+      }
+
       // 1. KAYIT OL
       if (method === 'POST' && pathname === '/api/v1/auth/register') {
         const body = await readJsonBody(req);

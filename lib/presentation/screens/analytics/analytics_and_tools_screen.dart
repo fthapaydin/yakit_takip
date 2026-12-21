@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/formatters/tr_formatters.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../data/services/regional_fuel_prices_service.dart';
 import '../../../domain/entities/app_user.dart';
 import '../../../domain/entities/vehicle.dart';
 import '../../../domain/services/analytics_and_export_service.dart';
@@ -35,18 +36,19 @@ class _AnalyticsAndToolsViewState extends ConsumerState<AnalyticsAndToolsView> {
             segments: const <ButtonSegment<int>>[
               ButtonSegment<int>(
                 value: 0,
-                icon: Icon(Icons.bar_chart_outlined, size: 17),
                 label: Text('Grafikler'),
               ),
               ButtonSegment<int>(
                 value: 1,
-                icon: Icon(Icons.calculate_outlined, size: 17),
-                label: Text('Hesaplayıcı'),
+                label: Text('Fiyatlar'),
               ),
               ButtonSegment<int>(
                 value: 2,
-                icon: Icon(Icons.import_export_outlined, size: 17),
-                label: Text('CSV / Yedek'),
+                label: Text('Hesapla'),
+              ),
+              ButtonSegment<int>(
+                value: 3,
+                label: Text('CSV/Yedek'),
               ),
             ],
             selected: <int>{_subTab},
@@ -57,7 +59,8 @@ class _AnalyticsAndToolsViewState extends ConsumerState<AnalyticsAndToolsView> {
         Expanded(
           child: switch (_subTab) {
             0 => _ChartsSubView(fleet: fleet, vehicle: vehicle),
-            1 => _TripAndTankCalculatorSubView(fleet: fleet, vehicle: vehicle),
+            1 => _RegionalPricesSubView(fleet: fleet, vehicle: vehicle),
+            2 => _TripAndTankCalculatorSubView(fleet: fleet, vehicle: vehicle),
             _ => _ExportImportSubView(fleet: fleet, vehicle: vehicle),
           },
         ),
@@ -1334,6 +1337,334 @@ class _MiniInfoBox extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _RegionalPricesSubView extends ConsumerStatefulWidget {
+  const _RegionalPricesSubView({
+    required this.fleet,
+    required this.vehicle,
+  });
+
+  final FleetState fleet;
+  final Vehicle? vehicle;
+
+  @override
+  ConsumerState<_RegionalPricesSubView> createState() =>
+      _RegionalPricesSubViewState();
+}
+
+class _RegionalPricesSubViewState
+    extends ConsumerState<_RegionalPricesSubView> {
+  TurkishCityOption _selectedCity =
+      RegionalFuelPricesService.supportedCities.first;
+  late String _fuelCode;
+  RegionalPriceFeedResult? _feed;
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _fuelCode = widget.vehicle?.fuelType.code ?? 'diesel';
+    if (_fuelCode == 'electric') _fuelCode = 'diesel';
+    Future<void>.microtask(_loadPrices);
+  }
+
+  Future<void> _loadPrices() async {
+    setState(() => _loading = true);
+    final RegionalPriceFeedResult res = await ref
+        .read(regionalFuelPricesServiceProvider)
+        .fetchPricesForCity(
+          city: _selectedCity,
+          recentUserEntries: widget.fleet.entries,
+        );
+    if (!mounted) return;
+    setState(() {
+      _feed = res;
+      _loading = false;
+    });
+  }
+
+  Future<void> _openApiKeyDialog() async {
+    final RegionalFuelPricesService svc =
+        ref.read(regionalFuelPricesServiceProvider);
+    final String? existing = await svc.readSavedCollectApiKey();
+    if (!mounted) return;
+    final TextEditingController keyCtrl =
+        TextEditingController(text: existing ?? '');
+
+    await showDialog<void>(
+      context: context,
+      builder: (BuildContext ctx) {
+        return AlertDialog(
+          title: const Text('Canlı Fiyat API Anahtarı'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              const Text(
+                'CollectAPI (gasPrice/turkey) anahtarınızı girerek veya Backend sunucunuzda COLLECTAPI_KEY tanımlayarak il/ilçe bazlı anlık pompa fiyatlarını çekebilirsiniz. Anahtar cihaz kasasında (Keychain/Keystore) şifreli saklanır.',
+                style: TextStyle(fontSize: 12.5, height: 1.4),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: keyCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'CollectAPI Key (Opsiyonel)',
+                  hintText: '0abc123...:4def567...',
+                ),
+              ),
+            ],
+          ),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Vazgeç'),
+            ),
+            FilledButton(
+              onPressed: () async {
+                await svc.saveCollectApiKey(keyCtrl.text);
+                if (ctx.mounted) Navigator.of(ctx).pop();
+                await _loadPrices();
+              },
+              child: const Text('Kaydet ve Yenile'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final double tankCap = widget.vehicle?.tankCapacityLiters ?? 55.0;
+    final List<DistributorPriceQuote> sortedQuotes =
+        List<DistributorPriceQuote>.from(_feed?.quotes ?? const <DistributorPriceQuote>[])
+          ..sort(
+            (DistributorPriceQuote a, DistributorPriceQuote b) =>
+                a.priceForCode(_fuelCode).compareTo(b.priceForCode(_fuelCode)),
+          );
+
+    final double? cheapest = sortedQuotes.isNotEmpty
+        ? sortedQuotes.first.priceForCode(_fuelCode)
+        : null;
+    final double? priciest = sortedQuotes.isNotEmpty
+        ? sortedQuotes.last.priceForCode(_fuelCode)
+        : null;
+    final double fullTankDiff =
+        (cheapest != null && priciest != null) ? (priciest - cheapest) * tankCap : 0;
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(18, 8, 18, 88),
+      children: <Widget>[
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(15),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: <Widget>[
+                    const Expanded(
+                      child: Text(
+                        'Şehir & Bölge En Ucuz Yakıt Kıyaslaması',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                    TextButton.icon(
+                      onPressed: _openApiKeyDialog,
+                      icon: const Icon(Icons.vpn_key_outlined, size: 16),
+                      label: const Text('Canlı API'),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                DropdownButtonFormField<TurkishCityOption>(
+                  initialValue: _selectedCity,
+                  decoration: const InputDecoration(
+                    labelText: 'Bulunduğunuz İl / Bölge',
+                    prefixIcon: Icon(Icons.location_on_outlined, size: 20),
+                  ),
+                  items: RegionalFuelPricesService.supportedCities
+                      .map(
+                        (TurkishCityOption c) =>
+                            DropdownMenuItem<TurkishCityOption>(
+                          value: c,
+                          child: Text(c.name),
+                        ),
+                      )
+                      .toList(growable: false),
+                  onChanged: (TurkishCityOption? next) {
+                    if (next == null) return;
+                    setState(() => _selectedCity = next);
+                    _loadPrices();
+                  },
+                ),
+                const SizedBox(height: 10),
+                SegmentedButton<String>(
+                  segments: const <ButtonSegment<String>>[
+                    ButtonSegment<String>(
+                      value: 'diesel',
+                      label: Text('Motorin'),
+                    ),
+                    ButtonSegment<String>(
+                      value: 'gasoline',
+                      label: Text('Benzin'),
+                    ),
+                    ButtonSegment<String>(
+                      value: 'lpg',
+                      label: Text('LPG'),
+                    ),
+                  ],
+                  selected: <String>{
+                    _fuelCode == 'lpg_gasoline' ? 'lpg' : _fuelCode,
+                  },
+                  onSelectionChanged: (Set<String> s) =>
+                      setState(() => _fuelCode = s.first),
+                ),
+                if (_feed != null) ...<Widget>[
+                  const SizedBox(height: 8),
+                  Text(
+                    'Kaynak: ${_feed!.sourceDescription}',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: _feed!.isLiveApi
+                          ? AppColors.positive
+                          : AppColors.inkSecondary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        if (_loading)
+          const Padding(
+            padding: EdgeInsets.all(24),
+            child: Center(child: CircularProgressIndicator()),
+          )
+        else ...<Widget>[
+          if (fullTankDiff > 0.01)
+            Container(
+              padding: const EdgeInsets.all(14),
+              margin: const EdgeInsets.only(bottom: 12),
+              decoration: BoxDecoration(
+                color: AppColors.positiveSoft,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: AppColors.positive.withValues(alpha: 0.3),
+                ),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: <Widget>[
+                  Expanded(
+                    child: Text(
+                      'En uygun dağıtıcıyı seçerek 1 tam depoda (${TrFormatters.liters(tankCap)}) elde edeceğiniz fark:',
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.positive,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    TrFormatters.currency(fullTankDiff),
+                    style: const TextStyle(
+                      fontSize: 16.5,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.positive,
+                      fontFeatures: AppTheme.tabularNums,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ...List<Widget>.generate(sortedQuotes.length, (int index) {
+            final DistributorPriceQuote q = sortedQuotes[index];
+            final double unitVal = q.priceForCode(_fuelCode);
+            final bool isBest = index == 0;
+
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Card(
+                child: ListTile(
+                  leading: CircleAvatar(
+                    backgroundColor: isBest
+                        ? AppColors.positive
+                        : AppColors.surfaceMuted,
+                    foregroundColor:
+                        isBest ? Colors.white : AppColors.ink,
+                    child: Text(
+                      '${index + 1}',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ),
+                  title: Row(
+                    children: <Widget>[
+                      Expanded(
+                        child: Text(
+                          q.brandName,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 14,
+                          ),
+                        ),
+                      ),
+                      if (isBest)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.positiveSoft,
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: const Text(
+                            'EN UCUZ',
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.positive,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                  subtitle: Text(
+                    '1 Depo (${TrFormatters.liters(tankCap)}): ${TrFormatters.currency(unitVal * tankCap)}',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontFeatures: AppTheme.tabularNums,
+                    ),
+                  ),
+                  trailing: Text(
+                    TrFormatters.unitPrice(unitVal),
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                      color: isBest ? AppColors.positive : null,
+                      fontFeatures: AppTheme.tabularNums,
+                    ),
+                  ),
+                ),
+              ),
+            );
+          }),
+        ],
+      ],
     );
   }
 }

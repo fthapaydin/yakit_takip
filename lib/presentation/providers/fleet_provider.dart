@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/repositories/hybrid_fleet_repository.dart';
 import '../../data/services/odometer_ocr_service.dart';
+import '../../data/services/regional_fuel_prices_service.dart';
 import '../../domain/entities/app_user.dart';
 import '../../domain/entities/expense_and_reminder.dart';
 import '../../domain/entities/fuel_entry.dart';
@@ -24,6 +25,14 @@ final Provider<FleetRepository> fleetRepositoryProvider =
 final Provider<OdometerOcrService> odometerOcrServiceProvider =
     Provider<OdometerOcrService>((Ref ref) {
   return OdometerOcrService();
+});
+
+final Provider<RegionalFuelPricesService> regionalFuelPricesServiceProvider =
+    Provider<RegionalFuelPricesService>((Ref ref) {
+  return RegionalFuelPricesService(
+    vault: ref.watch(sessionVaultProvider),
+    config: ref.watch(appConfigProvider),
+  );
 });
 
 class FleetState {
