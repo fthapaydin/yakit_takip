@@ -592,17 +592,38 @@ class _ExpensesAndRemindersViewState
                       fontSize: 14,
                     ),
                   ),
-                  subtitle: Text(
-                    <String>[
-                      exp.category.label,
-                      TrFormatters.shortDate(exp.recordedAt),
-                      if (exp.odometerKm != null)
-                        TrFormatters.km(exp.odometerKm!),
-                    ].join(' • '),
-                    style: const TextStyle(
-                      fontSize: 11.5,
-                      fontFeatures: AppTheme.tabularNums,
-                    ),
+                  subtitle: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      Text(
+                        <String>[
+                          // Başlık kategoriyle aynıysa tekrar yazma.
+                          if (exp.title.trim() != exp.category.label)
+                            exp.category.label,
+                          TrFormatters.shortDate(exp.recordedAt),
+                          if (exp.odometerKm != null)
+                            TrFormatters.km(exp.odometerKm!),
+                        ].join(' • '),
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          fontFeatures: AppTheme.tabularNums,
+                        ),
+                      ),
+                      if ((exp.notes ?? '').trim().isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2),
+                          child: Text(
+                            exp.notes!.trim(),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              fontStyle: FontStyle.italic,
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,

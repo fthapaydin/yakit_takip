@@ -192,6 +192,7 @@ class _VehicleFormSheetState extends ConsumerState<_VehicleFormSheet> {
               ),
               const SizedBox(height: 12),
               Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
                   Expanded(
                     child: TextFormField(
@@ -202,8 +203,11 @@ class _VehicleFormSheetState extends ConsumerState<_VehicleFormSheet> {
                           TrFormatters.parseInteger(v) == null
                           ? 'KM giriniz.'
                           : null,
-                      decoration: const InputDecoration(
-                        labelText: 'Mevcut KM',
+                      // Düzenlemede bu alan aracın güncel kadranı değil,
+                      // takibe başlandığı km'dir; etiket bunu açıkça söyler.
+                      decoration: InputDecoration(
+                        labelText: _isEdit ? 'Başlangıç KM' : 'Mevcut KM',
+                        helperText: _isEdit ? 'Takibe başladığınız km' : null,
                         suffixText: 'km',
                       ),
                     ),
