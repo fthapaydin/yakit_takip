@@ -49,29 +49,29 @@ class FleetOverviewSummary {
   int get vehicleCount => vehicleMetrics.length;
 
   int get totalEntries => vehicleMetrics.fold<int>(
-        0,
-        (int sum, VehicleFleetMetric m) => sum + m.entryCount,
-      );
+    0,
+    (int sum, VehicleFleetMetric m) => sum + m.entryCount,
+  );
 
   int get totalFleetDistanceKm => vehicleMetrics.fold<int>(
-        0,
-        (int sum, VehicleFleetMetric m) => sum + m.totalDistanceKm,
-      );
+    0,
+    (int sum, VehicleFleetMetric m) => sum + m.totalDistanceKm,
+  );
 
   double get totalFleetLiters => vehicleMetrics.fold<double>(
-        0.0,
-        (double sum, VehicleFleetMetric m) => sum + m.totalLiters,
-      );
+    0.0,
+    (double sum, VehicleFleetMetric m) => sum + m.totalLiters,
+  );
 
   double get totalFleetFuelCost => vehicleMetrics.fold<double>(
-        0.0,
-        (double sum, VehicleFleetMetric m) => sum + m.totalFuelCost,
-      );
+    0.0,
+    (double sum, VehicleFleetMetric m) => sum + m.totalFuelCost,
+  );
 
   double get totalFleetExpenseCost => vehicleMetrics.fold<double>(
-        0.0,
-        (double sum, VehicleFleetMetric m) => sum + m.totalExpenseCost,
-      );
+    0.0,
+    (double sum, VehicleFleetMetric m) => sum + m.totalExpenseCost,
+  );
 
   double get grandTotalFleetCost => totalFleetFuelCost + totalFleetExpenseCost;
 

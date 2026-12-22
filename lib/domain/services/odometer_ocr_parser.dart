@@ -28,20 +28,14 @@ class OcrNormalizedBox {
 }
 
 class OcrTextBlockInfo {
-  const OcrTextBlockInfo({
-    required this.text,
-    required this.box,
-  });
+  const OcrTextBlockInfo({required this.text, required this.box});
 
   final String text;
   final OcrNormalizedBox box;
 }
 
 class ReceiptMaskPlan {
-  const ReceiptMaskPlan({
-    required this.focusRegion,
-    required this.redactBoxes,
-  });
+  const ReceiptMaskPlan({required this.focusRegion, required this.redactBoxes});
 
   /// Sadece fiş / fatura veya kadranın bulunduğu net kalacak ana pencere (0..1 normalize koordinat)
   final OcrNormalizedBox focusRegion;
@@ -69,8 +63,7 @@ class ReceiptFuelSuggestion {
   final bool wasTotalComputedByMultiplication;
   final bool isInvoice;
 
-  bool get hasAny =>
-      liters != null || unitPrice != null || totalCost != null;
+  bool get hasAny => liters != null || unitPrice != null || totalCost != null;
 }
 
 /// Kadran, Termal Akaryakıt Fişi ve E-Arşiv Fatura OCR Motoru:
@@ -138,7 +131,9 @@ class OdometerOcrParser {
           .replaceAll(_tempPattern, ' ');
 
       final bool hasKmHint = _kmKeywordPattern.hasMatch(originalLine);
-      final bool hasTripOrSpeedHint = _tripKeywordPattern.hasMatch(originalLine);
+      final bool hasTripOrSpeedHint = _tripKeywordPattern.hasMatch(
+        originalLine,
+      );
 
       cleanedLine = cleanedLine.replaceAllMapped(
         RegExp(r'(?<=\d)[oO]|[oO](?=\d)'),
@@ -152,8 +147,8 @@ class OdometerOcrParser {
       for (final RegExpMatch match in matches) {
         final String token = match.group(0)!.trim();
 
-        final bool looksLikeDecimalTrip =
-            RegExp(r'^\d{1,4}[.,]\d{1,2}$').hasMatch(token);
+        final bool looksLikeDecimalTrip = RegExp(r'^\d{1,4}[.,]\d{1,2}$')
+            .hasMatch(token);
         if (looksLikeDecimalTrip) {
           continue;
         }
@@ -229,7 +224,8 @@ class OdometerOcrParser {
     }
 
     final String fullUpper = recognizedText.toUpperCase();
-    final bool isInvoice = fullUpper.contains('E-ARŞİV') ||
+    final bool isInvoice =
+        fullUpper.contains('E-ARŞİV') ||
         fullUpper.contains('E-ARSIV') ||
         fullUpper.contains('E-FATURA') ||
         fullUpper.contains('FATURA NO');
@@ -296,8 +292,8 @@ class OdometerOcrParser {
             liters = v;
           }
         } else if (upper.contains('MİKTAR') || upper.contains('MIKTAR')) {
-          final RegExpMatch? m =
-              RegExp(r'(\d{1,4}[.,]\d{1,3})').firstMatch(repaired);
+          final RegExpMatch? m = RegExp(r'(\d{1,4}[.,]\d{1,3})')
+              .firstMatch(repaired);
           if (m != null) {
             final double? v = _parseLooseDecimal(m.group(1)!);
             if (v != null && v >= 0.5 && v <= 1500) {
@@ -314,8 +310,8 @@ class OdometerOcrParser {
               upper.contains('B.FIY') ||
               upper.contains('TL/L') ||
               upper.contains('₺/L'))) {
-        final RegExpMatch? m =
-            RegExp(r'(\d{1,3}[.,]\d{2,4})').firstMatch(repaired);
+        final RegExpMatch? m = RegExp(r'(\d{1,3}[.,]\d{2,4})')
+            .firstMatch(repaired);
         if (m != null) {
           final double? val = _parseLooseDecimal(m.group(1)!);
           if (val != null && val >= 5 && val <= 400) {
@@ -365,8 +361,9 @@ class OdometerOcrParser {
     bool computedByMult = false;
 
     if (liters != null && unitPrice != null && liters > 0 && unitPrice > 0) {
-      final double multiplied =
-          double.parse((liters * unitPrice).toStringAsFixed(2));
+      final double multiplied = double.parse(
+        (liters * unitPrice).toStringAsFixed(2),
+      );
       if (finalTotal == null || (finalTotal - multiplied).abs() > 1.0) {
         finalTotal = multiplied;
         computedByMult = true;
@@ -385,8 +382,9 @@ class OdometerOcrParser {
 
     return ReceiptFuelSuggestion(
       liters: liters != null ? double.parse(liters.toStringAsFixed(2)) : null,
-      unitPrice:
-          unitPrice != null ? double.parse(unitPrice.toStringAsFixed(2)) : null,
+      unitPrice: unitPrice != null
+          ? double.parse(unitPrice.toStringAsFixed(2))
+          : null,
       totalCost: finalTotal,
       stationBrand: detectedBrand,
       wasTotalComputedByMultiplication: computedByMult,
@@ -442,10 +440,7 @@ class OdometerOcrParser {
       bottom: (maxB + 0.035).clamp(0.05, 1.0),
     );
 
-    return ReceiptMaskPlan(
-      focusRegion: focus,
-      redactBoxes: redactions,
-    );
+    return ReceiptMaskPlan(focusRegion: focus, redactBoxes: redactions);
   }
 
   static double? _parseLooseDecimal(String raw) {

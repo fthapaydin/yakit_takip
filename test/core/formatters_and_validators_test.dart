@@ -6,15 +6,18 @@ import 'package:yakit_takip/core/validators/app_validators.dart';
 
 void main() {
   group('Türkiye (tr_TR) Rakam ve Para Formatlayıcıları', () {
-    test('Milyonluk sayılarda 6 sıfırı ve binlik noktaları eksiksiz gösterir', () {
-      expect(TrFormatters.integer(1000000), '1.000.000');
-      expect(TrFormatters.km(1000000), '1.000.000 km');
-      expect(TrFormatters.km(745, showPlusSign: true), '+745 km');
-      expect(TrFormatters.currency(1000000), '1.000.000,00 ₺');
-      expect(TrFormatters.currency(2045.8), '2.045,80 ₺');
-      expect(TrFormatters.liters(48.5), '48,50 L');
-      expect(TrFormatters.consumption(6.453), '6,45 L/100 km');
-    });
+    test(
+      'Milyonluk sayılarda 6 sıfırı ve binlik noktaları eksiksiz gösterir',
+      () {
+        expect(TrFormatters.integer(1000000), '1.000.000');
+        expect(TrFormatters.km(1000000), '1.000.000 km');
+        expect(TrFormatters.km(745, showPlusSign: true), '+745 km');
+        expect(TrFormatters.currency(1000000), '1.000.000,00 ₺');
+        expect(TrFormatters.currency(2045.8), '2.045,80 ₺');
+        expect(TrFormatters.liters(48.5), '48,50 L');
+        expect(TrFormatters.consumption(6.453), '6,45 L/100 km');
+      },
+    );
 
     test('TR formatındaki metinleri doğru sayısal değerlere parse eder', () {
       expect(TrFormatters.parseInteger('1.000.000 km'), 1000000);
@@ -59,7 +62,10 @@ void main() {
         isNotNull,
       );
       expect(
-        AppValidators.validatePassword('Guclu#Sifre94', email: 'fatih@ornek.com'),
+        AppValidators.validatePassword(
+          'Guclu#Sifre94',
+          email: 'fatih@ornek.com',
+        ),
         isNull,
       );
     });

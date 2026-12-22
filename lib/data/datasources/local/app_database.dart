@@ -13,7 +13,8 @@ class AppDatabase {
       return _db!;
     }
     final DatabaseFactory activeFactory = factory ?? databaseFactory;
-    final String path = customPath ??
+    final String path =
+        customPath ??
         p.join(await activeFactory.getDatabasesPath(), 'yakit_takip_v1.db');
 
     _db = await activeFactory.openDatabase(

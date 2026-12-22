@@ -30,12 +30,12 @@ class PasswordCheckResult {
       isNotWeakPattern;
 
   int get passedRuleCount => <bool>[
-        hasMinLength && hasMaxLength,
-        hasUppercase,
-        hasLowercase,
-        hasDigit,
-        hasSpecialChar,
-      ].where((bool v) => v).length;
+    hasMinLength && hasMaxLength,
+    hasUppercase,
+    hasLowercase,
+    hasDigit,
+    hasSpecialChar,
+  ].where((bool v) => v).length;
 
   String? get firstErrorMessage {
     if (!hasMinLength) return 'Şifre en az 8 karakter olmalıdır.';
@@ -63,7 +63,8 @@ class FuelEntryValidationSummary {
   final List<String> softWarnings;
 
   bool get isValid => hardErrors.isEmpty;
-  bool get requiresConfirmation => hardErrors.isEmpty && softWarnings.isNotEmpty;
+  bool get requiresConfirmation =>
+      hardErrors.isEmpty && softWarnings.isNotEmpty;
 }
 
 class AppValidators {
@@ -276,8 +277,9 @@ class AppValidators {
     if (liters != null && pricePerLiter != null && totalCost != null) {
       final double expectedTotal = liters * pricePerLiter;
       final double diff = (expectedTotal - totalCost).abs();
-      final double tolerance =
-          (totalCost * 0.015) > 2.0 ? (totalCost * 0.015) : 2.0;
+      final double tolerance = (totalCost * 0.015) > 2.0
+          ? (totalCost * 0.015)
+          : 2.0;
       if (diff > tolerance) {
         warnings.add(
           'Litre × Birim Fiyat çarpımı (${TrFormatters.currency(expectedTotal)}) ile girilen toplam tutar (${TrFormatters.currency(totalCost)}) arasında fark var.',

@@ -64,10 +64,9 @@ class VerifiedVehiclePassportService {
     final int? lastKm = analyzedEntries.isNotEmpty
         ? analyzedEntries.last.entry.odometerKm
         : null;
-    final int span =
-        (firstKm != null && lastKm != null && lastKm >= firstKm)
-            ? (lastKm - firstKm)
-            : 0;
+    final int span = (firstKm != null && lastKm != null && lastKm >= firstKm)
+        ? (lastKm - firstKm)
+        : 0;
 
     final int maintCount = expenses
         .where(
@@ -116,8 +115,9 @@ class VerifiedVehiclePassportService {
       expenses: expenses,
     );
     final String unit = vehicle.fuelType.unitSymbol;
-    final String plateDisplay =
-        hidePlate ? maskPlate(vehicle.plate) : vehicle.plate;
+    final String plateDisplay = hidePlate
+        ? maskPlate(vehicle.plate)
+        : vehicle.plate;
 
     final StringBuffer sb = StringBuffer();
     sb.writeln('============================================');
@@ -126,9 +126,7 @@ class VerifiedVehiclePassportService {
     sb.writeln('Araç          : ${vehicle.name}');
     sb.writeln('Plaka         : $plateDisplay');
     sb.writeln('Yakıt Tipi    : ${vehicle.fuelType.label}');
-    sb.writeln(
-      'Rapor Tarihi  : ${TrFormatters.dateTime(DateTime.now())}',
-    );
+    sb.writeln('Rapor Tarihi  : ${TrFormatters.dateTime(DateTime.now())}');
     sb.writeln('--------------------------------------------');
     sb.writeln('1. KİLOMETRE TUTARLILIK & KANIT ÖZETİ');
     sb.writeln(
@@ -189,12 +187,12 @@ class VerifiedVehiclePassportService {
       final int currentKm = m.latestRecordedKm ?? vehicle.initialKm;
       final int? tireKm = glovebox.drivenKmOnCurrentTires(currentKm);
       if (tireKm != null) {
-        sb.writeln(
-          '• Mevcut Lastik Kullanımı : ${TrFormatters.km(tireKm)}',
-        );
+        sb.writeln('• Mevcut Lastik Kullanımı : ${TrFormatters.km(tireKm)}');
       }
       if (glovebox.batteryInstallDate != null) {
-        sb.writeln('• Akü Bilgisi             : ${glovebox.batteryInstallDate}');
+        sb.writeln(
+          '• Akü Bilgisi             : ${glovebox.batteryInstallDate}',
+        );
       }
     }
 
@@ -212,8 +210,9 @@ class VerifiedVehiclePassportService {
       sb.writeln('--------------------------------------------');
       sb.writeln('4. KAYITLI BAKIM, MUAYENE VE SERVİS GEÇMİŞİ');
       for (final VehicleExpense s in serviceLogs.take(12)) {
-        final String kmPart =
-            s.odometerKm != null ? ' • ${TrFormatters.km(s.odometerKm!)}' : '';
+        final String kmPart = s.odometerKm != null
+            ? ' • ${TrFormatters.km(s.odometerKm!)}'
+            : '';
         final String costPart = hideFinancialAmounts
             ? ''
             : ' • ${TrFormatters.currency(s.amount)}';
@@ -227,7 +226,8 @@ class VerifiedVehiclePassportService {
       sb.writeln('--------------------------------------------');
       sb.writeln('5. SON KRONOLOJİK KADRAN KAYITLARI');
       for (final AnalyzedFuelEntry a in analyzedEntries.reversed.take(8)) {
-        final String photoBadge = (a.entry.odometerImagePath != null &&
+        final String photoBadge =
+            (a.entry.odometerImagePath != null &&
                 a.entry.odometerImagePath!.isNotEmpty)
             ? ' [Fotoğraflı]'
             : '';

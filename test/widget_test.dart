@@ -11,46 +11,48 @@ import 'package:yakit_takip/presentation/providers/auth_provider.dart';
 void main() {
   sqfliteFfiInit();
 
-  testWidgets('Giriş ekranı açılır, yeni hesap oluşturulur ve ana özet paneline geçilir',
-      (WidgetTester tester) async {
-    final AppDatabase testDb = AppDatabase(
-      factory: databaseFactoryFfi,
-      customPath: inMemoryDatabasePath,
-    );
-    final InMemorySessionVault testVault = InMemorySessionVault();
+  testWidgets(
+    'Giriş ekranı açılır, yeni hesap oluşturulur ve ana özet paneline geçilir',
+    (WidgetTester tester) async {
+      final AppDatabase testDb = AppDatabase(
+        factory: databaseFactoryFfi,
+        customPath: inMemoryDatabasePath,
+      );
+      final InMemorySessionVault testVault = InMemorySessionVault();
 
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          appDatabaseProvider.overrideWithValue(testDb),
-          sessionVaultProvider.overrideWithValue(testVault),
-          authRepositoryProvider.overrideWith(
-            (Ref ref) => HybridAuthRepository(
-              database: testDb,
-              sessionVault: testVault,
-              config: const AppConfig(mode: DataBackendMode.localSecure),
-              pbkdf2Iterations: 500,
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            appDatabaseProvider.overrideWithValue(testDb),
+            sessionVaultProvider.overrideWithValue(testVault),
+            authRepositoryProvider.overrideWith(
+              (Ref ref) => HybridAuthRepository(
+                database: testDb,
+                sessionVault: testVault,
+                config: const AppConfig(mode: DataBackendMode.localSecure),
+                pbkdf2Iterations: 500,
+              ),
             ),
-          ),
-        ],
-        child: const YakitTakipApp(),
-      ),
-    );
+          ],
+          child: const YakitTakipApp(),
+        ),
+      );
 
-    await tester.pumpAndSettle();
+      await tester.pumpAndSettle();
 
-    expect(find.text('Hesabınıza Giriş Yapın'), findsOneWidget);
-    expect(find.text('Şifremi Unuttum'), findsOneWidget);
-    final Finder createAccountFinder = find.text('Yeni Hesap Oluştur');
-    expect(createAccountFinder, findsOneWidget);
+      expect(find.text('Hesabınıza Giriş Yapın'), findsOneWidget);
+      expect(find.text('Şifremi Unuttum'), findsOneWidget);
+      final Finder createAccountFinder = find.text('Yeni Hesap Oluştur');
+      expect(createAccountFinder, findsOneWidget);
 
-    await tester.ensureVisible(createAccountFinder);
-    await tester.pumpAndSettle();
-    await tester.tap(createAccountFinder);
-    await tester.pumpAndSettle();
+      await tester.ensureVisible(createAccountFinder);
+      await tester.pumpAndSettle();
+      await tester.tap(createAccountFinder);
+      await tester.pumpAndSettle();
 
-    expect(find.text('Şifre Güvenlik Kuralları'), findsOneWidget);
+      expect(find.text('Şifre Güvenlik Kuralları'), findsOneWidget);
 
-    await testDb.close();
-  });
+      await testDb.close();
+    },
+  );
 }

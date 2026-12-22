@@ -16,8 +16,10 @@ import 'package:yakit_takip/domain/services/odometer_ocr_parser.dart';
 void main() {
   sqfliteFfiInit();
 
-  test('Yakıt fişi OCR okuma: Litre, Birim Fiyat ve Toplam Tutarı doğru yakalar', () {
-    const String receiptText = '''
+  test(
+    'Yakıt fişi OCR okuma: Litre, Birim Fiyat ve Toplam Tutarı doğru yakalar',
+    () {
+      const String receiptText = '''
       OPET PETROLCÜLÜK A.Ş.
       MOTORİN ULTRA FORCE
       MİKTAR: 42,50 LT
@@ -25,16 +27,15 @@ void main() {
       TOPLAM *1.993,25
     ''';
 
-    final ReceiptFuelSuggestion rec =
-        OdometerOcrParser.extractReceiptSuggestion(receiptText);
-    expect(rec.liters, closeTo(42.50, 0.01));
-    expect(rec.unitPrice, closeTo(46.90, 0.01));
-    expect(rec.totalCost, closeTo(1993.25, 0.01));
-  });
+      final ReceiptFuelSuggestion rec =
+          OdometerOcrParser.extractReceiptSuggestion(receiptText);
+      expect(rec.liters, closeTo(42.50, 0.01));
+      expect(rec.unitPrice, closeTo(46.90, 0.01));
+      expect(rec.totalCost, closeTo(1993.25, 0.01));
+    },
+  );
 
-  test(
-      'Çift Yakıt (LPG+Benzin), Kayıt Düzenleme, TÜVTÜRK/Bakım Hatırlatıcı, TCO Maliyet ve CSV Dışa/İçe Aktarım',
-      () async {
+  test('Çift Yakıt (LPG+Benzin), Kayıt Düzenleme, TÜVTÜRK/Bakım Hatırlatıcı, TCO Maliyet ve CSV Dışa/İçe Aktarım', () async {
     final AppDatabase db = AppDatabase(
       factory: databaseFactoryFfi,
       customPath: inMemoryDatabasePath,
@@ -159,16 +160,14 @@ void main() {
       reminder: rem,
       currentOdometerKm: 81500,
     );
-    final List<ServiceReminder> updatedReminders =
-        await fleetRepo.listReminders(
-      ownerId: auth.user.id,
-      vehicleId: vehicle.id,
-    );
+    final List<ServiceReminder> updatedReminders = await fleetRepo
+        .listReminders(ownerId: auth.user.id, vehicleId: vehicle.id);
     expect(updatedReminders.first.targetKm, 91500);
 
     // 6. Türkçe Excel CSV dışa aktarma ve dış CSV ayrıştırma
-    final List<AnalyzedFuelEntry> analyzed =
-        FuelAnalysisEngine.analyzeEntries(entries);
+    final List<AnalyzedFuelEntry> analyzed = FuelAnalysisEngine.analyzeEntries(
+      entries,
+    );
     final String csv = AnalyticsAndExportService.buildTurkishCsv(
       vehicle: vehicle,
       analyzedEntries: analyzed,
@@ -179,8 +178,8 @@ void main() {
 
     final List<ImportedFuelRow> imported =
         AnalyticsAndExportService.parseExternalCsv(
-      '2026-12-01;82100;38,50;26,50;1020,25;Opet',
-    );
+          '2026-12-01;82100;38,50;26,50;1020,25;Opet',
+        );
     expect(imported.length, 1);
     expect(imported.first.odometerKm, 82100);
     expect(imported.first.liters, closeTo(38.50, 0.01));

@@ -8,9 +8,7 @@ import 'package:yakit_takip/domain/services/fuel_analysis_engine.dart';
 
 void main() {
   group('V3 Özgün Algoritmalar ve Güvenlik Testleri', () {
-    test(
-        'Yakıt Işığı Yandı -> Yakıt Işığı Yandı (Yedek Depo) algoritması depoyu hiç fullemeden tüketimi kesin hesaplar',
-        () {
+    test('Yakıt Işığı Yandı -> Yakıt Işığı Yandı (Yedek Depo) algoritması depoyu hiç fullemeden tüketimi kesin hesaplar', () {
       // Kullanıcı depoyu hiç fullemiyor:
       // 1. Işık yandı (100.000 km): 20,00 L koydu
       // 2. Arada ışık yanmadan (100.200 km): 12,00 L ekledi (toplam yakılacak: 32,00 L)
@@ -65,9 +63,7 @@ void main() {
       expect(checkpoint.consumptionPer100Km, closeTo(6.40, 0.01));
     });
 
-    test(
-        'Suistimal & Anomali Dedektörü: Eski fotoğrafı, depo aşımını ve tüketim sıçramasını yakalar; UTTS %20 KDV ayrıştırır',
-        () {
+    test('Suistimal & Anomali Dedektörü: Eski fotoğrafı, depo aşımını ve tüketim sıçramasını yakalar; UTTS %20 KDV ayrıştırır', () {
       final List<FuelEntry> entries = <FuelEntry>[
         FuelEntry(
           id: 'a1',
@@ -128,12 +124,13 @@ void main() {
 
       final List<AnalyzedFuelEntry> analyzed =
           FuelAnalysisEngine.analyzeEntries(
-        entries,
-        vehicleTankCapacityLiters: 55.0,
-      );
+            entries,
+            vehicleTankCapacityLiters: 55.0,
+          );
 
-      final List<String> codes =
-          analyzed.last.anomalies.map((FuelAnomalyFlag f) => f.code).toList();
+      final List<String> codes = analyzed.last.anomalies
+          .map((FuelAnomalyFlag f) => f.code)
+          .toList();
       expect(codes, contains('stale_photo'));
       expect(codes, contains('tank_overflow'));
       expect(codes, contains('consumption_spike'));
@@ -149,8 +146,7 @@ void main() {
       expect(summary.anomalyCount, greaterThanOrEqualTo(3));
     });
 
-    test('Bölgesel Yakıt Fiyat Servisi canlı kaynak yoksa uydurma fiyat üretmez (V7)',
-        () async {
+    test('Bölgesel Yakıt Fiyat Servisi canlı kaynak yoksa uydurma fiyat üretmez (V7)', () async {
       final RegionalFuelPricesService svc = RegionalFuelPricesService(
         vault: InMemorySessionVault(),
         config: const AppConfig(),

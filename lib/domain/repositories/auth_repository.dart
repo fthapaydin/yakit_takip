@@ -9,10 +9,7 @@ abstract class AuthRepository {
     required String password,
   });
 
-  Future<AppUser> signIn({
-    required String email,
-    required String password,
-  });
+  Future<AppUser> signIn({required String email, required String password});
 
   /// Başarılı sıfırlamada eski kurtarma anahtarı geçersiz olur ve YENİ anahtar döner
   /// (tek kullanımlık anahtar; kullanıcıya mutlaka gösterilmelidir).

@@ -10,11 +10,11 @@ abstract class SessionVault {
 
 class HardwareSecureSessionVault implements SessionVault {
   HardwareSecureSessionVault()
-      : _storage = const FlutterSecureStorage(
-          iOptions: IOSOptions(
-            accessibility: KeychainAccessibility.first_unlock_this_device,
-          ),
-        );
+    : _storage = const FlutterSecureStorage(
+        iOptions: IOSOptions(
+          accessibility: KeychainAccessibility.first_unlock_this_device,
+        ),
+      );
 
   final FlutterSecureStorage _storage;
 

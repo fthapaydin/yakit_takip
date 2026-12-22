@@ -36,21 +36,22 @@ class _PdfReportCardState extends ConsumerState<PdfReportCard> {
   bool _busy = false;
 
   ReportPeriod _resolve(DateTime now) => switch (_period) {
-        _PeriodChoice.thisMonth => ReportPeriod.thisMonth(now),
-        _PeriodChoice.lastMonth => ReportPeriod.lastMonth(now),
-        _PeriodChoice.yearToDate => ReportPeriod.yearToDate(now),
-      };
+    _PeriodChoice.thisMonth => ReportPeriod.thisMonth(now),
+    _PeriodChoice.lastMonth => ReportPeriod.lastMonth(now),
+    _PeriodChoice.yearToDate => ReportPeriod.yearToDate(now),
+  };
 
   Future<void> _generateAndShare() async {
     setState(() => _busy = true);
     final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
     try {
       final ReportPeriod period = _resolve(DateTime.now());
-      final FleetReportData data =
-          await ref.read(fleetControllerProvider.notifier).buildReport(
-                period: period,
-                allVehicles: _allVehicles && widget.vehicleCount > 1,
-              );
+      final FleetReportData data = await ref
+          .read(fleetControllerProvider.notifier)
+          .buildReport(
+            period: period,
+            allVehicles: _allVehicles && widget.vehicleCount > 1,
+          );
       if (data.isEmpty) {
         messenger.showSnackBar(
           const SnackBar(content: Text('Seçilen dönemde kayıt bulunmuyor.')),
@@ -69,9 +70,11 @@ class _PdfReportCardState extends ConsumerState<PdfReportCard> {
       await SharePlus.instance.share(
         ShareParams(
           files: <XFile>[XFile(file.path, mimeType: 'application/pdf')],
-          subject: 'Yakıt ve Masraf Raporu '
+          subject:
+              'Yakıt ve Masraf Raporu '
               '${TrFormatters.shortDate(period.from)} – ${TrFormatters.shortDate(period.to)}',
-          text: 'Genel toplam: ${PdfReportService.tl(data.grandTotal)} • '
+          text:
+              'Genel toplam: ${PdfReportService.tl(data.grandTotal)} • '
               'UTTS indirilebilir KDV: ${PdfReportService.tl(data.totalUttsVat)}',
           // iPad paylaşım penceresi konumu
           sharePositionOrigin: box == null

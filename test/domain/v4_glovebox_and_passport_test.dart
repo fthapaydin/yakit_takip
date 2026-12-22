@@ -16,9 +16,7 @@ import 'package:yakit_takip/domain/services/verified_vehicle_passport_service.da
 void main() {
   sqfliteFfiInit();
 
-  test(
-      'Dijital Torpido Lastik KM Sayacı ve Fiyat/Plaka Gizlemeli Ekspertiz Karnesi doğru çalışır',
-      () async {
+  test('Dijital Torpido Lastik KM Sayacı ve Fiyat/Plaka Gizlemeli Ekspertiz Karnesi doğru çalışır', () async {
     final AppDatabase db = AppDatabase(
       factory: databaseFactoryFfi,
       customPath: inMemoryDatabasePath,
@@ -67,11 +65,8 @@ void main() {
       ),
     );
 
-    final VehicleGloveboxProfile? savedProfile =
-        await fleetRepo.getGloveboxProfile(
-      ownerId: auth.user.id,
-      vehicleId: vehicle.id,
-    );
+    final VehicleGloveboxProfile? savedProfile = await fleetRepo
+        .getGloveboxProfile(ownerId: auth.user.id, vehicleId: vehicle.id);
     expect(savedProfile, isNotNull);
     expect(savedProfile!.drivenKmOnCurrentTires(139250), 14250);
 
@@ -116,20 +111,24 @@ void main() {
       ownerId: auth.user.id,
       vehicleId: vehicle.id,
     );
-    final List<AnalyzedFuelEntry> analyzed =
-        FuelAnalysisEngine.analyzeEntries(entries);
-    final VehicleFuelSummary summary =
-        FuelAnalysisEngine.summarize(entries, expenses: expenses);
-
-    final String report = VerifiedVehiclePassportService.generateShareableReport(
-      vehicle: vehicle,
-      summary: summary,
-      analyzedEntries: analyzed,
-      expenses: expenses,
-      glovebox: savedProfile,
-      hidePlate: true,
-      hideFinancialAmounts: true,
+    final List<AnalyzedFuelEntry> analyzed = FuelAnalysisEngine.analyzeEntries(
+      entries,
     );
+    final VehicleFuelSummary summary = FuelAnalysisEngine.summarize(
+      entries,
+      expenses: expenses,
+    );
+
+    final String report =
+        VerifiedVehiclePassportService.generateShareableReport(
+          vehicle: vehicle,
+          summary: summary,
+          analyzedEntries: analyzed,
+          expenses: expenses,
+          glovebox: savedProfile,
+          hidePlate: true,
+          hideFinancialAmounts: true,
+        );
 
     expect(report, contains('34 *** 23'));
     expect(report, isNot(contains('34 ABC 123')));

@@ -16,8 +16,10 @@ class ReportPeriod {
   /// Geçen takvim ayı (muhasebe kapanışı için en sık kullanılan).
   factory ReportPeriod.lastMonth(DateTime now) {
     final DateTime start = DateTime(now.year, now.month - 1);
-    final DateTime end =
-        DateTime(now.year, now.month).subtract(const Duration(milliseconds: 1));
+    final DateTime end = DateTime(
+      now.year,
+      now.month,
+    ).subtract(const Duration(milliseconds: 1));
     return ReportPeriod(from: start, to: end);
   }
 
@@ -110,7 +112,9 @@ class FleetReportData {
   double get grandTotal => totalFuelCost + totalExpenseCost;
   double? get costPerKm =>
       totalDistanceKm > 0 ? grandTotal / totalDistanceKm : null;
-  bool get isEmpty => rows.every((VehicleReportRow r) => r.fillCount == 0 && r.expenseCost == 0);
+  bool get isEmpty => rows.every(
+    (VehicleReportRow r) => r.fillCount == 0 && r.expenseCost == 0,
+  );
 }
 
 class FleetReportBuilder {
@@ -130,10 +134,11 @@ class FleetReportBuilder {
     final List<FuelReportLine> lines = <FuelReportLine>[];
 
     for (final VehicleReportInput input in vehicles) {
-      final List<AnalyzedFuelEntry> analyzed = FuelAnalysisEngine.analyzeEntries(
-        input.entries,
-        vehicleTankCapacityLiters: input.vehicle.tankCapacityLiters,
-      );
+      final List<AnalyzedFuelEntry> analyzed =
+          FuelAnalysisEngine.analyzeEntries(
+            input.entries,
+            vehicleTankCapacityLiters: input.vehicle.tankCapacityLiters,
+          );
       final List<AnalyzedFuelEntry> inPeriod = analyzed
           .where((AnalyzedFuelEntry a) => period.contains(a.entry.recordedAt))
           .toList(growable: false);
@@ -168,8 +173,9 @@ class FleetReportBuilder {
           fuelCost: fuelCost,
           uttsCost: utts,
           expenseCost: expenseCost,
-          consumptionPer100Km:
-              distance > 0 ? litersWithDistance / distance * 100 : null,
+          consumptionPer100Km: distance > 0
+              ? litersWithDistance / distance * 100
+              : null,
         ),
       );
       lines.addAll(
@@ -180,10 +186,14 @@ class FleetReportBuilder {
       );
     }
 
-    rows.sort((VehicleReportRow a, VehicleReportRow b) =>
-        b.totalCost.compareTo(a.totalCost));
-    lines.sort((FuelReportLine a, FuelReportLine b) =>
-        a.analyzed.entry.recordedAt.compareTo(b.analyzed.entry.recordedAt));
+    rows.sort(
+      (VehicleReportRow a, VehicleReportRow b) =>
+          b.totalCost.compareTo(a.totalCost),
+    );
+    lines.sort(
+      (FuelReportLine a, FuelReportLine b) =>
+          a.analyzed.entry.recordedAt.compareTo(b.analyzed.entry.recordedAt),
+    );
 
     return FleetReportData(
       period: period,

@@ -204,7 +204,10 @@ class TrIntegerInputFormatter extends TextInputFormatter {
     }
 
     // İmlecin solunda kaç rakam olduğunu koruyarak akıcı düzenleme sağla.
-    final int selectionEnd = newValue.selection.end.clamp(0, newValue.text.length);
+    final int selectionEnd = newValue.selection.end.clamp(
+      0,
+      newValue.text.length,
+    );
     int digitsBeforeCursor = 0;
     for (int i = 0; i < selectionEnd; i++) {
       final int code = newValue.text.codeUnitAt(i);
@@ -283,7 +286,10 @@ class TrDecimalInputFormatter extends TextInputFormatter {
     if (!oldValue.text.contains(',') &&
         !raw.contains(',') &&
         raw.length == oldValue.text.length + 1) {
-      final int cursorIndex = (newValue.selection.end - 1).clamp(0, raw.length - 1);
+      final int cursorIndex = (newValue.selection.end - 1).clamp(
+        0,
+        raw.length - 1,
+      );
       if (raw[cursorIndex] == '.') {
         normalized =
             '${raw.substring(0, cursorIndex)},${raw.substring(cursorIndex + 1)}';
@@ -294,8 +300,10 @@ class TrDecimalInputFormatter extends TextInputFormatter {
     final StringBuffer cleanBuffer = StringBuffer();
     bool commaSeen = false;
     int logicalCharsBeforeCursor = 0;
-    final int rawSelectionEnd =
-        newValue.selection.end.clamp(0, normalized.length);
+    final int rawSelectionEnd = newValue.selection.end.clamp(
+      0,
+      normalized.length,
+    );
 
     for (int i = 0; i < normalized.length; i++) {
       final String ch = normalized[i];
@@ -325,8 +333,8 @@ class TrDecimalInputFormatter extends TextInputFormatter {
       intDigits = intDigits.replaceFirst(RegExp(r'^0+(?=\d)'), '');
       final int strippedZeros = oldLen - intDigits.length;
       if (strippedZeros > 0 && logicalCharsBeforeCursor > 0) {
-        logicalCharsBeforeCursor =
-            (logicalCharsBeforeCursor - strippedZeros).clamp(0, cleaned.length);
+        logicalCharsBeforeCursor = (logicalCharsBeforeCursor - strippedZeros)
+            .clamp(0, cleaned.length);
       }
     }
 
@@ -340,8 +348,7 @@ class TrDecimalInputFormatter extends TextInputFormatter {
     }
 
     final String groupedInt = TrFormatters.integer(int.parse(intDigits));
-    final String formatted =
-        commaSeen ? '$groupedInt,$fracDigits' : groupedInt;
+    final String formatted = commaSeen ? '$groupedInt,$fracDigits' : groupedInt;
 
     final int newCursor = _mapCursor(formatted, logicalCharsBeforeCursor);
     return TextEditingValue(

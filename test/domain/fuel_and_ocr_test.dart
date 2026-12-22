@@ -25,9 +25,9 @@ void main() {
 
       final List<OdometerCandidate> candidates =
           OdometerOcrParser.extractCandidates(
-        rawClusterText,
-        minimumExpectedKm: 142300,
-      );
+            rawClusterText,
+            minimumExpectedKm: 142300,
+          );
 
       expect(candidates, isNotEmpty);
       expect(candidates.first.kilometer, 143050);
@@ -132,9 +132,15 @@ void main() {
       final AnalyzedFuelEntry second = analyzed.last;
       expect(second.isBaseline, isFalse);
       expect(second.distanceDeltaKm, 750); // 143.050 - 142.300 = 750 km
-      expect(second.litersDelta, closeTo(3.75, 0.001)); // 48,75 - 45,00 = +3,75 L
+      expect(
+        second.litersDelta,
+        closeTo(3.75, 0.001),
+      ); // 48,75 - 45,00 = +3,75 L
       expect(second.costDelta, closeTo(221.25, 0.001)); // 2.291,25 - 2.070,00
-      expect(second.consumptionPer100Km, closeTo(6.50, 0.001)); // (48,75 / 750) * 100
+      expect(
+        second.consumptionPer100Km,
+        closeTo(6.50, 0.001),
+      ); // (48,75 / 750) * 100
       expect(second.costPerKm, closeTo(3.055, 0.001)); // 2.291,25 / 750
 
       final VehicleFuelSummary summary = FuelAnalysisEngine.summarize(entries);

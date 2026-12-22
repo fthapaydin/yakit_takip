@@ -32,19 +32,38 @@ FuelEntry _receipt({
 }
 
 const FuelStation _shell = FuelStation(
-  id: 's1', name: 'Shell Kızılay', brand: 'Shell', brandKey: 'shell',
-  lat: 39.92, lng: 32.85, distanceKm: 0.8,
+  id: 's1',
+  name: 'Shell Kızılay',
+  brand: 'Shell',
+  brandKey: 'shell',
+  lat: 39.92,
+  lng: 32.85,
+  distanceKm: 0.8,
 );
 const FuelStation _po = FuelStation(
-  id: 's2', name: 'PO Çankaya', brand: 'Petrol Ofisi', brandKey: 'petrolofisi',
-  lat: 39.90, lng: 32.86, distanceKm: 2.4,
+  id: 's2',
+  name: 'PO Çankaya',
+  brand: 'Petrol Ofisi',
+  brandKey: 'petrolofisi',
+  lat: 39.90,
+  lng: 32.86,
+  distanceKm: 2.4,
 );
 const FuelStation _opet = FuelStation(
-  id: 's3', name: 'Opet Ulus', brand: 'Opet', brandKey: 'opet',
-  lat: 39.94, lng: 32.85, distanceKm: 1.6,
+  id: 's3',
+  name: 'Opet Ulus',
+  brand: 'Opet',
+  brandKey: 'opet',
+  lat: 39.94,
+  lng: 32.85,
+  distanceKm: 1.6,
 );
 const FuelStation _unbranded = FuelStation(
-  id: 's4', name: 'Akaryakıt İstasyonu', lat: 39.93, lng: 32.84, distanceKm: 0.3,
+  id: 's4',
+  name: 'Akaryakıt İstasyonu',
+  lat: 39.93,
+  lng: 32.84,
+  distanceKm: 0.3,
 );
 
 final ProvincePriceFeed _feed = ProvincePriceFeed(
@@ -53,8 +72,18 @@ final ProvincePriceFeed _feed = ProvincePriceFeed(
   sourceLabel: 'test',
   asOf: DateTime(2026, 12, 22, 8),
   prices: const <DistributorPrice>[
-    DistributorPrice(brand: 'Shell', brandKey: 'shell', diesel: 54.10, gasoline: 52.90),
-    DistributorPrice(brand: 'Petrol Ofisi', brandKey: 'petrolofisi', diesel: 53.70, gasoline: 52.60),
+    DistributorPrice(
+      brand: 'Shell',
+      brandKey: 'shell',
+      diesel: 54.10,
+      gasoline: 52.90,
+    ),
+    DistributorPrice(
+      brand: 'Petrol Ofisi',
+      brandKey: 'petrolofisi',
+      diesel: 53.70,
+      gasoline: 52.60,
+    ),
     DistributorPrice(brand: 'Opet', brandKey: 'opet', diesel: 53.95),
   ],
 );
@@ -64,10 +93,19 @@ void main() {
 
   group('V7 Marka/il normalizasyonu (backend ile birebir)', () {
     test('dağıtıcı adları ortak anahtara iner', () {
-      expect(NearbyFuelPriceEngine.normalizeBrandKey('Petrol Ofisi A.Ş.'), 'petrolofisi');
+      expect(
+        NearbyFuelPriceEngine.normalizeBrandKey('Petrol Ofisi A.Ş.'),
+        'petrolofisi',
+      );
       expect(NearbyFuelPriceEngine.normalizeBrandKey('PO'), 'petrolofisi');
-      expect(NearbyFuelPriceEngine.normalizeBrandKey('Türkiye Petrolleri'), 'turkiyepetrolleri');
-      expect(NearbyFuelPriceEngine.normalizeBrandKey('Shell & Turcas'), 'shell');
+      expect(
+        NearbyFuelPriceEngine.normalizeBrandKey('Türkiye Petrolleri'),
+        'turkiyepetrolleri',
+      );
+      expect(
+        NearbyFuelPriceEngine.normalizeBrandKey('Shell & Turcas'),
+        'shell',
+      );
       expect(NearbyFuelPriceEngine.normalizeBrandKey('  '), isNull);
     });
 
@@ -77,11 +115,22 @@ void main() {
       expect(NearbyFuelPriceEngine.toProvinceSlug('Iğdır'), 'igdir');
       expect(NearbyFuelPriceEngine.toProvinceSlug('Afyonkarahisar'), 'afyon');
       expect(kTurkishProvinces.length, 81);
-      expect(kTurkishProvinces.map(NearbyFuelPriceEngine.toProvinceSlug).toSet().length, 81);
+      expect(
+        kTurkishProvinces
+            .map(NearbyFuelPriceEngine.toProvinceSlug)
+            .toSet()
+            .length,
+        81,
+      );
     });
 
     test('mesafe ve Türkiye sınırı', () {
-      final double d = NearbyFuelPriceEngine.haversineKm(41.0082, 28.9784, 39.9334, 32.8597);
+      final double d = NearbyFuelPriceEngine.haversineKm(
+        41.0082,
+        28.9784,
+        39.9334,
+        32.8597,
+      );
       expect(d, closeTo(350, 10)); // İstanbul–Ankara kuş uçuşu ~350 km
       expect(NearbyFuelPriceEngine.isInsideTurkey(39.9, 32.8), isTrue);
       expect(NearbyFuelPriceEngine.isInsideTurkey(48.85, 2.35), isFalse);
@@ -89,18 +138,26 @@ void main() {
   });
 
   group('V7 Yakınımdaki istasyon sıralaması', () {
-    test('en ucuz önce; fiyatı bilinmeyen en sona; aynı fiyatta yakın olan önce', () {
-      final List<StationPriceQuote> q = NearbyFuelPriceEngine.rank(
-        stations: const <FuelStation>[_shell, _po, _opet, _unbranded],
-        feed: _feed,
-        product: FuelProduct.diesel,
-        now: now,
-      );
-      expect(q.map((StationPriceQuote e) => e.station.id), <String>['s2', 's3', 's1', 's4']);
-      expect(q.first.source, PriceSource.distributorList);
-      expect(q.last.source, PriceSource.unknown);
-      expect(q.last.unitPrice, isNull);
-    });
+    test(
+      'en ucuz önce; fiyatı bilinmeyen en sona; aynı fiyatta yakın olan önce',
+      () {
+        final List<StationPriceQuote> q = NearbyFuelPriceEngine.rank(
+          stations: const <FuelStation>[_shell, _po, _opet, _unbranded],
+          feed: _feed,
+          product: FuelProduct.diesel,
+          now: now,
+        );
+        expect(q.map((StationPriceQuote e) => e.station.id), <String>[
+          's2',
+          's3',
+          's1',
+          's4',
+        ]);
+        expect(q.first.source, PriceSource.distributorList);
+        expect(q.last.source, PriceSource.unknown);
+        expect(q.last.unitPrice, isNull);
+      },
+    );
 
     test('taze kullanıcı fişi dağıtıcı fiyatını geçersiz kılar, 72 saatten eskisi kılmaz', () {
       final List<StationPriceQuote> q = NearbyFuelPriceEngine.rank(
@@ -109,15 +166,27 @@ void main() {
         product: FuelProduct.diesel,
         userVehicleFuelCode: 'diesel',
         userEntries: <FuelEntry>[
-          _receipt(station: 'Shell Kızılay', price: 53.10, at: now.subtract(const Duration(hours: 5))),
-          _receipt(station: 'Petrol Ofisi', price: 50.00, at: now.subtract(const Duration(days: 5))),
+          _receipt(
+            station: 'Shell Kızılay',
+            price: 53.10,
+            at: now.subtract(const Duration(hours: 5)),
+          ),
+          _receipt(
+            station: 'Petrol Ofisi',
+            price: 50.00,
+            at: now.subtract(const Duration(days: 5)),
+          ),
         ],
         now: now,
       );
       expect(q.first.station.id, 's1');
       expect(q.first.source, PriceSource.userReceipt);
       expect(q.first.unitPrice, 53.10);
-      expect(q[1].source, PriceSource.distributorList, reason: '5 günlük fiş bayattır');
+      expect(
+        q[1].source,
+        PriceSource.distributorList,
+        reason: '5 günlük fiş bayattır',
+      );
     });
 
     test('çift yakıtta benzin fişi LPG fiyatı olarak gösterilmez', () {
@@ -143,7 +212,12 @@ void main() {
         now: now,
       );
       expect(q.every((StationPriceQuote e) => e.unitPrice == null), isTrue);
-      expect(q.map((StationPriceQuote e) => e.station.id), <String>['s4', 's1', 's3', 's2']);
+      expect(q.map((StationPriceQuote e) => e.station.id), <String>[
+        's4',
+        's1',
+        's3',
+        's2',
+      ]);
       expect(NearbyFuelPriceEngine.fullTankSpread(q, 50), 0);
     });
 
@@ -154,7 +228,10 @@ void main() {
         product: FuelProduct.diesel,
         now: now,
       );
-      expect(NearbyFuelPriceEngine.fullTankSpread(q, 50), closeTo((54.10 - 53.70) * 50, 0.001));
+      expect(
+        NearbyFuelPriceEngine.fullTankSpread(q, 50),
+        closeTo((54.10 - 53.70) * 50, 0.001),
+      );
     });
   });
 
@@ -164,19 +241,32 @@ void main() {
       final MockClient client = MockClient((http.Request req) async {
         sentBody = req.body;
         return http.Response.bytes(
-          utf8.encode(jsonEncode(<String, Object?>{
-            'elements': <Object?>[
-              <String, Object?>{
-                'type': 'node', 'id': 1, 'lat': 39.9212, 'lon': 32.8541,
-                'tags': <String, Object?>{'amenity': 'fuel', 'brand': 'Petrol Ofisi', 'name': 'PO Kızılay'},
-              },
-              <String, Object?>{
-                'type': 'way', 'id': 2,
-                'center': <String, Object?>{'lat': 39.95, 'lon': 32.90},
-                'tags': <String, Object?>{'amenity': 'fuel', 'brand': 'Shell'},
-              },
-            ],
-          })),
+          utf8.encode(
+            jsonEncode(<String, Object?>{
+              'elements': <Object?>[
+                <String, Object?>{
+                  'type': 'node',
+                  'id': 1,
+                  'lat': 39.9212,
+                  'lon': 32.8541,
+                  'tags': <String, Object?>{
+                    'amenity': 'fuel',
+                    'brand': 'Petrol Ofisi',
+                    'name': 'PO Kızılay',
+                  },
+                },
+                <String, Object?>{
+                  'type': 'way',
+                  'id': 2,
+                  'center': <String, Object?>{'lat': 39.95, 'lon': 32.90},
+                  'tags': <String, Object?>{
+                    'amenity': 'fuel',
+                    'brand': 'Shell',
+                  },
+                },
+              ],
+            }),
+          ),
           200,
         );
       });
@@ -185,8 +275,11 @@ void main() {
         config: const AppConfig(),
         httpClient: client,
       );
-      final NearbyStationsResult r =
-          await svc.fetchNearbyStations(lat: 39.92345, lng: 32.85678, radiusKm: 5);
+      final NearbyStationsResult r = await svc.fetchNearbyStations(
+        lat: 39.92345,
+        lng: 32.85678,
+        radiusKm: 5,
+      );
 
       expect(r.stations.length, 2);
       expect(r.stations.first.brandKey, 'petrolofisi');
@@ -213,13 +306,23 @@ void main() {
       final InMemorySessionVault vault = InMemorySessionVault();
       final MockClient client = MockClient((http.Request req) async {
         final String path = req.url.path;
-        final List<Map<String, Object?>> result = path.endsWith('turkeyGasoline')
-            ? <Map<String, Object?>>[<String, Object?>{'marka': 'Opet', 'benzin': '52,10'}]
+        final List<Map<String, Object?>> result =
+            path.endsWith('turkeyGasoline')
+            ? <Map<String, Object?>>[
+                <String, Object?>{'marka': 'Opet', 'benzin': '52,10'},
+              ]
             : path.endsWith('turkeyDiesel')
-                ? <Map<String, Object?>>[<String, Object?>{'marka': 'Opet', 'dizel': 53.4}]
-                : <Map<String, Object?>>[<String, Object?>{'marka': 'Opet', 'lpg': '26,05'}];
+            ? <Map<String, Object?>>[
+                <String, Object?>{'marka': 'Opet', 'dizel': 53.4},
+              ]
+            : <Map<String, Object?>>[
+                <String, Object?>{'marka': 'Opet', 'lpg': '26,05'},
+              ];
         expect(req.headers['authorization'], 'apikey KEY');
-        return http.Response.bytes(utf8.encode(jsonEncode(<String, Object?>{'result': result})), 200);
+        return http.Response.bytes(
+          utf8.encode(jsonEncode(<String, Object?>{'result': result})),
+          200,
+        );
       });
       final RegionalFuelPricesService svc = RegionalFuelPricesService(
         vault: vault,
@@ -232,17 +335,32 @@ void main() {
       final ProvincePriceFeed feed = await svc.fetchProvincePrices('Ankara');
       expect(feed.available, isTrue);
       final DistributorPrice opet = feed.forBrand('opet')!;
-      expect(<double?>[opet.gasoline, opet.diesel, opet.lpg], <double?>[52.10, 53.4, 26.05]);
+      expect(
+        <double?>[opet.gasoline, opet.diesel, opet.lpg],
+        <double?>[52.10, 53.4, 26.05],
+      );
     });
   });
 
   group('V7 Güvenlik sertleştirmesi', () {
-    test('uzak sunucu adresi HTTPS olmalı (yalnızca yerel/emülatör için HTTP)', () {
-      expect(AppConfig.validateApiBaseUrl('https://api.ornek.com/api/v1'), isNull);
-      expect(AppConfig.validateApiBaseUrl('http://10.0.2.2:4000/api/v1'), isNull);
-      expect(AppConfig.validateApiBaseUrl('http://api.ornek.com/api/v1'), isNotNull);
-      expect(AppConfig.validateApiBaseUrl('api.ornek.com'), isNotNull);
-      expect(AppConfig.validateApiBaseUrl(''), isNotNull);
-    });
+    test(
+      'uzak sunucu adresi HTTPS olmalı (yalnızca yerel/emülatör için HTTP)',
+      () {
+        expect(
+          AppConfig.validateApiBaseUrl('https://api.ornek.com/api/v1'),
+          isNull,
+        );
+        expect(
+          AppConfig.validateApiBaseUrl('http://10.0.2.2:4000/api/v1'),
+          isNull,
+        );
+        expect(
+          AppConfig.validateApiBaseUrl('http://api.ornek.com/api/v1'),
+          isNotNull,
+        );
+        expect(AppConfig.validateApiBaseUrl('api.ornek.com'), isNotNull);
+        expect(AppConfig.validateApiBaseUrl(''), isNotNull);
+      },
+    );
   });
 }

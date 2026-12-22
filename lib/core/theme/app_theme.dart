@@ -160,7 +160,9 @@ class AppTheme {
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         height: 66,
-        labelTextStyle: WidgetStateProperty.resolveWith<TextStyle>((Set<WidgetState> states) {
+        labelTextStyle: WidgetStateProperty.resolveWith<TextStyle>((
+          Set<WidgetState> states,
+        ) {
           final bool selected = states.contains(WidgetState.selected);
           return TextStyle(
             fontSize: 11.5,
@@ -168,7 +170,9 @@ class AppTheme {
             color: selected ? AppColors.ink : AppColors.inkSecondary,
           );
         }),
-        iconTheme: WidgetStateProperty.resolveWith<IconThemeData>((Set<WidgetState> states) {
+        iconTheme: WidgetStateProperty.resolveWith<IconThemeData>((
+          Set<WidgetState> states,
+        ) {
           final bool selected = states.contains(WidgetState.selected);
           return IconThemeData(
             size: 22,
@@ -207,10 +211,7 @@ class AppTheme {
           fontSize: 13.5,
           fontWeight: FontWeight.w500,
         ),
-        hintStyle: const TextStyle(
-          color: AppColors.inkMuted,
-          fontSize: 13.5,
-        ),
+        hintStyle: const TextStyle(color: AppColors.inkMuted, fontSize: 13.5),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(10),
           borderSide: const BorderSide(color: AppColors.border),
@@ -312,7 +313,9 @@ class AppTheme {
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         height: 66,
-        labelTextStyle: WidgetStateProperty.resolveWith<TextStyle>((Set<WidgetState> states) {
+        labelTextStyle: WidgetStateProperty.resolveWith<TextStyle>((
+          Set<WidgetState> states,
+        ) {
           final bool selected = states.contains(WidgetState.selected);
           return TextStyle(
             fontSize: 11.5,
@@ -320,7 +323,9 @@ class AppTheme {
             color: selected ? AppColors.darkInk : AppColors.darkInkSecondary,
           );
         }),
-        iconTheme: WidgetStateProperty.resolveWith<IconThemeData>((Set<WidgetState> states) {
+        iconTheme: WidgetStateProperty.resolveWith<IconThemeData>((
+          Set<WidgetState> states,
+        ) {
           final bool selected = states.contains(WidgetState.selected);
           return IconThemeData(
             size: 22,
@@ -361,10 +366,7 @@ class AppTheme {
           fontSize: 13.5,
           fontWeight: FontWeight.w500,
         ),
-        hintStyle: const TextStyle(
-          color: AppColors.inkMuted,
-          fontSize: 13.5,
-        ),
+        hintStyle: const TextStyle(color: AppColors.inkMuted, fontSize: 13.5),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(10),
           borderSide: const BorderSide(color: AppColors.darkBorder),
