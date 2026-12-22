@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/formatters/tr_formatters.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../domain/entities/expense_and_reminder.dart';
+import '../../../domain/entities/fleet_overview.dart';
 import '../../../domain/entities/fuel_entry.dart';
 import '../../../domain/entities/vehicle.dart';
 import '../../providers/auth_provider.dart';
@@ -30,6 +31,7 @@ class _HomeShellScreenState extends ConsumerState<HomeShellScreen> {
   Future<void> _openAddOrEditFuel(
     Vehicle? vehicle, {
     FuelEntry? existingEntry,
+    bool preserveFleetMode = false,
   }) async {
     if (vehicle == null) {
       final Vehicle? created = await showAddVehicleSheet(context);
@@ -42,6 +44,16 @@ class _HomeShellScreenState extends ConsumerState<HomeShellScreen> {
       return;
     }
 
+    final FleetController notifier =
+        ref.read(fleetControllerProvider.notifier);
+    final FleetState current = ref.read(fleetControllerProvider);
+    final bool restoreFleet = preserveFleetMode && current.isFleetOverviewMode;
+
+    if (current.selectedVehicle?.id != vehicle.id) {
+      await notifier.selectVehicle(vehicle.id);
+    }
+    if (!mounted) return;
+
     await Navigator.of(context).push(
       MaterialPageRoute<bool>(
         builder: (_) => AddFuelEntryScreen(
@@ -50,6 +62,10 @@ class _HomeShellScreenState extends ConsumerState<HomeShellScreen> {
         ),
       ),
     );
+
+    if (mounted && restoreFleet) {
+      notifier.setFleetOverviewMode(true);
+    }
   }
 
   @override
@@ -79,23 +95,44 @@ class _HomeShellScreenState extends ConsumerState<HomeShellScreen> {
         actions: <Widget>[
           if (_tabIndex != 4 && fleet.vehicles.length > 1)
             PopupMenuButton<String>(
-              tooltip: 'Araç Değiştir',
-              onSelected: (String id) =>
-                  ref.read(fleetControllerProvider.notifier).selectVehicle(id),
-              itemBuilder: (BuildContext context) => fleet.vehicles
-                  .map(
-                    (Vehicle v) => PopupMenuItem<String>(
-                      value: v.id,
-                      child: Text('${v.name} (${v.plate})'),
-                    ),
-                  )
-                  .toList(growable: false),
+              tooltip: 'Araç / Filo Seç',
+              onSelected: (String id) {
+                if (id == '__ALL_FLEET__') {
+                  setState(() => _tabIndex = 0);
+                  ref
+                      .read(fleetControllerProvider.notifier)
+                      .setFleetOverviewMode(true);
+                } else {
+                  ref.read(fleetControllerProvider.notifier).selectVehicle(id);
+                }
+              },
+              itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
+                PopupMenuItem<String>(
+                  value: '__ALL_FLEET__',
+                  child: Row(
+                    children: <Widget>[
+                      const Icon(Icons.hub_outlined, size: 17),
+                      const SizedBox(width: 8),
+                      Text('Tüm Filo (${fleet.vehicles.length} Araç)'),
+                    ],
+                  ),
+                ),
+                const PopupMenuDivider(),
+                ...fleet.vehicles.map(
+                  (Vehicle v) => PopupMenuItem<String>(
+                    value: v.id,
+                    child: Text('${v.name} (${v.plate})'),
+                  ),
+                ),
+              ],
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 10),
                 child: Row(
                   children: <Widget>[
                     Text(
-                      activeVehicle?.plate ?? '',
+                      fleet.isFleetOverviewMode && _tabIndex == 0
+                          ? 'Tüm Filo (${fleet.vehicles.length})'
+                          : (activeVehicle?.plate ?? ''),
                       style: const TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w800,
@@ -130,6 +167,10 @@ class _HomeShellScreenState extends ConsumerState<HomeShellScreen> {
                 _DashboardTab(
                   fleet: fleet,
                   onAddFuelTap: () => _openAddOrEditFuel(activeVehicle),
+                  onAddFuelForVehicleTap: (Vehicle v) => _openAddOrEditFuel(
+                    v,
+                    preserveFleetMode: true,
+                  ),
                   onEditFuelTap: (FuelEntry e) =>
                       _openAddOrEditFuel(activeVehicle, existingEntry: e),
                   onSeeAllTap: () => setState(() => _tabIndex = 1),
@@ -149,7 +190,8 @@ class _HomeShellScreenState extends ConsumerState<HomeShellScreen> {
           ),
         ],
       ),
-      floatingActionButton: (_tabIndex == 0 || _tabIndex == 1)
+      floatingActionButton: ((_tabIndex == 0 && !fleet.isFleetOverviewMode) ||
+              _tabIndex == 1)
           ? FloatingActionButton.extended(
               backgroundColor: AppColors.fuelAmber,
               foregroundColor: Colors.white,
@@ -291,6 +333,7 @@ class _DashboardTab extends ConsumerWidget {
   const _DashboardTab({
     required this.fleet,
     required this.onAddFuelTap,
+    required this.onAddFuelForVehicleTap,
     required this.onEditFuelTap,
     required this.onSeeAllTap,
     required this.onOpenRemindersTap,
@@ -298,6 +341,7 @@ class _DashboardTab extends ConsumerWidget {
 
   final FleetState fleet;
   final VoidCallback onAddFuelTap;
+  final void Function(Vehicle vehicle) onAddFuelForVehicleTap;
   final void Function(FuelEntry entry) onEditFuelTap;
   final VoidCallback onSeeAllTap;
   final VoidCallback onOpenRemindersTap;
@@ -319,53 +363,102 @@ class _DashboardTab extends ConsumerWidget {
       );
     }
 
+    if (fleet.vehicles.length > 1 && fleet.isFleetOverviewMode) {
+      return Column(
+        children: <Widget>[
+          _FleetQuickSwitcherBar(fleet: fleet),
+          Expanded(
+            child: _FleetOverviewView(
+              fleet: fleet,
+              onAddFuelForVehicle: onAddFuelForVehicleTap,
+            ),
+          ),
+        ],
+      );
+    }
+
     final KontakTokens t = KontakTokens.of(context);
     final VehicleFuelSummary summary = fleet.summary;
     final AnalyzedFuelEntry? latest = summary.latestAnalyzed;
     final int displayedKm = fleet.currentVehicleKm;
 
-    return RefreshIndicator(
-      onRefresh: () => ref.read(fleetControllerProvider.notifier).refreshAll(),
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(18, 8, 18, 92),
-        children: <Widget>[
-          Row(
-            children: <Widget>[
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 4.5,
+    return Column(
+      children: <Widget>[
+        if (fleet.vehicles.length > 1) _FleetQuickSwitcherBar(fleet: fleet),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: () =>
+                ref.read(fleetControllerProvider.notifier).refreshAll(),
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(18, 8, 18, 92),
+              children: <Widget>[
+                Row(
+                  children: <Widget>[
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4.5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: t.card,
+                        borderRadius: BorderRadius.circular(7),
+                        border: Border.all(color: t.border),
+                      ),
+                      child: Text(
+                        vehicle.plate,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.6,
+                          color: t.ink,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        '${vehicle.name} • ${vehicle.fuelType.label}',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: t.ink,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    if (fleet.vehicles.length == 1)
+                      InkWell(
+                        borderRadius: BorderRadius.circular(7),
+                        onTap: () => showAddVehicleSheet(context),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 9,
+                            vertical: 4.5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: t.accentBg,
+                            borderRadius: BorderRadius.circular(7),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: <Widget>[
+                              Icon(Icons.add, size: 14, color: t.accent),
+                              const SizedBox(width: 3),
+                              Text(
+                                'Araç / Filo',
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: t.accent,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
-                decoration: BoxDecoration(
-                  color: t.card,
-                  borderRadius: BorderRadius.circular(7),
-                  border: Border.all(color: t.border),
-                ),
-                child: Text(
-                  vehicle.plate,
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 0.6,
-                    color: t.ink,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  '${vehicle.name} • ${vehicle.fuelType.label}',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: t.ink,
-                  ),
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
+                const SizedBox(height: 10),
 
           // KADRAN GÖSTERGESİ
           Container(
@@ -616,6 +709,509 @@ class _DashboardTab extends ConsumerWidget {
                     ),
                   ),
                 ),
+        ],
+      ),
+    ),
+  ),
+],
+);
+  }
+}
+
+class _FleetQuickSwitcherBar extends ConsumerWidget {
+  const _FleetQuickSwitcherBar({required this.fleet});
+
+  final FleetState fleet;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final KontakTokens t = KontakTokens.of(context);
+    final FleetController notifier =
+        ref.read(fleetControllerProvider.notifier);
+
+    return Container(
+      height: 44,
+      margin: const EdgeInsets.only(top: 4, bottom: 2),
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 18),
+        children: <Widget>[
+          _SwitcherPill(
+            selected: fleet.isFleetOverviewMode,
+            icon: Icons.hub_outlined,
+            label: 'Tüm Filo (${fleet.vehicles.length})',
+            onTap: () => notifier.setFleetOverviewMode(true),
+          ),
+          const SizedBox(width: 8),
+          ...fleet.vehicles.map(
+            (Vehicle v) => Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: _SwitcherPill(
+                selected:
+                    !fleet.isFleetOverviewMode &&
+                    fleet.selectedVehicle?.id == v.id,
+                icon: Icons.directions_car_outlined,
+                label: v.plate,
+                onTap: () => notifier.selectVehicle(v.id),
+              ),
+            ),
+          ),
+          ActionChip(
+            backgroundColor: t.card,
+            side: BorderSide(color: t.border),
+            avatar: Icon(Icons.add, size: 15, color: t.accent),
+            label: Text(
+              'Araç Ekle',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: t.ink,
+              ),
+            ),
+            onPressed: () => showAddVehicleSheet(context),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SwitcherPill extends StatelessWidget {
+  const _SwitcherPill({
+    required this.selected,
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final bool selected;
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final KontakTokens t = KontakTokens.of(context);
+    return InkWell(
+      borderRadius: BorderRadius.circular(9),
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 140),
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+        decoration: BoxDecoration(
+          color: selected ? AppColors.fuelAmber : t.card,
+          borderRadius: BorderRadius.circular(9),
+          border: Border.all(
+            color: selected ? AppColors.fuelAmber : t.border,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Icon(
+              icon,
+              size: 15,
+              color: selected ? Colors.white : t.subInk,
+            ),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
+                color: selected ? Colors.white : t.ink,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _FleetOverviewView extends ConsumerStatefulWidget {
+  const _FleetOverviewView({
+    required this.fleet,
+    required this.onAddFuelForVehicle,
+  });
+
+  final FleetState fleet;
+  final void Function(Vehicle vehicle) onAddFuelForVehicle;
+
+  @override
+  ConsumerState<_FleetOverviewView> createState() => _FleetOverviewViewState();
+}
+
+class _FleetOverviewViewState extends ConsumerState<_FleetOverviewView> {
+  String _query = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final KontakTokens t = KontakTokens.of(context);
+    final FleetOverviewSummary overview = widget.fleet.fleetOverview;
+    final String q = _query.trim().toLowerCase();
+
+    final List<VehicleFleetMetric> filtered = overview.vehicleMetrics
+        .where((VehicleFleetMetric m) {
+      if (q.isEmpty) return true;
+      return m.vehicle.plate.toLowerCase().contains(q) ||
+          m.vehicle.name.toLowerCase().contains(q) ||
+          (m.lastDriverName ?? '').toLowerCase().contains(q);
+    }).toList(growable: false);
+
+    return RefreshIndicator(
+      onRefresh: () => ref.read(fleetControllerProvider.notifier).refreshAll(),
+      child: ListView.builder(
+        padding: const EdgeInsets.fromLTRB(18, 8, 18, 32),
+        itemCount: filtered.length + 2,
+        itemBuilder: (BuildContext context, int index) {
+          if (index == 0) {
+            return Container(
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                color: AppColors.slateDark,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: <Widget>[
+                      Text(
+                        'FİLO TOPLAMI • ${overview.vehicleCount} ARAÇ',
+                        style: const TextStyle(
+                          color: Colors.white60,
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.9,
+                        ),
+                      ),
+                      if (overview.vehiclesWithAlertsCount > 0)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: t.danger,
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            '${overview.vehiclesWithAlertsCount} Uyarı',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      TrFormatters.currency(overview.grandTotalFleetCost),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 28,
+                        fontWeight: FontWeight.w800,
+                        fontFeatures: AppTheme.tabularNums,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: AppColors.slateMid,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Row(
+                      children: <Widget>[
+                        Expanded(
+                          child: _DarkStatItem(
+                            label: 'FİLO MESAFE',
+                            value:
+                                TrFormatters.km(overview.totalFleetDistanceKm),
+                            accent: const Color(0xFFF59E56),
+                          ),
+                        ),
+                        Expanded(
+                          child: _DarkStatItem(
+                            label: 'TOPLAM YAKIT',
+                            value:
+                                '${TrFormatters.decimal(overview.totalFleetLiters)} L',
+                          ),
+                        ),
+                        Expanded(
+                          child: _DarkStatItem(
+                            label: 'DOLUM',
+                            value: '${overview.totalEntries} kayıt',
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }
+
+          if (index == 1) {
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: TextField(
+                onChanged: (String v) => setState(() => _query = v),
+                decoration: const InputDecoration(
+                  hintText: 'Plaka, araç veya sürücü filtrele',
+                  prefixIcon: Icon(Icons.search, size: 19),
+                  isDense: true,
+                ),
+              ),
+            );
+          }
+
+          final VehicleFleetMetric metric = filtered[index - 2];
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: _FleetVehicleCard(
+              metric: metric,
+              onInspect: () => ref
+                  .read(fleetControllerProvider.notifier)
+                  .selectVehicle(metric.vehicle.id),
+              onAddFuel: () => widget.onAddFuelForVehicle(metric.vehicle),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _FleetVehicleCard extends StatelessWidget {
+  const _FleetVehicleCard({
+    required this.metric,
+    required this.onInspect,
+    required this.onAddFuel,
+  });
+
+  final VehicleFleetMetric metric;
+  final VoidCallback onInspect;
+  final VoidCallback onAddFuel;
+
+  @override
+  Widget build(BuildContext context) {
+    final KontakTokens t = KontakTokens.of(context);
+    final Vehicle v = metric.vehicle;
+    final String unit = v.fuelType.unitSymbol;
+
+    return Card(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onInspect,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Row(
+                children: <Widget>[
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.slateDark,
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      v.plate,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.5,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 9),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(
+                          v.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w800,
+                            color: t.ink,
+                          ),
+                        ),
+                        Text(
+                          <String>[
+                            v.fuelType.label,
+                            if (metric.lastDriverName != null &&
+                                metric.lastDriverName!.isNotEmpty)
+                              metric.lastDriverName!,
+                          ].join(' • '),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 11.5, color: t.subInk),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (metric.hasOverdueAlert)
+                    Container(
+                      margin: const EdgeInsets.only(right: 6),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: t.dangerBg,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        'Bakım',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: t.danger,
+                        ),
+                      ),
+                    ),
+                  FilledButton.tonalIcon(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: t.accentBg,
+                      foregroundColor: t.accent,
+                      minimumSize: const Size(84, 34),
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    onPressed: onAddFuel,
+                    icon: const Icon(Icons.local_gas_station_rounded, size: 15),
+                    label: const Text(
+                      'Yakıt',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 11,
+                  vertical: 9,
+                ),
+                decoration: BoxDecoration(
+                  color: t.muted,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: _FleetMetricCell(
+                        label: 'Son Kadran',
+                        value: TrFormatters.km(metric.latestOdometerKm),
+                        sub: metric.lastDistanceDeltaKm != null
+                            ? 'Son: ${TrFormatters.km(metric.lastDistanceDeltaKm!, showPlusSign: true)}'
+                            : '${metric.entryCount} kayıt',
+                      ),
+                    ),
+                    Expanded(
+                      child: _FleetMetricCell(
+                        label: 'Tüketim',
+                        value: metric.averageConsumptionPer100Km != null
+                            ? '${TrFormatters.decimal(metric.averageConsumptionPer100Km!)} $unit/100'
+                            : '—',
+                        sub: metric.totalDistanceKm > 0
+                            ? 'Top: ${TrFormatters.km(metric.totalDistanceKm)}'
+                            : 'Referans',
+                      ),
+                    ),
+                    Expanded(
+                      child: _FleetMetricCell(
+                        label: 'Toplam Tutar',
+                        value: TrFormatters.currency(metric.grandTotalCost),
+                        sub: '${TrFormatters.decimal(metric.totalLiters)} $unit',
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _FleetMetricCell extends StatelessWidget {
+  const _FleetMetricCell({
+    required this.label,
+    required this.value,
+    required this.sub,
+  });
+
+  final String label;
+  final String value;
+  final String sub;
+
+  @override
+  Widget build(BuildContext context) {
+    final KontakTokens t = KontakTokens.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(right: 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 10.5,
+              fontWeight: FontWeight.w600,
+              color: t.subInk,
+            ),
+          ),
+          const SizedBox(height: 2),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              value,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w800,
+                color: t.ink,
+                fontFeatures: AppTheme.tabularNums,
+              ),
+            ),
+          ),
+          const SizedBox(height: 1),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              sub,
+              style: TextStyle(
+                fontSize: 10.5,
+                color: t.hintInk,
+                fontFeatures: AppTheme.tabularNums,
+              ),
+            ),
+          ),
         ],
       ),
     );

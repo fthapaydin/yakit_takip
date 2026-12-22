@@ -6,6 +6,7 @@ import '../../../core/formatters/tr_formatters.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/validators/app_validators.dart';
 import '../../../domain/entities/app_user.dart';
+import '../../../domain/entities/fleet_overview.dart';
 import '../../../domain/entities/vehicle.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/fleet_provider.dart';
@@ -238,11 +239,55 @@ class FleetManagementView extends ConsumerWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(18, 10, 18, 32),
       children: <Widget>[
+        if (fleet.vehicles.length > 1) ...<Widget>[
+          Container(
+            margin: const EdgeInsets.only(bottom: 14),
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: AppColors.slateDark,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Row(
+              children: <Widget>[
+                const Icon(
+                  Icons.hub_outlined,
+                  color: AppColors.fuelAmber,
+                  size: 22,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        '${fleet.vehicles.length} Araçlık Filo',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '${TrFormatters.km(fleet.fleetOverview.totalFleetDistanceKm)} • ${TrFormatters.currency(fleet.fleetOverview.grandTotalFleetCost)}',
+                        style: const TextStyle(
+                          color: Colors.white70,
+                          fontSize: 12,
+                          fontFeatures: AppTheme.tabularNums,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: <Widget>[
             Text(
-              'Araçlarım',
+              'Araçlarım (${fleet.vehicles.length})',
               style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w800,
@@ -271,6 +316,16 @@ class FleetManagementView extends ConsumerWidget {
         else
           ...fleet.vehicles.map((Vehicle v) {
             final bool selected = v.id == fleet.selectedVehicle?.id;
+            final VehicleFleetMetric? m =
+                fleet.fleetOverview.metricForVehicle(v.id);
+            final int liveKm = m?.latestOdometerKm ?? v.initialKm;
+            final String subText = <String>[
+              v.fuelType.label,
+              TrFormatters.km(liveKm),
+              if (m != null && m.averageConsumptionPer100Km != null)
+                '${TrFormatters.decimal(m.averageConsumptionPer100Km!)} ${v.fuelType.unitSymbol}/100',
+            ].join(' • ');
+
             return Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: Card(
@@ -291,7 +346,7 @@ class FleetManagementView extends ConsumerWidget {
                     ),
                   ),
                   subtitle: Text(
-                    '${v.fuelType.label} • ${TrFormatters.km(v.initialKm)}',
+                    subText,
                     style: const TextStyle(
                       fontSize: 12,
                       fontFeatures: AppTheme.tabularNums,

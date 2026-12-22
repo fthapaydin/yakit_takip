@@ -1,10 +1,13 @@
 import '../entities/expense_and_reminder.dart';
+import '../entities/fleet_overview.dart';
 import '../entities/fuel_entry.dart';
 import '../entities/glovebox_profile.dart';
 import '../entities/vehicle.dart';
 
 abstract class FleetRepository {
   Future<List<Vehicle>> listVehicles(String ownerId);
+
+  Future<FleetOverviewSummary> getFleetOverview(String ownerId);
 
   Future<Vehicle> createVehicle({
     required String ownerId,

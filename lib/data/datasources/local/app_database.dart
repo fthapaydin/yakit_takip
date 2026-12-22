@@ -23,6 +23,20 @@ class AppDatabase {
         onConfigure: (Database db) async {
           await db.execute('PRAGMA foreign_keys = ON');
         },
+        onOpen: (Database db) async {
+          await db.execute('''
+            CREATE INDEX IF NOT EXISTS idx_vehicles_owner_created
+              ON vehicles(owner_id, created_at ASC)
+          ''');
+          await db.execute('''
+            CREATE INDEX IF NOT EXISTS idx_fuel_entries_owner_vehicle_time
+              ON fuel_entries(owner_id, vehicle_id, recorded_at DESC, odometer_km DESC)
+          ''');
+          await db.execute('''
+            CREATE INDEX IF NOT EXISTS idx_reminders_owner_vehicle_active
+              ON service_reminders(owner_id, vehicle_id, is_completed)
+          ''');
+        },
         onCreate: (Database db, int version) async {
           await _createV1Tables(db);
           await _applyV2Schema(db, isFreshCreate: true);

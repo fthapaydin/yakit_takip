@@ -5,6 +5,7 @@ import '../../data/services/odometer_ocr_service.dart';
 import '../../data/services/regional_fuel_prices_service.dart';
 import '../../domain/entities/app_user.dart';
 import '../../domain/entities/expense_and_reminder.dart';
+import '../../domain/entities/fleet_overview.dart';
 import '../../domain/entities/fuel_entry.dart';
 import '../../domain/entities/glovebox_profile.dart';
 import '../../domain/entities/vehicle.dart';
@@ -40,6 +41,8 @@ class FleetState {
   const FleetState({
     this.vehicles = const <Vehicle>[],
     this.selectedVehicleId,
+    this.isFleetOverviewMode = false,
+    this.fleetOverview = const FleetOverviewSummary(),
     this.drivers = const <Driver>[],
     this.filterDriverId,
     this.entries = const <FuelEntry>[],
@@ -60,6 +63,8 @@ class FleetState {
 
   final List<Vehicle> vehicles;
   final String? selectedVehicleId;
+  final bool isFleetOverviewMode;
+  final FleetOverviewSummary fleetOverview;
   final List<Driver> drivers;
   final String? filterDriverId;
   final List<FuelEntry> entries;
@@ -92,6 +97,8 @@ class FleetState {
   FleetState copyWith({
     List<Vehicle>? vehicles,
     String? selectedVehicleId,
+    bool? isFleetOverviewMode,
+    FleetOverviewSummary? fleetOverview,
     List<Driver>? drivers,
     String? filterDriverId,
     bool clearDriverFilter = false,
@@ -108,6 +115,8 @@ class FleetState {
     return FleetState(
       vehicles: vehicles ?? this.vehicles,
       selectedVehicleId: selectedVehicleId ?? this.selectedVehicleId,
+      isFleetOverviewMode: isFleetOverviewMode ?? this.isFleetOverviewMode,
+      fleetOverview: fleetOverview ?? this.fleetOverview,
       drivers: drivers ?? this.drivers,
       filterDriverId:
           clearDriverFilter ? null : (filterDriverId ?? this.filterDriverId),
@@ -144,7 +153,11 @@ class FleetController extends Notifier<FleetState> {
     state = state.copyWith(isLoading: true, clearError: true);
     try {
       final FleetRepository repo = ref.read(fleetRepositoryProvider);
-      final List<Vehicle> vehicles = await repo.listVehicles(user.id);
+      final FleetOverviewSummary fleetOverview =
+          await repo.getFleetOverview(user.id);
+      final List<Vehicle> vehicles = fleetOverview.vehicleMetrics
+          .map((VehicleFleetMetric m) => m.vehicle)
+          .toList(growable: false);
       final List<Driver> drivers = await repo.listDrivers(user.id);
 
       String? activeVehicleId = preferredVehicleId ?? state.selectedVehicleId;
@@ -187,9 +200,14 @@ class FleetController extends Notifier<FleetState> {
         }
       }
 
+      final bool keepFleetMode =
+          vehicles.length > 1 && state.isFleetOverviewMode;
+
       state = FleetState(
         vehicles: vehicles,
         selectedVehicleId: activeVehicleId,
+        isFleetOverviewMode: keepFleetMode,
+        fleetOverview: fleetOverview,
         drivers: drivers,
         filterDriverId: state.filterDriverId,
         entries: entries,
@@ -217,9 +235,20 @@ class FleetController extends Notifier<FleetState> {
     }
   }
 
+  void setFleetOverviewMode(bool enabled) {
+    state = state.copyWith(
+      isFleetOverviewMode: enabled && state.vehicles.length > 1,
+    );
+  }
+
   Future<void> selectVehicle(String vehicleId) async {
-    if (vehicleId == state.selectedVehicleId) return;
-    state = state.copyWith(selectedVehicleId: vehicleId);
+    if (vehicleId == state.selectedVehicleId && !state.isFleetOverviewMode) {
+      return;
+    }
+    state = state.copyWith(
+      selectedVehicleId: vehicleId,
+      isFleetOverviewMode: false,
+    );
     await refreshAll(preferredVehicleId: vehicleId);
   }
 
