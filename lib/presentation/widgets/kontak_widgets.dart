@@ -22,20 +22,17 @@ class KontakBrandMark extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: AppColors.slateDark,
-        borderRadius: BorderRadius.circular(size * 0.26),
+        color: const Color(0xFF121A24),
+        shape: BoxShape.circle,
         border: Border.all(
-          color: Colors.white.withValues(alpha: 0.12),
+          color: t.isDark
+              ? Colors.white.withValues(alpha: 0.14)
+              : AppColors.border,
           width: 1,
         ),
       ),
-      clipBehavior: Clip.antiAlias,
-      child: Image.asset(
-        'assets/brand/kontak_icon_1024.png',
-        fit: BoxFit.cover,
-        errorBuilder: (_, _, _) => CustomPaint(
-          painter: _KontakGaugeLogoPainter(),
-        ),
+      child: CustomPaint(
+        painter: _KontakGaugeLogoPainter(),
       ),
     );
 
@@ -51,7 +48,7 @@ class KontakBrandMark extends StatelessWidget {
           style: TextStyle(
             fontSize: size * 0.46,
             fontWeight: FontWeight.w900,
-            letterSpacing: 1.4,
+            letterSpacing: 1.3,
             color: t.ink,
           ),
         ),
@@ -63,53 +60,81 @@ class KontakBrandMark extends StatelessWidget {
 class _KontakGaugeLogoPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
-    final Offset center = Offset(size.width / 2, size.height * 0.56);
-    final double outerR = size.width * 0.36;
+    final Offset center = Offset(size.width / 2, size.height / 2);
 
-    // İsviçre saat / takometre tarzı 240 derece kadran çentikleri
-    const int totalTicks = 24;
-    const double startDeg = 150.0;
-    const double sweepDeg = 240.0;
-
-    for (int i = 0; i <= totalTicks; i++) {
-      final bool isMajor = i % 4 == 0;
-      final double rad = (startDeg + (sweepDeg / totalTicks) * i) * (math.pi / 180.0);
-      final double innerR = outerR * (isMajor ? 0.78 : 0.86);
-      final Offset p1 = Offset(
-        center.dx + math.cos(rad) * innerR,
-        center.dy + math.sin(rad) * innerR,
-      );
-      final Offset p2 = Offset(
-        center.dx + math.cos(rad) * outerR,
-        center.dy + math.sin(rad) * outerR,
-      );
-      final Paint tickPaint = Paint()
-        ..color = const Color(0xFFF4F2EC).withValues(alpha: isMajor ? 0.95 : 0.62)
-        ..strokeWidth = size.width * (isMajor ? 0.048 : 0.026)
-        ..strokeCap = StrokeCap.round;
-      canvas.drawLine(p1, p2, tickPaint);
-    }
-
-    // Yakıt damlası merkezli bakır-kehribar ibre (~saat 1:30 yönü)
-    const double needleAngle = -56 * (math.pi / 180.0);
-    final Offset needleTip = Offset(
-      center.dx + math.cos(needleAngle) * (outerR * 0.76),
-      center.dy + math.sin(needleAngle) * (outerR * 0.76),
-    );
-    final Offset tailTip = Offset(
-      center.dx - math.cos(needleAngle) * (outerR * 0.22),
-      center.dy - math.sin(needleAngle) * (outerR * 0.22),
+    // İnce iç kadran bezeli
+    canvas.drawCircle(
+      center,
+      size.width * 0.42,
+      Paint()..color = const Color(0xFF1A2533),
     );
 
-    final Paint copperPaint = Paint()
-      ..color = AppColors.fuelAmberBright
-      ..strokeWidth = size.width * 0.062
+    final double arcR = size.width * 0.31;
+    final double strokeW = size.width * 0.095;
+
+    // Sol-üst krem kadran yayı (145° -> 305°)
+    final Paint mainArc = Paint()
+      ..color = const Color(0xFFF5F3EE)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = strokeW
       ..strokeCap = StrokeCap.round;
-    canvas.drawLine(tailTip, needleTip, copperPaint);
+    canvas.drawArc(
+      Rect.fromCircle(center: center, radius: arcR),
+      145 * (math.pi / 180.0),
+      160 * (math.pi / 180.0),
+      false,
+      mainArc,
+    );
 
-    // Merkez damla göbek
-    final Paint hubPaint = Paint()..color = AppColors.fuelAmberBright;
-    canvas.drawCircle(center, size.width * 0.095, hubPaint);
+    // Sağ-üst bakır-kehribar güç yayı (332° -> 35°)
+    final Paint powerArc = Paint()
+      ..color = const Color(0xFFEA7322)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = strokeW
+      ..strokeCap = StrokeCap.round;
+    canvas.drawArc(
+      Rect.fromCircle(center: center, radius: arcR),
+      332 * (math.pi / 180.0),
+      63 * (math.pi / 180.0),
+      false,
+      powerArc,
+    );
+
+    // Yakıt damlası gövdeli ibre (sağ-üst -45° yönüne)
+    const double angle = -45 * (math.pi / 180.0);
+    final double hubR = size.width * 0.115;
+    final Offset tip = Offset(
+      center.dx + math.cos(angle) * (arcR * 0.92),
+      center.dy + math.sin(angle) * (arcR * 0.92),
+    );
+    final Offset tangentA = Offset(
+      center.dx + math.cos(angle + math.pi / 2) * hubR,
+      center.dy + math.sin(angle + math.pi / 2) * hubR,
+    );
+    final Offset tangentB = Offset(
+      center.dx + math.cos(angle - math.pi / 2) * hubR,
+      center.dy + math.sin(angle - math.pi / 2) * hubR,
+    );
+
+    final Path dropletNeedle = Path()
+      ..moveTo(tip.dx, tip.dy)
+      ..lineTo(tangentA.dx, tangentA.dy)
+      ..arcToPoint(
+        tangentB,
+        radius: Radius.circular(hubR),
+        clockwise: true,
+      )
+      ..close();
+
+    canvas.drawPath(dropletNeedle, Paint()..color = const Color(0xFFEA7322));
+    canvas.drawCircle(center, hubR, Paint()..color = const Color(0xFFEA7322));
+
+    // Merkez mil boşluğu
+    canvas.drawCircle(
+      center,
+      size.width * 0.042,
+      Paint()..color = const Color(0xFF121A24),
+    );
   }
 
   @override
