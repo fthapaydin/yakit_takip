@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -8,19 +9,28 @@ import '../../../domain/entities/vehicle.dart';
 import '../../providers/fleet_provider.dart';
 import '../../widgets/kontak_widgets.dart';
 
-Future<Vehicle?> showAddVehicleSheet(BuildContext context) {
+Future<Vehicle?> showAddVehicleSheet(BuildContext context) =>
+    showVehicleFormSheet(context);
+
+/// V10 — [existing] verilirse düzenleme modunda açılır.
+Future<Vehicle?> showVehicleFormSheet(
+  BuildContext context, {
+  Vehicle? existing,
+}) {
   return showModalBottomSheet<Vehicle>(
     context: context,
     isScrollControlled: true,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
     ),
-    builder: (_) => const _VehicleFormSheet(),
+    builder: (_) => _VehicleFormSheet(existing: existing),
   );
 }
 
 class _VehicleFormSheet extends ConsumerStatefulWidget {
-  const _VehicleFormSheet();
+  const _VehicleFormSheet({this.existing});
+
+  final Vehicle? existing;
 
   @override
   ConsumerState<_VehicleFormSheet> createState() => _VehicleFormSheetState();
@@ -28,12 +38,31 @@ class _VehicleFormSheet extends ConsumerStatefulWidget {
 
 class _VehicleFormSheetState extends ConsumerState<_VehicleFormSheet> {
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
-  final TextEditingController _nameCtrl = TextEditingController();
-  final TextEditingController _plateCtrl = TextEditingController();
-  final TextEditingController _initialKmCtrl = TextEditingController(text: '0');
-  final TextEditingController _capacityCtrl = TextEditingController();
-  FuelType _fuelType = FuelType.diesel;
+  late final TextEditingController _nameCtrl;
+  late final TextEditingController _plateCtrl;
+  late final TextEditingController _initialKmCtrl;
+  late final TextEditingController _capacityCtrl;
+  late FuelType _fuelType;
   bool _saving = false;
+
+  bool get _isEdit => widget.existing != null;
+
+  @override
+  void initState() {
+    super.initState();
+    final Vehicle? v = widget.existing;
+    _nameCtrl = TextEditingController(text: v?.name ?? '');
+    _plateCtrl = TextEditingController(text: v?.plate ?? '');
+    _initialKmCtrl = TextEditingController(
+      text: TrFormatters.integer(v?.initialKm ?? 0),
+    );
+    _capacityCtrl = TextEditingController(
+      text: v?.tankCapacityLiters == null
+          ? ''
+          : TrFormatters.decimal(v!.tankCapacityLiters!),
+    );
+    _fuelType = v?.fuelType ?? FuelType.diesel;
+  }
 
   @override
   void dispose() {
@@ -51,23 +80,42 @@ class _VehicleFormSheetState extends ConsumerState<_VehicleFormSheet> {
         ? null
         : TrFormatters.parseDecimal(_capacityCtrl.text);
 
+    if (_saving) return;
     setState(() => _saving = true);
     try {
-      final Vehicle created = await ref
-          .read(fleetControllerProvider.notifier)
-          .addVehicle(
-            name: _nameCtrl.text,
-            plate: _plateCtrl.text,
-            fuelType: _fuelType,
-            initialKm: initialKm,
-            tankCapacityLiters: capacity,
-          );
+      final FleetController fleet = ref.read(fleetControllerProvider.notifier);
+      final Vehicle? existing = widget.existing;
+      if (existing != null) {
+        await fleet.updateVehicle(
+          vehicleId: existing.id,
+          name: _nameCtrl.text,
+          plate: _plateCtrl.text,
+          fuelType: _fuelType,
+          initialKm: initialKm,
+          tankCapacityLiters: capacity,
+        );
+        if (!mounted) return;
+        Navigator.of(context).pop(existing);
+        return;
+      }
+      final Vehicle created = await fleet.addVehicle(
+        name: _nameCtrl.text,
+        plate: _plateCtrl.text,
+        fuelType: _fuelType,
+        initialKm: initialKm,
+        tankCapacityLiters: capacity,
+      );
       if (!mounted) return;
       Navigator.of(context).pop(created);
     } on AppException catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(e.message)));
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Araç kaydedilemedi. Tekrar deneyin.')),
+      );
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -91,7 +139,7 @@ class _VehicleFormSheetState extends ConsumerState<_VehicleFormSheet> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
               Text(
-                'Yeni Araç',
+                _isEdit ? 'Aracı Düzenle' : 'Yeni Araç',
                 style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w800,
@@ -116,12 +164,19 @@ class _VehicleFormSheetState extends ConsumerState<_VehicleFormSheet> {
                 controller: _plateCtrl,
                 textInputAction: TextInputAction.next,
                 textCapitalization: TextCapitalization.characters,
+                maxLength: 12,
+                // Plaka yalnızca Latin harf, rakam ve boşluk içerir (dosya adı
+                // ve PDF'de güvenli; "34/AB" gibi yol karakterleri engellenir)
+                inputFormatters: <TextInputFormatter>[
+                  FilteringTextInputFormatter.allow(RegExp(r'[A-Za-z0-9 ]')),
+                ],
                 validator: (String? v) => (v == null || v.trim().length < 4)
                     ? 'Geçerli bir plaka giriniz.'
                     : null,
                 decoration: const InputDecoration(
                   labelText: 'Plaka',
                   hintText: '34 ABC 123',
+                  counterText: '',
                 ),
               ),
               const SizedBox(height: 12),
@@ -184,7 +239,7 @@ class _VehicleFormSheetState extends ConsumerState<_VehicleFormSheet> {
                           color: Colors.white,
                         ),
                       )
-                    : const Text('Kaydet'),
+                    : Text(_isEdit ? 'Güncelle' : 'Kaydet'),
               ),
             ],
           ),

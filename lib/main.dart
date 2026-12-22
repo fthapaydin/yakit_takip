@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'core/theme/app_theme.dart';
+import 'data/datasources/remote/remote_api_client.dart';
 import 'presentation/providers/auth_provider.dart';
 import 'presentation/screens/auth/sign_in_screen.dart';
 import 'presentation/screens/home/home_shell_screen.dart';
@@ -13,11 +14,34 @@ void main() {
 
 final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
 
-class YakitTakipApp extends ConsumerWidget {
+class YakitTakipApp extends ConsumerStatefulWidget {
   const YakitTakipApp({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<YakitTakipApp> createState() => _YakitTakipAppState();
+}
+
+class _YakitTakipAppState extends ConsumerState<YakitTakipApp> {
+  @override
+  void initState() {
+    super.initState();
+    RemoteApiClient.sessionExpiredSignal.addListener(_onSessionExpired);
+  }
+
+  @override
+  void dispose() {
+    RemoteApiClient.sessionExpiredSignal.removeListener(_onSessionExpired);
+    super.dispose();
+  }
+
+  /// Sunucu jetonu reddetti: kullanıcıyı giriş ekranına döndür.
+  void _onSessionExpired() {
+    if (ref.read(authControllerProvider).user == null) return;
+    ref.read(authControllerProvider.notifier).signOut();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     // Çıkışta/oturum düşünce üstte açık kalmış ekranlar (yakıt formu, torpido vb.)
     // giriş ekranının üzerinde kalmasın: kök rotaya dön.
     ref.listen<String?>(

@@ -116,6 +116,17 @@ abstract class FleetRepository {
     String? receiptImagePath,
   });
 
+  Future<void> updateExpense({
+    required String ownerId,
+    required String expenseId,
+    required ExpenseCategory category,
+    required String title,
+    required double amount,
+    required DateTime recordedAt,
+    int? odometerKm,
+    String? notes,
+  });
+
   Future<void> deleteExpense({
     required String ownerId,
     required String expenseId,

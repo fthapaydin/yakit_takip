@@ -1,12 +1,23 @@
 import 'dart:convert';
+
+import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:http/http.dart' as http;
+
 import '../../../domain/entities/app_user.dart';
 
+/// Sunucu jetonu reddettiğinde (süresi dolmuş / şifre değişimiyle iptal
+/// edilmiş) fırlatılır; uygulama kullanıcıyı giriş ekranına döndürür.
+class SessionExpiredException extends AppException {
+  const SessionExpiredException()
+    : super('Oturumunuzun süresi doldu. Lütfen tekrar giriş yapın.');
+}
+
 class RemoteApiClient {
-  RemoteApiClient({
-    required this.baseUrl,
-    http.Client? httpClient,
-  }) : _http = httpClient ?? http.Client();
+  /// Oturum düştüğünde artar; kök widget dinleyip çıkış yapar.
+  static final ValueNotifier<int> sessionExpiredSignal = ValueNotifier<int>(0);
+
+  RemoteApiClient({required this.baseUrl, http.Client? httpClient})
+    : _http = httpClient ?? http.Client();
 
   final String baseUrl;
   final http.Client _http;
@@ -43,11 +54,7 @@ class RemoteApiClient {
     String? token,
   }) async {
     final http.Response res = await _http
-        .post(
-          _uri(path),
-          headers: _headers(token),
-          body: jsonEncode(body),
-        )
+        .post(_uri(path), headers: _headers(token), body: jsonEncode(body))
         .timeout(const Duration(seconds: 15));
     return _decodeOrThrow(res);
   }
@@ -58,19 +65,12 @@ class RemoteApiClient {
     String? token,
   }) async {
     final http.Response res = await _http
-        .put(
-          _uri(path),
-          headers: _headers(token),
-          body: jsonEncode(body),
-        )
+        .put(_uri(path), headers: _headers(token), body: jsonEncode(body))
         .timeout(const Duration(seconds: 15));
     return _decodeOrThrow(res);
   }
 
-  Future<Map<String, Object?>> deleteJson(
-    String path, {
-    String? token,
-  }) async {
+  Future<Map<String, Object?>> deleteJson(String path, {String? token}) async {
     final http.Response res = await _http
         .delete(_uri(path), headers: _headers(token))
         .timeout(const Duration(seconds: 15));
@@ -80,16 +80,28 @@ class RemoteApiClient {
   Map<String, Object?> _decodeOrThrow(http.Response res) {
     Map<String, Object?> payload = <String, Object?>{};
     if (res.body.isNotEmpty) {
-      final Object? decoded = jsonDecode(res.body);
-      if (decoded is Map<String, Object?>) {
-        payload = decoded;
+      try {
+        final Object? decoded = jsonDecode(res.body);
+        if (decoded is Map<String, Object?>) {
+          payload = decoded;
+        }
+      } on FormatException {
+        // Vekil sunucu HTML hata sayfası vb. döndürdü
+        if (res.statusCode >= 200 && res.statusCode < 300) {
+          throw const AppException('Sunucudan beklenmeyen yanıt alındı.');
+        }
       }
     }
     if (res.statusCode >= 200 && res.statusCode < 300) {
       return payload;
     }
+    if (res.statusCode == 401 && payload['code'] == 'session_expired') {
+      sessionExpiredSignal.value++;
+      throw const SessionExpiredException();
+    }
     final String err =
-        (payload['error'] as String?) ?? 'Sunucu isteği başarısız oldu (${res.statusCode}).';
+        (payload['error'] as String?) ??
+        'Sunucu isteği başarısız oldu (${res.statusCode}).';
     throw AppException(err);
   }
 }

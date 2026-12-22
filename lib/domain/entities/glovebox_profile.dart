@@ -63,36 +63,36 @@ class VehicleGloveboxProfile {
       engineOilSpec: map['engine_oil_spec'] as String?,
       oilCapacityLiters: map['oil_capacity_liters'] as String?,
       tireSizeAndPressure: map['tire_size_pressure'] as String?,
-      activeTireSeason:
-          TireSeasonType.fromCode(map['active_tire_season'] as String?),
-      tireMountedAtKm:
-          mountedRaw == null ? null : (mountedRaw as num).toInt(),
+      activeTireSeason: TireSeasonType.fromCode(
+        map['active_tire_season'] as String?,
+      ),
+      tireMountedAtKm: mountedRaw == null ? null : (mountedRaw as num).toInt(),
       batteryInstallDate: map['battery_install_date'] as String?,
       insuranceCompanyAndPolicyNo: map['insurance_policy_no'] as String?,
       kaskoCompanyAndPolicyNo: map['kasko_policy_no'] as String?,
       roadsideAssistancePhone: map['roadside_phone'] as String?,
       partCodesAndNotes: map['part_codes_notes'] as String?,
       updatedAt: (updatedRaw is String && updatedRaw.isNotEmpty)
-          ? DateTime.tryParse(updatedRaw)
+          ? DateTime.tryParse(updatedRaw)?.toLocal()
           : null,
     );
   }
 
   Map<String, Object?> toDbMap() => <String, Object?>{
-        'vehicle_id': vehicleId,
-        'owner_id': ownerId,
-        'engine_oil_spec': _clean(engineOilSpec),
-        'oil_capacity_liters': _clean(oilCapacityLiters),
-        'tire_size_pressure': _clean(tireSizeAndPressure),
-        'active_tire_season': activeTireSeason.code,
-        'tire_mounted_at_km': tireMountedAtKm,
-        'battery_install_date': _clean(batteryInstallDate),
-        'insurance_policy_no': _clean(insuranceCompanyAndPolicyNo),
-        'kasko_policy_no': _clean(kaskoCompanyAndPolicyNo),
-        'roadside_phone': _clean(roadsideAssistancePhone),
-        'part_codes_notes': _clean(partCodesAndNotes),
-        'updated_at': (updatedAt ?? DateTime.now()).toIso8601String(),
-      };
+    'vehicle_id': vehicleId,
+    'owner_id': ownerId,
+    'engine_oil_spec': _clean(engineOilSpec),
+    'oil_capacity_liters': _clean(oilCapacityLiters),
+    'tire_size_pressure': _clean(tireSizeAndPressure),
+    'active_tire_season': activeTireSeason.code,
+    'tire_mounted_at_km': tireMountedAtKm,
+    'battery_install_date': _clean(batteryInstallDate),
+    'insurance_policy_no': _clean(insuranceCompanyAndPolicyNo),
+    'kasko_policy_no': _clean(kaskoCompanyAndPolicyNo),
+    'roadside_phone': _clean(roadsideAssistancePhone),
+    'part_codes_notes': _clean(partCodesAndNotes),
+    'updated_at': (updatedAt ?? DateTime.now()).toIso8601String(),
+  };
 
   static String? _clean(String? raw) {
     if (raw == null) return null;

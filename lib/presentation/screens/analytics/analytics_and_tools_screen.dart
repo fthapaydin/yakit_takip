@@ -5,12 +5,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/formatters/tr_formatters.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../domain/entities/app_user.dart';
 import '../../../domain/entities/vehicle.dart';
 import '../../../domain/services/analytics_and_export_service.dart';
 import '../../providers/fleet_provider.dart';
 import '../../widgets/kontak_widgets.dart';
 import '../prices/nearby_prices_view.dart';
+import '../reports/data_portability_card.dart';
 import '../reports/pdf_report_card.dart';
 import '../vehicles/vehicle_form_sheet.dart';
 
@@ -933,30 +933,15 @@ class _InstrumentResultBox extends StatelessWidget {
   }
 }
 
-class _ExportImportSubView extends ConsumerStatefulWidget {
+class _ExportImportSubView extends StatelessWidget {
   const _ExportImportSubView({required this.fleet, required this.vehicle});
 
   final FleetState fleet;
   final Vehicle? vehicle;
 
   @override
-  ConsumerState<_ExportImportSubView> createState() =>
-      _ExportImportSubViewState();
-}
-
-class _ExportImportSubViewState extends ConsumerState<_ExportImportSubView> {
-  final TextEditingController _csvImportCtrl = TextEditingController();
-  String? _lastSavedFilePath;
-
-  @override
-  void dispose() {
-    _csvImportCtrl.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final Vehicle? vehicle = widget.vehicle;
+    final Vehicle? vehicle = this.vehicle;
     if (vehicle == null) {
       return KontakEmptyState(
         icon: Icons.import_export_rounded,
@@ -967,144 +952,12 @@ class _ExportImportSubViewState extends ConsumerState<_ExportImportSubView> {
       );
     }
 
-    final KontakTokens t = KontakTokens.of(context);
-
     return ListView(
       padding: const EdgeInsets.fromLTRB(18, 6, 18, 88),
       children: <Widget>[
-        PdfReportCard(vehicleCount: widget.fleet.vehicles.length),
+        PdfReportCard(vehicleCount: fleet.vehicles.length),
         const SizedBox(height: 12),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                Text(
-                  'Dışa Aktar',
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w800,
-                    color: t.ink,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                FilledButton.icon(
-                  onPressed: () async {
-                    final String csv =
-                        AnalyticsAndExportService.buildTurkishCsv(
-                          vehicle: vehicle,
-                          analyzedEntries: widget.fleet.analyzedEntries,
-                          expenses: widget.fleet.expenses,
-                        );
-                    // Panoya otomatik kopyalama kaldırıldı (V7): pano diğer
-                    // uygulamalarca okunabilir ve buluta senkronize olabilir.
-                    final String
-                    path = await AnalyticsAndExportService.saveExportFile(
-                      fileName:
-                          'kontak_rapor_${vehicle.plate.replaceAll(' ', '_')}.csv',
-                      content: csv,
-                      includeUtf8Bom: true,
-                    );
-                    if (!context.mounted) return;
-                    setState(() => _lastSavedFilePath = path);
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text(
-                          'Excel CSV uygulama klasörüne kaydedildi.',
-                        ),
-                      ),
-                    );
-                  },
-                  icon: const Icon(Icons.table_view_outlined, size: 18),
-                  label: const Text('Excel (CSV) Kaydet'),
-                ),
-                const SizedBox(height: 10),
-                OutlinedButton.icon(
-                  onPressed: () async {
-                    final String json =
-                        AnalyticsAndExportService.buildFullBackupJson(
-                          vehicle: vehicle,
-                          entries: widget.fleet.entries,
-                          expenses: widget.fleet.expenses,
-                          reminders: widget.fleet.reminders,
-                        );
-                    final String
-                    path = await AnalyticsAndExportService.saveExportFile(
-                      fileName:
-                          'kontak_yedek_${vehicle.plate.replaceAll(' ', '_')}.json',
-                      content: json,
-                    );
-                    if (!context.mounted) return;
-                    setState(() => _lastSavedFilePath = path);
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('JSON yedeği uygulama klasörüne kaydedildi.'),
-                      ),
-                    );
-                  },
-                  icon: const Icon(Icons.backup_outlined, size: 18),
-                  label: const Text('Tam JSON Yedeği Al'),
-                ),
-                if (_lastSavedFilePath != null) ...<Widget>[
-                  const SizedBox(height: 10),
-                  Text(
-                    _lastSavedFilePath!,
-                    style: TextStyle(fontSize: 11, color: t.positive),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 12),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                Text(
-                  'CSV İçe Aktar',
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w800,
-                    color: t.ink,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: _csvImportCtrl,
-                  maxLines: 3,
-                  decoration: const InputDecoration(
-                    hintText: '2026-12-01;142300;45,00;46,50;2092,50;Opet',
-                  ),
-                ),
-                const SizedBox(height: 12),
-                OutlinedButton.icon(
-                  onPressed: () async {
-                    try {
-                      final int count = await ref
-                          .read(fleetControllerProvider.notifier)
-                          .importFuelCsv(_csvImportCtrl.text);
-                      if (!context.mounted) return;
-                      _csvImportCtrl.clear();
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('$count kayıt içe aktarıldı.')),
-                      );
-                    } on AppException catch (e) {
-                      if (!context.mounted) return;
-                      ScaffoldMessenger.of(context)
-                          .showSnackBar(SnackBar(content: Text(e.message)));
-                    }
-                  },
-                  icon: const Icon(Icons.file_download_outlined, size: 18),
-                  label: const Text('Kayıtları Aktar'),
-                ),
-              ],
-            ),
-          ),
-        ),
+        DataPortabilityCard(vehicle: vehicle),
       ],
     );
   }

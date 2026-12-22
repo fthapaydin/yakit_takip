@@ -246,6 +246,9 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                                   size: 19,
                                 ),
                                 suffixIcon: IconButton(
+                                  tooltip: _obscurePassword
+                                      ? 'Şifreyi göster'
+                                      : 'Şifreyi gizle',
                                   onPressed: () {
                                     setState(() {
                                       _obscurePassword = !_obscurePassword;

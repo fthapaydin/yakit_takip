@@ -333,6 +333,8 @@ class FleetManagementView extends ConsumerWidget {
                   ),
                   title: Text(
                     '${v.name} (${v.plate})',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       fontWeight: FontWeight.w700,
                       fontSize: 14,
@@ -345,30 +347,45 @@ class FleetManagementView extends ConsumerWidget {
                       fontFeatures: AppTheme.tabularNums,
                     ),
                   ),
-                  trailing: IconButton(
-                    tooltip: 'Aracı sil',
-                    icon: Icon(
-                      Icons.delete_outline,
-                      color: t.hintInk,
-                      size: 19,
-                    ),
-                    onPressed: () async {
-                      final bool confirm = await confirmDestructive(
-                        context,
-                        title: 'Aracı Sil',
-                        message:
-                            '${v.name} (${v.plate}) ile birlikte tüm yakıt, masraf ve hatırlatıcı kayıtları kalıcı olarak silinecek. Bu işlem geri alınamaz.',
-                        confirmLabel: 'Aracı ve Kayıtlarını Sil',
-                      );
-                      if (!confirm || !context.mounted) return;
-                      await runGuarded(
-                        context,
-                        () => ref
-                            .read(fleetControllerProvider.notifier)
-                            .removeVehicle(v.id),
-                        successMessage: 'Araç silindi.',
-                      );
-                    },
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      IconButton(
+                        tooltip: 'Aracı düzenle',
+                        icon: Icon(
+                          Icons.edit_outlined,
+                          color: t.hintInk,
+                          size: 19,
+                        ),
+                        onPressed: () =>
+                            showVehicleFormSheet(context, existing: v),
+                      ),
+                      IconButton(
+                        tooltip: 'Aracı sil',
+                        icon: Icon(
+                          Icons.delete_outline,
+                          color: t.hintInk,
+                          size: 19,
+                        ),
+                        onPressed: () async {
+                          final bool confirm = await confirmDestructive(
+                            context,
+                            title: 'Aracı Sil',
+                            message:
+                                '${v.name} (${v.plate}) ile birlikte tüm yakıt, masraf ve hatırlatıcı kayıtları kalıcı olarak silinecek. Bu işlem geri alınamaz.',
+                            confirmLabel: 'Aracı ve Kayıtlarını Sil',
+                          );
+                          if (!confirm || !context.mounted) return;
+                          await runGuarded(
+                            context,
+                            () => ref
+                                .read(fleetControllerProvider.notifier)
+                                .removeVehicle(v.id),
+                            successMessage: 'Araç silindi.',
+                          );
+                        },
+                      ),
+                    ],
                   ),
                 ),
               ),

@@ -54,6 +54,41 @@ class FuelAnalysisEngine {
     double? vehicleTankCapacityLiters,
   }) {
     if (rawEntries.isEmpty) return const <AnalyzedFuelEntry>[];
+
+    // V10 — Çift yakıtlı (LPG + Benzin) araçta iki yakıtın litreleri
+    // karıştırılmaz: her alt tür kendi depo zinciriyle ayrı hesaplanır.
+    final Map<String, List<FuelEntry>> chains = <String, List<FuelEntry>>{};
+    for (final FuelEntry e in rawEntries) {
+      chains.putIfAbsent(e.fuelSubType ?? '', () => <FuelEntry>[]).add(e);
+    }
+    if (chains.length > 1) {
+      final List<AnalyzedFuelEntry> merged = <AnalyzedFuelEntry>[
+        for (final List<FuelEntry> chain in chains.values)
+          ..._analyzeSingleChain(
+            chain,
+            vehicleTankCapacityLiters: vehicleTankCapacityLiters,
+          ),
+      ];
+      final List<FuelEntry> order = sortChronologically(rawEntries);
+      final Map<String, int> rank = <String, int>{
+        for (int i = 0; i < order.length; i++) order[i].id: i,
+      };
+      merged.sort(
+        (AnalyzedFuelEntry a, AnalyzedFuelEntry b) =>
+            rank[a.entry.id]!.compareTo(rank[b.entry.id]!),
+      );
+      return merged;
+    }
+    return _analyzeSingleChain(
+      rawEntries,
+      vehicleTankCapacityLiters: vehicleTankCapacityLiters,
+    );
+  }
+
+  static List<AnalyzedFuelEntry> _analyzeSingleChain(
+    List<FuelEntry> rawEntries, {
+    double? vehicleTankCapacityLiters,
+  }) {
     final List<FuelEntry> sorted = sortChronologically(rawEntries);
     final List<_PassOneRow> passOne = <_PassOneRow>[];
 
@@ -78,12 +113,7 @@ class FuelAnalysisEngine {
           reserveSpanLiters = current.liters;
           reserveSpanCost = current.totalCost;
         }
-        passOne.add(
-          _PassOneRow(
-            entry: current,
-            isBaseline: true,
-          ),
-        );
+        passOne.add(_PassOneRow(entry: current, isBaseline: true));
         continue;
       }
 
@@ -118,8 +148,13 @@ class FuelAnalysisEngine {
           reserveSpanLiters = 0;
           reserveSpanCost = 0;
         } else if (current.isFullTank) {
-          consumptionPer100Km = (current.liters / distanceDelta) * 100.0;
-          costPerKm = current.totalCost / distanceDelta;
+          // Yalnızca bir önceki alım da tam depoysa ölçüm kesindir. Öncesinde
+          // hiç tam depo yoksa başlangıç seviyesi bilinmez: bu alım sadece
+          // referans (çapa) olur, sahte tüketim üretilmez.
+          if (lastFullTankIndex == i - 1) {
+            consumptionPer100Km = (current.liters / distanceDelta) * 100.0;
+            costPerKm = current.totalCost / distanceDelta;
+          }
           accumulatedPartialLiters = 0;
           accumulatedPartialCost = 0;
           lastFullTankIndex = i;
@@ -155,16 +190,16 @@ class FuelAnalysisEngine {
             reserveSpanLiters += current.liters;
             reserveSpanCost += current.totalCost;
           }
-          consumptionPer100Km = (current.liters / distanceDelta) * 100.0;
-          costPerKm = current.totalCost / distanceDelta;
+          // Kısmi alımda depo seviyesi bilinmediği için satır bazında tüketim
+          // hesaplanmaz; tüketim bir sonraki tam depoda toplu hesaplanır.
         }
       }
 
       final double? prevCons = lastComputedConsumption;
       final double? consDelta =
           (consumptionPer100Km != null && prevCons != null)
-              ? (consumptionPer100Km - prevCons)
-              : null;
+          ? (consumptionPer100Km - prevCons)
+          : null;
 
       if (consumptionPer100Km != null) {
         lastComputedConsumption = consumptionPer100Km;
@@ -191,12 +226,17 @@ class FuelAnalysisEngine {
     }
 
     // Medyan tüketimi bul (Suistimal & Anomali Dedektörü referans bandı için)
-    final List<double> validConsumptions = passOne
-        .where((_PassOneRow r) =>
-            !r.isBaseline && r.consumptionPer100Km != null && r.consumptionPer100Km! > 0)
-        .map((_PassOneRow r) => r.consumptionPer100Km!)
-        .toList()
-      ..sort();
+    final List<double> validConsumptions =
+        passOne
+            .where(
+              (_PassOneRow r) =>
+                  !r.isBaseline &&
+                  r.consumptionPer100Km != null &&
+                  r.consumptionPer100Km! > 0,
+            )
+            .map((_PassOneRow r) => r.consumptionPer100Km!)
+            .toList()
+          ..sort();
     final double? medianConsumption = validConsumptions.isEmpty
         ? null
         : validConsumptions[validConsumptions.length ~/ 2];
@@ -242,8 +282,9 @@ class FuelAnalysisEngine {
 
     // 1. Fotoğraf EXIF / Çekim Zamanı Uyumsuzluğu (48 saatten eski görsel)
     if (entry.imageCapturedAt != null) {
-      final int diffHours =
-          entry.recordedAt.difference(entry.imageCapturedAt!).inHours;
+      final int diffHours = entry.recordedAt
+          .difference(entry.imageCapturedAt!)
+          .inHours;
       if (diffHours > 48) {
         final int days = (diffHours / 24).round();
         flags.add(
@@ -296,15 +337,19 @@ class FuelAnalysisEngine {
         consumptionPer100Km > referenceConsumption * 1.28 &&
         (consumptionPer100Km - referenceConsumption) >= 1.5) {
       final double pct =
-          ((consumptionPer100Km - referenceConsumption) / referenceConsumption) *
-              100.0;
+          ((consumptionPer100Km - referenceConsumption) /
+              referenceConsumption) *
+          100.0;
       flags.add(
         FuelAnomalyFlag(
           code: 'consumption_spike',
-          title: 'Anormal Yakıt Tüketim Artışı (+%${TrFormatters.decimal(pct, fractionDigits: 0)})',
+          title:
+              'Anormal Yakıt Tüketim Artışı (+%${TrFormatters.decimal(pct, fractionDigits: 0)})',
           detail:
               'Normal tüketim (${TrFormatters.consumption(referenceConsumption)}) iken bu periyotta ${TrFormatters.consumption(consumptionPer100Km)} ölçüldü. Uzun rölanti, yakıt kaybı veya motor/sensör bakımı kontrol edilmeli.',
-          severity: pct >= 50 ? AnomalySeverity.critical : AnomalySeverity.warning,
+          severity: pct >= 50
+              ? AnomalySeverity.critical
+              : AnomalySeverity.warning,
         ),
       );
     }
@@ -340,8 +385,7 @@ class FuelAnalysisEngine {
     final AnalyzedFuelEntry first = analyzed.first;
     final AnalyzedFuelEntry latest = analyzed.last;
 
-    final int totalDistance =
-        latest.entry.odometerKm - first.entry.odometerKm;
+    final int totalDistance = latest.entry.odometerKm - first.entry.odometerKm;
 
     double totalLiters = 0;
     double totalCost = 0;
@@ -402,10 +446,12 @@ class FuelAnalysisEngine {
       uttsVerifiedCost: uttsCost,
       anomalyCount: anomalyCount,
       averageConsumptionPer100Km: avgConsumption,
-      cityConsumptionPer100Km:
-          cityConsCount > 0 ? (cityConsSum / cityConsCount) : null,
-      highwayConsumptionPer100Km:
-          highwayConsCount > 0 ? (highwayConsSum / highwayConsCount) : null,
+      cityConsumptionPer100Km: cityConsCount > 0
+          ? (cityConsSum / cityConsCount)
+          : null,
+      highwayConsumptionPer100Km: highwayConsCount > 0
+          ? (highwayConsSum / highwayConsCount)
+          : null,
       averageCostPerKm: avgCostPerKm,
       totalOwnershipCostPerKm: tcoPerKm,
       latestAnalyzed: latest,

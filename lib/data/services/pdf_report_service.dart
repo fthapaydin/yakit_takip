@@ -69,7 +69,9 @@ class PdfReportService {
           padding: const pw.EdgeInsets.only(bottom: 8),
           margin: const pw.EdgeInsets.only(bottom: 10),
           decoration: const pw.BoxDecoration(
-            border: pw.Border(bottom: pw.BorderSide(color: _accent, width: 1.4)),
+            border: pw.Border(
+              bottom: pw.BorderSide(color: _accent, width: 1.4),
+            ),
           ),
           child: pw.Row(
             mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
@@ -135,40 +137,40 @@ class PdfReportService {
   }
 
   pw.Widget _sectionTitle(String text) => pw.Padding(
-        padding: const pw.EdgeInsets.only(bottom: 5),
-        child: pw.Text(
-          text,
-          style: pw.TextStyle(
-            fontSize: 11,
-            fontWeight: pw.FontWeight.bold,
-            color: _ink,
-          ),
-        ),
-      );
+    padding: const pw.EdgeInsets.only(bottom: 5),
+    child: pw.Text(
+      text,
+      style: pw.TextStyle(
+        fontSize: 11,
+        fontWeight: pw.FontWeight.bold,
+        color: _ink,
+      ),
+    ),
+  );
 
   pw.Widget _kpiRow(FleetReportData d) {
     pw.Widget kpi(String label, String value) => pw.Expanded(
-          child: pw.Container(
-            padding: const pw.EdgeInsets.all(8),
-            margin: const pw.EdgeInsets.only(right: 6),
-            decoration: pw.BoxDecoration(
-              color: _band,
-              border: pw.Border.all(color: _line, width: 0.6),
-              borderRadius: pw.BorderRadius.circular(4),
+      child: pw.Container(
+        padding: const pw.EdgeInsets.all(8),
+        margin: const pw.EdgeInsets.only(right: 6),
+        decoration: pw.BoxDecoration(
+          color: _band,
+          border: pw.Border.all(color: _line, width: 0.6),
+          borderRadius: pw.BorderRadius.circular(4),
+        ),
+        child: pw.Column(
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
+          children: <pw.Widget>[
+            pw.Text(label, style: const pw.TextStyle(fontSize: 8, color: _sub)),
+            pw.SizedBox(height: 2),
+            pw.Text(
+              value,
+              style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold),
             ),
-            child: pw.Column(
-              crossAxisAlignment: pw.CrossAxisAlignment.start,
-              children: <pw.Widget>[
-                pw.Text(label, style: const pw.TextStyle(fontSize: 8, color: _sub)),
-                pw.SizedBox(height: 2),
-                pw.Text(
-                  value,
-                  style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold),
-                ),
-              ],
-            ),
-          ),
-        );
+          ],
+        ),
+      ),
+    );
     return pw.Row(
       children: <pw.Widget>[
         kpi('Araç', '${d.rows.length}'),
@@ -177,8 +179,12 @@ class PdfReportService {
         kpi('Yakıt Gideri', tl(d.totalFuelCost)),
         kpi('Diğer Masraf', tl(d.totalExpenseCost)),
         kpi('Genel Toplam', tl(d.grandTotal)),
-        kpi('Maliyet / km',
-            d.costPerKm == null ? '—' : '${TrFormatters.decimal(d.costPerKm!)} TL'),
+        kpi(
+          'Maliyet / km',
+          d.costPerKm == null
+              ? '—'
+              : '${TrFormatters.decimal(d.costPerKm!)} TL',
+        ),
       ],
     );
   }
@@ -191,7 +197,9 @@ class PdfReportService {
   }) {
     final Map<int, pw.Alignment> align = <int, pw.Alignment>{
       for (int i = 0; i < headers.length; i++)
-        i: leftAligned.contains(i) ? pw.Alignment.centerLeft : pw.Alignment.centerRight,
+        i: leftAligned.contains(i)
+            ? pw.Alignment.centerLeft
+            : pw.Alignment.centerRight,
     };
     return pw.TableHelper.fromTextArray(
       headers: headers,
@@ -218,38 +226,55 @@ class PdfReportService {
   pw.Widget _summaryTable(FleetReportData d, String Function(String) plate) {
     return _table(
       headers: const <String>[
-        'Plaka', 'Araç', 'Dolum', 'Mesafe', 'Litre', 'L/100 km',
-        'Yakıt Gideri', 'Diğer Masraf', 'Toplam', 'TL / km',
+        'Plaka',
+        'Araç',
+        'Dolum',
+        'Mesafe',
+        'Litre',
+        'L/100 km',
+        'Yakıt Gideri',
+        'Diğer Masraf',
+        'Toplam',
+        'TL / km',
       ],
       leftAligned: const <int>{0, 1},
       rows: d.rows
-          .map((VehicleReportRow r) => <String>[
-                plate(r.vehicle.plate),
-                r.vehicle.name,
-                '${r.fillCount}',
-                TrFormatters.km(r.distanceKm),
-                TrFormatters.liters(r.liters),
-                r.consumptionPer100Km == null
-                    ? '—'
-                    : TrFormatters.decimal(r.consumptionPer100Km!),
-                tl(r.fuelCost),
-                tl(r.expenseCost),
-                tl(r.totalCost),
-                r.costPerKm == null ? '—' : TrFormatters.decimal(r.costPerKm!),
-              ])
+          .map(
+            (VehicleReportRow r) => <String>[
+              plate(r.vehicle.plate),
+              r.vehicle.name,
+              '${r.fillCount}',
+              TrFormatters.km(r.distanceKm),
+              TrFormatters.liters(r.liters),
+              r.consumptionPer100Km == null
+                  ? '—'
+                  : TrFormatters.decimal(r.consumptionPer100Km!),
+              tl(r.fuelCost),
+              tl(r.expenseCost),
+              tl(r.totalCost),
+              r.costPerKm == null ? '—' : TrFormatters.decimal(r.costPerKm!),
+            ],
+          )
           .toList(),
       footer: <String>[
-        'TOPLAM', '', '${d.lines.length}', TrFormatters.km(d.totalDistanceKm),
-        TrFormatters.liters(d.totalLiters), '', tl(d.totalFuelCost),
-        tl(d.totalExpenseCost), tl(d.grandTotal),
+        'TOPLAM',
+        '',
+        '${d.lines.length}',
+        TrFormatters.km(d.totalDistanceKm),
+        TrFormatters.liters(d.totalLiters),
+        '',
+        tl(d.totalFuelCost),
+        tl(d.totalExpenseCost),
+        tl(d.grandTotal),
         d.costPerKm == null ? '—' : TrFormatters.decimal(d.costPerKm!),
       ],
     );
   }
 
   pw.Widget _vatTable(FleetReportData d, String Function(String) plate) {
-    final List<VehicleReportRow> withUtts =
-        d.rows.where((VehicleReportRow r) => r.uttsCost > 0).toList();
+    final List<VehicleReportRow> withUtts = d.rows
+        .where((VehicleReportRow r) => r.uttsCost > 0)
+        .toList();
     if (withUtts.isEmpty) {
       return pw.Text(
         'Bu dönemde UTTS işaretli fiş bulunmuyor.',
@@ -258,18 +283,26 @@ class PdfReportService {
     }
     return _table(
       headers: const <String>[
-        'Plaka', 'UTTS Fiş Tutarı (KDV dahil)', 'KDV Hariç Matrah', 'İndirilebilir KDV (%20)',
+        'Plaka',
+        'UTTS Fiş Tutarı (KDV dahil)',
+        'KDV Hariç Matrah',
+        'İndirilebilir KDV (%20)',
       ],
       rows: withUtts
-          .map((VehicleReportRow r) => <String>[
-                plate(r.vehicle.plate),
-                tl(r.uttsCost),
-                tl(r.uttsNetBase),
-                tl(r.uttsVat),
-              ])
+          .map(
+            (VehicleReportRow r) => <String>[
+              plate(r.vehicle.plate),
+              tl(r.uttsCost),
+              tl(r.uttsNetBase),
+              tl(r.uttsVat),
+            ],
+          )
           .toList(),
       footer: <String>[
-        'TOPLAM', tl(d.totalUttsCost), tl(d.totalUttsNetBase), tl(d.totalUttsVat),
+        'TOPLAM',
+        tl(d.totalUttsCost),
+        tl(d.totalUttsNetBase),
+        tl(d.totalUttsVat),
       ],
     );
   }
@@ -277,8 +310,15 @@ class PdfReportService {
   pw.Widget _linesTable(FleetReportData d, String Function(String) plate) {
     return _table(
       headers: const <String>[
-        'Tarih', 'Plaka', 'Kadran', 'Mesafe', 'Litre', 'Birim', 'Tutar',
-        'İstasyon', 'UTTS',
+        'Tarih',
+        'Plaka',
+        'Kadran',
+        'Mesafe',
+        'Litre',
+        'Birim',
+        'Tutar',
+        'İstasyon',
+        'UTTS',
       ],
       leftAligned: const <int>{0, 1, 7},
       rows: d.lines.map((FuelReportLine l) {
@@ -301,10 +341,15 @@ class PdfReportService {
   }
 
   /// PDF'i uygulamanın özel geçici dizinine yazar (galeriye/dış belleğe değil).
-  Future<File> writeToTemp(Uint8List bytes, {required ReportPeriod period}) async {
+  Future<File> writeToTemp(
+    Uint8List bytes, {
+    required ReportPeriod period,
+  }) async {
     final Directory dir = await getTemporaryDirectory();
     final Directory reports = Directory(p.join(dir.path, 'reports'));
-    if (!reports.existsSync()) reports.createSync(recursive: true);
+    // Önceki raporlar (plaka ve tutar içerir) birikmesin: her üretimde temizlenir
+    if (reports.existsSync()) reports.deleteSync(recursive: true);
+    reports.createSync(recursive: true);
     String two(int v) => v.toString().padLeft(2, '0');
     final DateTime f = period.from;
     final DateTime t = period.to;

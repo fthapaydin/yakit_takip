@@ -130,6 +130,9 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
                                 size: 19,
                               ),
                               suffixIcon: IconButton(
+                                tooltip: _obscurePassword
+                                    ? 'Şifreyi göster'
+                                    : 'Şifreyi gizle',
                                 onPressed: () {
                                   setState(() {
                                     _obscurePassword = !_obscurePassword;
@@ -167,6 +170,9 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
                                 size: 19,
                               ),
                               suffixIcon: IconButton(
+                                tooltip: _obscureConfirm
+                                    ? 'Şifreyi göster'
+                                    : 'Şifreyi gizle',
                                 onPressed: () {
                                   setState(() {
                                     _obscureConfirm = !_obscureConfirm;

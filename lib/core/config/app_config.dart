@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart' show kReleaseMode;
+
 enum DataBackendMode {
   /// Cihaz içi donanım destekli güvenli kasa (Keychain/Keystore) + SQLite.
   /// Kullanıcıdan hiçbir sunucu kurulumu istemeden anında çalışır.
@@ -25,7 +27,10 @@ class AppConfig {
 
   /// Şifre ve JWT düz HTTP üzerinden gönderilmemeli: uzak sunucu için HTTPS zorunludur.
   /// Geliştirme kolaylığı için yalnızca yerel/emülatör adreslerinde HTTP kabul edilir.
-  static String? validateApiBaseUrl(String raw) {
+  static String? validateApiBaseUrl(
+    String raw, {
+    bool releaseMode = kReleaseMode,
+  }) {
     final Uri? uri = Uri.tryParse(raw.trim());
     if (uri == null || !uri.hasScheme || uri.host.isEmpty) {
       return 'Geçerli bir API adresi giriniz (ör. https://api.ornek.com/api/v1).';
@@ -37,14 +42,15 @@ class AppConfig {
       '10.0.3.2',
     };
     if (uri.scheme == 'https') return null;
-    if (uri.scheme == 'http' && localHosts.contains(uri.host)) return null;
+    // Sürüm derlemesinde 10.0.2.2 / 10.0.3.2 gerçek cihazda yönlendirilebilir
+    // LAN adresleridir: düz HTTP yalnızca geliştirme derlemesinde kabul edilir.
+    if (!releaseMode && uri.scheme == 'http' && localHosts.contains(uri.host)) {
+      return null;
+    }
     return 'Güvenlik için sunucu adresi https:// ile başlamalıdır.';
   }
 
-  AppConfig copyWith({
-    DataBackendMode? mode,
-    String? apiBaseUrl,
-  }) {
+  AppConfig copyWith({DataBackendMode? mode, String? apiBaseUrl}) {
     return AppConfig(
       mode: mode ?? this.mode,
       apiBaseUrl: apiBaseUrl ?? this.apiBaseUrl,

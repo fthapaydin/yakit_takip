@@ -84,6 +84,7 @@ class ImportedFuelRow {
     required this.liters,
     required this.pricePerLiter,
     required this.totalCost,
+    this.isFullTank = true,
     this.stationName,
   });
 
@@ -92,7 +93,23 @@ class ImportedFuelRow {
   final double liters;
   final double pricePerLiter;
   final double totalCost;
+  final bool isFullTank;
   final String? stationName;
+}
+
+/// V10 — CSV içe aktarma sonucu: okunan satırlar + atlanan satır sayısı.
+class CsvImportParseResult {
+  const CsvImportParseResult({
+    required this.rows,
+    required this.skippedLines,
+    required this.detectedFormat,
+  });
+
+  final List<ImportedFuelRow> rows;
+  final int skippedLines;
+
+  /// 'fuelio', 'header' (başlık eşlemeli) veya 'legacy' (sabit sıra).
+  final String detectedFormat;
 }
 
 class AnalyticsAndExportService {
@@ -173,9 +190,7 @@ class AnalyticsAndExportService {
         );
       }
     }
-    return points.length > 10
-        ? points.sublist(points.length - 10)
-        : points;
+    return points.length > 10 ? points.sublist(points.length - 10) : points;
   }
 
   static List<StationPerformanceSummary> buildStationRankings(
@@ -214,8 +229,9 @@ class AnalyticsAndExportService {
           fillCount: kv.value.length,
           totalLiters: liters,
           averageUnitPrice: liters > 0 ? (weightedPrice / liters) : 0,
-          averageConsumptionPer100Km:
-              consCount > 0 ? (consSum / consCount) : null,
+          averageConsumptionPer100Km: consCount > 0
+              ? (consSum / consCount)
+              : null,
         ),
       );
     }
@@ -223,8 +239,9 @@ class AnalyticsAndExportService {
     result.sort((StationPerformanceSummary a, StationPerformanceSummary b) {
       if (a.averageConsumptionPer100Km != null &&
           b.averageConsumptionPer100Km != null) {
-        return a.averageConsumptionPer100Km!
-            .compareTo(b.averageConsumptionPer100Km!);
+        return a.averageConsumptionPer100Km!.compareTo(
+          b.averageConsumptionPer100Km!,
+        );
       }
       return a.averageUnitPrice.compareTo(b.averageUnitPrice);
     });
@@ -238,8 +255,8 @@ class AnalyticsAndExportService {
         <String, List<AnalyzedFuelEntry>>{};
 
     for (final AnalyzedFuelEntry a in analyzed) {
-      final String label = (a.entry.driverName != null &&
-              a.entry.driverName!.trim().isNotEmpty)
+      final String label =
+          (a.entry.driverName != null && a.entry.driverName!.trim().isNotEmpty)
           ? a.entry.driverName!.trim()
           : 'Şahsi (Kendim)';
       grouped.putIfAbsent(label, () => <AnalyzedFuelEntry>[]).add(a);
@@ -269,8 +286,9 @@ class AnalyticsAndExportService {
           totalDistanceKm: dist,
           totalLiters: liters,
           totalCost: cost,
-          averageConsumptionPer100Km:
-              dist > 0 ? (litersWithDistance / dist) * 100.0 : null,
+          averageConsumptionPer100Km: dist > 0
+              ? (litersWithDistance / dist) * 100.0
+              : null,
         ),
       );
     }
@@ -290,7 +308,10 @@ class AnalyticsAndExportService {
   }) {
     final StringBuffer sb = StringBuffer();
     sb.writeln(
-      'Kayıt Türü;Tarih;Plaka;Sürücü;Kadran (km);Yapılan Yol (km);Sürüş Koşulu;UTTS Fişi;Yakıt Alt Türü;Miktar (${vehicle.fuelType.unitSymbol});Birim Fiyat (TL);Toplam Tutar (TL);KDV Hariç Matrah (TL);%20 KDV (TL);Ort. Tüketim (${vehicle.fuelType.unitSymbol}/100km);KM Maliyeti (TL/km);Anomali / Denetim;İstasyon / Kategori;Not',
+      _csvRow(
+        'Kayıt Türü;Tarih;Plaka;Sürücü;Kadran (km);Yapılan Yol (km);Sürüş Koşulu;UTTS Fişi;Yakıt Alt Türü;Miktar (${vehicle.fuelType.unitSymbol});Birim Fiyat (TL);Toplam Tutar (TL);KDV Hariç Matrah (TL);%20 KDV (TL);Ort. Tüketim (${vehicle.fuelType.unitSymbol}/100km);KM Maliyeti (TL/km);Anomali / Denetim;İstasyon / Kategori;Not'
+            .split(';'),
+      ),
     );
 
     for (final AnalyzedFuelEntry a in analyzedEntries) {
@@ -325,11 +346,12 @@ class AnalyticsAndExportService {
           _csvSafe(anomalySummary),
           _csvSafe(e.stationName ?? ''),
           _csvSafe(e.notes ?? ''),
-        ].join(';'),
+        ]._asCsvRow,
       );
     }
 
     for (final VehicleExpense ex in expenses) {
+      // Başlıktaki 19 sütunla hizalı: tutar "Toplam Tutar" (11), kategori 17, not 18
       sb.writeln(
         <String>[
           'Masraf / Bakım',
@@ -341,12 +363,17 @@ class AnalyticsAndExportService {
           '-',
           '-',
           '-',
+          '-',
+          '-',
           TrFormatters.decimal(ex.amount),
+          '-',
+          '-',
+          '-',
           '-',
           '-',
           _csvSafe('${ex.category.label} - ${ex.title}'),
           _csvSafe(ex.notes ?? ''),
-        ].join(';'),
+        ]._asCsvRow,
       );
     }
 
@@ -382,8 +409,9 @@ class AnalyticsAndExportService {
       'schemaVersion': 2,
       'exportedAt': DateTime.now().toIso8601String(),
       'vehicle': vehicle.toJson(),
-      'fuelEntries':
-          entries.map((FuelEntry e) => e.toJson()).toList(growable: false),
+      'fuelEntries': entries
+          .map((FuelEntry e) => e.toJson())
+          .toList(growable: false),
       'expenses': expenses
           .map((VehicleExpense e) => e.toJson())
           .toList(growable: false),
@@ -394,67 +422,131 @@ class AnalyticsAndExportService {
     return const JsonEncoder.withIndent('  ').convert(payload);
   }
 
-  /// Dış CSV metninden (örn. "2026-12-01;142300;45,00;46,50;2092,50;Opet"
-  /// veya virgül ayraçlı Fuelio/Drivvo formatı) yakıt satırlarını ayrıştırır.
-  static List<ImportedFuelRow> parseExternalCsv(String rawCsv) {
-    final List<String> lines = rawCsv
-        .split(RegExp(r'[\r\n]+'))
-        .map((String l) => l.trim())
-        .where((String l) => l.isNotEmpty)
+  static const int maxImportLines = 20000;
+
+  /// Geriye uyumlu kısa yol: yalnızca satırları döner.
+  static List<ImportedFuelRow> parseExternalCsv(String rawCsv) =>
+      parseExternalCsvDetailed(rawCsv).rows;
+
+  /// V10 — Dış CSV'den yakıt satırlarını ayrıştırır.
+  /// - Fuelio dışa aktarımı: `## Log` bölümü okunur (Price = toplam tutar, Full 0/1).
+  /// - Başlık satırı varsa sütunlar ada göre eşlenir (Drivvo/genel tablo).
+  /// - Başlık yoksa eski sabit sıra: Tarih;KM;Litre;Birim Fiyat;Tutar;İstasyon.
+  static CsvImportParseResult parseExternalCsvDetailed(String rawCsv) {
+    final List<String> allLines = rawCsv
+        .replaceAll('\ufeff', '')
+        .split(RegExp(r'\r\n|\r|\n'))
+        .take(maxImportLines)
         .toList(growable: false);
 
-    final List<ImportedFuelRow> rows = <ImportedFuelRow>[];
-    for (final String line in lines) {
-      final bool semicolon = line.contains(';');
-      final List<String> cols = (semicolon ? line.split(';') : line.split(','))
-          .map((String c) => c.replaceAll('"', '').trim())
-          .toList(growable: false);
-
-      if (cols.length < 4) continue;
-
-      // Başlık satırını atla
-      if (cols[0].toLowerCase().contains('tarih') ||
-          cols[0].toLowerCase().contains('date') ||
-          cols[0].toLowerCase().contains('kayıt')) {
+    // Fuelio: "## Vehicle" / "## Log" / "## Costs" bölümleri
+    // Fuelio bölüm başlıkları tırnaklı da olabilir: "## Log"
+    String unquote(String l) => l.replaceAll('"', '').trim();
+    final bool hasSections = allLines.any(
+      (String l) => unquote(l).startsWith('##'),
+    );
+    final List<String> lines = <String>[];
+    String section = '';
+    for (final String raw in allLines) {
+      final String l = raw.trim();
+      if (unquote(l).startsWith('##')) {
+        section = unquote(l).substring(2).trim().toLowerCase();
         continue;
       }
+      if (l.isEmpty) continue;
+      if (hasSections && section != 'log') continue;
+      lines.add(l);
+    }
+    if (lines.isEmpty) {
+      return const CsvImportParseResult(
+        rows: <ImportedFuelRow>[],
+        skippedLines: 0,
+        detectedFormat: 'legacy',
+      );
+    }
 
-      DateTime? dt = DateTime.tryParse(cols[0]);
-      if (dt == null) {
-        // GG.AA.YYYY formatı kontrolü
-        final RegExpMatch? trDate =
-            RegExp(r'^(\d{1,2})[./-](\d{1,2})[./-](\d{4})').firstMatch(cols[0]);
-        if (trDate != null) {
-          dt = DateTime(
-            int.parse(trDate.group(3)!),
-            int.parse(trDate.group(2)!),
-            int.parse(trDate.group(1)!),
-            12,
-          );
-        }
+    final String delimiter = _detectDelimiter(lines.first);
+    final bool dotIsDecimal = delimiter != ';';
+    final _CsvColumns? mapped = _CsvColumns.fromHeader(
+      _splitCsvLine(lines.first, delimiter),
+    );
+    final _CsvColumns cols = mapped ?? _CsvColumns.legacy;
+    final Iterable<String> dataLines = mapped != null ? lines.skip(1) : lines;
+    final String format = hasSections
+        ? 'fuelio'
+        : (mapped != null ? 'header' : 'legacy');
+
+    final DateTime now = DateTime.now();
+    final List<ImportedFuelRow> rows = <ImportedFuelRow>[];
+    int skipped = 0;
+    for (final String line in dataLines) {
+      final List<String> c = _splitCsvLine(line, delimiter);
+      String cell(int? i) => (i == null || i >= c.length) ? '' : c[i].trim();
+
+      final DateTime? dt = _parseFlexibleDate(cell(cols.date));
+      final double? kmRaw = parseFlexibleNumber(
+        cell(cols.odometer),
+        dotIsDecimal: dotIsDecimal,
+      );
+      final double? liters = parseFlexibleNumber(
+        cell(cols.liters),
+        dotIsDecimal: dotIsDecimal,
+      );
+      double? unit = parseFlexibleNumber(
+        cell(cols.unitPrice),
+        dotIsDecimal: dotIsDecimal,
+      );
+      double? total = parseFlexibleNumber(
+        cell(cols.total),
+        dotIsDecimal: dotIsDecimal,
+      );
+
+      if (dt == null ||
+          dt.year < 1990 ||
+          dt.isAfter(now.add(const Duration(days: 1))) ||
+          kmRaw == null ||
+          kmRaw <= 0 ||
+          kmRaw > 9999999 ||
+          liters == null ||
+          liters < 0.5 ||
+          liters > 2000) {
+        skipped++;
+        continue;
       }
-      if (dt == null) continue;
+      if ((unit == null || unit <= 0) && total != null && total > 0) {
+        unit = total / liters;
+      }
+      if (unit == null || unit < 1.0 || unit > 500) {
+        skipped++;
+        continue;
+      }
+      if (total == null || total <= 0) total = liters * unit;
 
-      final int? km = TrFormatters.parseInteger(cols[1]);
-      final double? liters = TrFormatters.parseDecimal(cols[2]);
-      final double? price = TrFormatters.parseDecimal(cols[3]);
-      if (km == null || liters == null || price == null) continue;
-      if (km <= 0 || liters < 0.5 || price < 1.0) continue;
-
-      final double total = cols.length >= 5
-          ? (TrFormatters.parseDecimal(cols[4]) ?? (liters * price))
-          : (liters * price);
-      final String? station =
-          (cols.length >= 6 && cols[5].isNotEmpty) ? cols[5] : null;
+      final String fullRaw = cell(cols.full).toLowerCase();
+      final bool isFull =
+          fullRaw.isEmpty ||
+          !<String>{
+            '0',
+            'false',
+            'hayır',
+            'hayir',
+            'no',
+            'kısmi',
+            'partial',
+          }.contains(fullRaw);
+      final String station = cell(cols.station);
 
       rows.add(
         ImportedFuelRow(
           recordedAt: dt,
-          odometerKm: km,
+          odometerKm: kmRaw.round(),
           liters: liters,
-          pricePerLiter: price,
+          pricePerLiter: unit,
           totalCost: total,
-          stationName: station,
+          isFullTank: isFull,
+          stationName: station.isEmpty
+              ? null
+              : (station.length > 60 ? station.substring(0, 60) : station),
         ),
       );
     }
@@ -463,10 +555,239 @@ class AnalyticsAndExportService {
       (ImportedFuelRow a, ImportedFuelRow b) =>
           a.recordedAt.compareTo(b.recordedAt),
     );
-    return rows;
+    return CsvImportParseResult(
+      rows: rows,
+      skippedLines: skipped,
+      detectedFormat: format,
+    );
+  }
+
+  static String _detectDelimiter(String line) {
+    int count(String ch) => _splitCsvLine(line, ch).length;
+    final int semi = count(';');
+    final int comma = count(',');
+    final int tab = count('\t');
+    if (tab > semi && tab > comma) return '\t';
+    return semi >= comma ? ';' : ',';
+  }
+
+  /// Tırnak duyarlı CSV satır bölücü ("45,50" tek hücre kalır, "" kaçışı desteklenir).
+  static List<String> _splitCsvLine(String line, String delimiter) {
+    final List<String> out = <String>[];
+    final StringBuffer cur = StringBuffer();
+    bool inQuotes = false;
+    for (int i = 0; i < line.length; i++) {
+      final String ch = line[i];
+      if (ch == '"') {
+        if (inQuotes && i + 1 < line.length && line[i + 1] == '"') {
+          cur.write('"');
+          i++;
+        } else {
+          inQuotes = !inQuotes;
+        }
+      } else if (ch == delimiter && !inQuotes) {
+        out.add(cur.toString());
+        cur.clear();
+      } else {
+        cur.write(ch);
+      }
+    }
+    out.add(cur.toString());
+    return out;
+  }
+
+  /// İçe aktarma için esnek sayı ayrıştırıcı.
+  /// "2.092,50" → 2092.5 · "1,234.56" → 1234.56 · "46.859" (nokta ondalık
+  /// biçimde) → 46.859 · ";" ayraçlı TR dosyada "142.300" → 142300.
+  static double? parseFlexibleNumber(String raw, {required bool dotIsDecimal}) {
+    String s = raw.replaceAll(RegExp(r'[^0-9.,\-]'), '');
+    if (s.isEmpty || s == '-') return null;
+    final int lastDot = s.lastIndexOf('.');
+    final int lastComma = s.lastIndexOf(',');
+    if (lastDot >= 0 && lastComma >= 0) {
+      s = lastComma > lastDot
+          ? s.replaceAll('.', '').replaceAll(',', '.')
+          : s.replaceAll(',', '');
+    } else if (lastComma >= 0) {
+      s = ','.allMatches(s).length > 1
+          ? s.replaceAll(',', '')
+          : s.replaceAll(',', '.');
+    } else if (lastDot >= 0) {
+      final bool thousands =
+          '.'.allMatches(s).length > 1 ||
+          (!dotIsDecimal && RegExp(r'^-?\d{1,3}\.\d{3}$').hasMatch(s));
+      if (thousands) s = s.replaceAll('.', '');
+    }
+    return double.tryParse(s);
+  }
+
+  static DateTime? _parseFlexibleDate(String raw) {
+    final String v = raw.trim();
+    if (v.isEmpty) return null;
+    final DateTime? iso = DateTime.tryParse(v);
+    if (iso != null) return iso.isUtc ? iso.toLocal() : iso;
+    final RegExpMatch? m = RegExp(
+      r'^(\d{1,2})[./-](\d{1,2})[./-](\d{4})(?:[ T](\d{1,2}):(\d{2}))?',
+    ).firstMatch(v);
+    if (m == null) return null;
+    final int day = int.parse(m.group(1)!);
+    final int month = int.parse(m.group(2)!);
+    if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+    return DateTime(
+      int.parse(m.group(3)!),
+      month,
+      day,
+      m.group(4) != null ? int.parse(m.group(4)!) : 12,
+      m.group(5) != null ? int.parse(m.group(5)!) : 0,
+    );
   }
 
   static String _csvSafe(String input) {
-    return input.replaceAll(';', ',').replaceAll('\n', ' ').trim();
+    final String flat = input
+        .replaceAll('\r', ' ')
+        .replaceAll('\n', ' ')
+        .replaceAll('\t', ' ')
+        .trim();
+    // CSV/formül enjeksiyonu: = + - @ ile başlayan metin Excel'de formül olarak çalışır
+    if (flat.isNotEmpty && '=+-@'.contains(flat[0])) return "'$flat";
+    return flat;
+  }
+
+  static String _csvRow(List<String> cells) =>
+      cells.map((String c) => '"${c.replaceAll('"', '""')}"').join(';');
+}
+
+extension on List<String> {
+  String get _asCsvRow => AnalyticsAndExportService._csvRow(this);
+}
+
+class _CsvColumns {
+  const _CsvColumns({
+    this.date,
+    this.odometer,
+    this.liters,
+    this.unitPrice,
+    this.total,
+    this.full,
+    this.station,
+  });
+
+  final int? date;
+  final int? odometer;
+  final int? liters;
+  final int? unitPrice;
+  final int? total;
+  final int? full;
+  final int? station;
+
+  /// Başlıksız eski biçim: Tarih;KM;Litre;Birim;Tutar;İstasyon
+  static const _CsvColumns legacy = _CsvColumns(
+    date: 0,
+    odometer: 1,
+    liters: 2,
+    unitPrice: 3,
+    total: 4,
+    station: 5,
+  );
+
+  static _CsvColumns? fromHeader(List<String> header) {
+    final List<String> h = header
+        .map((String c) => c.trim().toLowerCase())
+        .toList(growable: false);
+    // Rakamla başlayan hücre varsa bu bir veri satırıdır
+    if (h.any((String c) => RegExp(r'^\d').hasMatch(c))) return null;
+
+    int? find(bool Function(String c) test, {Set<int> exclude = const {}}) {
+      for (int i = 0; i < h.length; i++) {
+        if (!exclude.contains(i) && test(h[i])) return i;
+      }
+      return null;
+    }
+
+    final int? date = find(
+      (String c) =>
+          c.startsWith('tarih') ||
+          c.startsWith('date') ||
+          c == 'data' ||
+          c.startsWith('datum') ||
+          c.startsWith('fecha'),
+    );
+    final int? odo = find(
+      (String c) =>
+          !c.contains('/100') &&
+          !c.contains('yapılan') &&
+          !c.contains('trip') &&
+          (c.startsWith('odo') ||
+              c.startsWith('kadran') ||
+              c.startsWith('kilometre') ||
+              c.startsWith('mileage') ||
+              c == 'km' ||
+              c.startsWith('km ') ||
+              c.startsWith('km(')),
+    );
+    final int? unit = find(
+      (String c) =>
+          c.contains('volumeprice') ||
+          c.contains('birim') ||
+          c.contains('unit price') ||
+          c.contains('price per') ||
+          c.contains('price/l') ||
+          c.contains('fiyat/l'),
+    );
+    final Set<int> notUnit = <int>{?unit};
+    final int? liters = find(
+      (String c) =>
+          !c.contains('type') &&
+          !c.contains('tür') &&
+          !c.contains('price') &&
+          !c.contains('/100') &&
+          (c.startsWith('litre') ||
+              c.startsWith('liter') ||
+              c.startsWith('miktar') ||
+              c.startsWith('volume') ||
+              c.startsWith('quantity') ||
+              c.startsWith('fuel (') ||
+              c == 'fuel'),
+      exclude: notUnit,
+    );
+    final int? total = find(
+      (String c) =>
+          c.contains('tutar') ||
+          c.contains('toplam') ||
+          c.contains('total') ||
+          c.contains('cost') ||
+          c.startsWith('price') ||
+          c.startsWith('fiyat'),
+      exclude: notUnit,
+    );
+    final int? full = find(
+      (String c) =>
+          c == 'full' ||
+          c.startsWith('full ') ||
+          c.contains('dolu') ||
+          c.contains('full tank'),
+    );
+    final int? station = find(
+      (String c) =>
+          !c.contains('id') &&
+          (c.contains('istasyon') ||
+              c.contains('station') ||
+              c.startsWith('city') ||
+              c.contains('şehir') ||
+              c.contains('location')),
+      exclude: <int>{?unit, ?total},
+    );
+
+    if (date == null || odo == null || liters == null) return null;
+    if (unit == null && total == null) return null;
+    return _CsvColumns(
+      date: date,
+      odometer: odo,
+      liters: liters,
+      unitPrice: unit,
+      total: total,
+      full: full,
+      station: station,
+    );
   }
 }

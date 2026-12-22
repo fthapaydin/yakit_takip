@@ -23,7 +23,9 @@ class OdometerScanOutcome {
     this.isPrivacyMasked = true,
   });
 
-  final String savedImagePath;
+  /// Maskeleme başarısız olursa null: maskelenmemiş (EXIF/GPS, kart/VKN
+  /// satırları içeren) ham görsel hiçbir zaman kalıcı olarak saklanmaz.
+  final String? savedImagePath;
   final String rawText;
   final List<OdometerCandidate> candidates;
   final ReceiptFuelSuggestion receiptSuggestion;
@@ -130,17 +132,20 @@ class OdometerOcrService {
 
     // Arka plan Isolate içinde fiş dışı alanları ve kart/VKN satırlarını blurla + EXIF temizle
     int redactedCount = 0;
-    String persistedMaskedPath;
+    String? persistedMaskedPath;
+    bool masked = false;
     try {
-      final MaskedImageOutput masked =
+      final MaskedImageOutput output =
           await SecureReceiptImageProcessor.processInIsolate(
             sourceBytes: rawBytes,
             plan: maskPlan,
           );
-      redactedCount = masked.redactedBlockCount;
-      persistedMaskedPath = await _writeMaskedBytes(masked.jpegBytes);
+      redactedCount = output.redactedBlockCount;
+      persistedMaskedPath = await _writeMaskedBytes(output.jpegBytes);
+      masked = true;
     } catch (_) {
-      persistedMaskedPath = await _writeMaskedBytes(rawBytes);
+      // Ham görsel saklanmaz; OCR önerileri yine de kullanılabilir.
+      persistedMaskedPath = null;
     }
 
     final List<OdometerCandidate> candidates =
@@ -158,6 +163,7 @@ class OdometerOcrService {
       receiptSuggestion: receipt,
       imageCapturedAt: capturedAt,
       redactedSensitiveBlocks: redactedCount,
+      isPrivacyMasked: masked,
     );
   }
 
@@ -232,7 +238,7 @@ class OdometerOcrService {
     return targetPath;
   }
 
-  void _tryDeleteTempPickerFile(String tempPath, {required String keepPath}) {
+  void _tryDeleteTempPickerFile(String tempPath, {String? keepPath}) {
     if (tempPath == keepPath) return;
     try {
       final String lower = tempPath.toLowerCase();

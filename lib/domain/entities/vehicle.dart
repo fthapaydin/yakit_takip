@@ -58,20 +58,20 @@ class Vehicle {
       tankCapacityLiters: capRaw == null ? null : (capRaw as num).toDouble(),
       createdAt: DateTime.parse(
         (map['created_at'] ?? map['createdAt'])! as String,
-      ),
+      ).toLocal(),
     );
   }
 
   Map<String, Object?> toJson() => <String, Object?>{
-        'id': id,
-        'ownerId': ownerId,
-        'name': name,
-        'plate': plate,
-        'fuelType': fuelType.code,
-        'initialKm': initialKm,
-        'tankCapacityLiters': tankCapacityLiters,
-        'createdAt': createdAt.toIso8601String(),
-      };
+    'id': id,
+    'ownerId': ownerId,
+    'name': name,
+    'plate': plate,
+    'fuelType': fuelType.code,
+    'initialKm': initialKm,
+    'tankCapacityLiters': tankCapacityLiters,
+    'createdAt': createdAt.toIso8601String(),
+  };
 }
 
 class Driver {
@@ -100,16 +100,16 @@ class Driver {
       note: map['note'] as String?,
       createdAt: DateTime.parse(
         (map['created_at'] ?? map['createdAt'])! as String,
-      ),
+      ).toLocal(),
     );
   }
 
   Map<String, Object?> toJson() => <String, Object?>{
-        'id': id,
-        'ownerId': ownerId,
-        'fullName': fullName,
-        'phone': phone,
-        'note': note,
-        'createdAt': createdAt.toIso8601String(),
-      };
+    'id': id,
+    'ownerId': ownerId,
+    'fullName': fullName,
+    'phone': phone,
+    'note': note,
+    'createdAt': createdAt.toIso8601String(),
+  };
 }

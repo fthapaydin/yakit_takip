@@ -27,7 +27,7 @@ class AppUser {
       email: map['email']! as String,
       createdAt: DateTime.parse(
         (map['created_at'] ?? map['createdAt'])! as String,
-      ),
+      ).toLocal(),
     );
   }
 }

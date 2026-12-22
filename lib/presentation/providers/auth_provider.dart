@@ -6,6 +6,7 @@ import '../../data/datasources/local/app_database.dart';
 import '../../data/datasources/local/secure_session_vault.dart';
 import '../../data/datasources/remote/remote_api_client.dart';
 import '../../data/repositories/hybrid_auth_repository.dart';
+import '../../data/services/reminder_notification_service.dart';
 import '../../domain/entities/app_user.dart';
 import '../../domain/repositories/auth_repository.dart';
 
@@ -223,6 +224,8 @@ class AuthController extends Notifier<AuthState> {
   }
 
   Future<void> signOut() async {
+    // Bu kullanıcının hatırlatıcı bildirimleri sonraki kullanıcıya görünmesin
+    await ref.read(reminderNotificationServiceProvider).cancelAll();
     await ref.read(authRepositoryProvider).signOut();
     state = const AuthState(isInitializing: false);
   }

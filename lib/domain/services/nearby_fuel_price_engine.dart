@@ -430,3 +430,17 @@ const List<String> kTurkishProvinces = <String>[
   'Yozgat',
   'Zonguldak',
 ];
+
+/// V10 — İl seçici sırası: en çok kullanılan büyük iller üstte, sonra alfabetik.
+const List<String> kPriorityProvinces = <String>[
+  'İstanbul',
+  'Ankara',
+  'İzmir',
+  'Bursa',
+  'Antalya',
+];
+
+final List<String> kProvincePickerOrder = <String>[
+  ...kPriorityProvinces.where(kTurkishProvinces.contains),
+  ...kTurkishProvinces.where((String p) => !kPriorityProvinces.contains(p)),
+];

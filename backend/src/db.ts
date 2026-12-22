@@ -116,6 +116,19 @@ export function openDatabase(dbFilePath: string): DatabaseSync {
   if (!userColumns.some((c) => c.name === 'token_version')) {
     db.exec('ALTER TABLE users ADD COLUMN token_version INTEGER NOT NULL DEFAULT 0;');
   }
+  // V10 göçü: mobilin gönderdiği UTTS / rezerv / sürüş koşulu alanları
+  const fuelColumns = db.prepare('PRAGMA table_info(fuel_entries)').all() as Array<{ name: string }>;
+  const fuelMigrations: Array<[string, string]> = [
+    ['is_reserve_light', 'INTEGER NOT NULL DEFAULT 0'],
+    ['is_utts_verified', 'INTEGER NOT NULL DEFAULT 0'],
+    ['driving_condition', "TEXT NOT NULL DEFAULT 'mixed'"],
+    ['image_captured_at', 'TEXT'],
+  ];
+  for (const [name, type] of fuelMigrations) {
+    if (!fuelColumns.some((c) => c.name === name)) {
+      db.exec(`ALTER TABLE fuel_entries ADD COLUMN ${name} ${type};`);
+    }
+  }
   db.exec(`
     CREATE INDEX IF NOT EXISTS idx_revoked_tokens_expiry ON revoked_tokens(expires_at);
     CREATE INDEX IF NOT EXISTS idx_service_reminders_vehicle ON service_reminders(vehicle_id);

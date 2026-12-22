@@ -1,4 +1,5 @@
 import 'dart:convert';
+
 import 'package:sqflite/sqflite.dart';
 import 'package:uuid/uuid.dart';
 
@@ -31,12 +32,36 @@ class HybridAuthRepository implements AuthRepository {
   final int pbkdf2Iterations;
   final Uuid _uuid = const Uuid();
 
+  /// İmza doğrulaması sunucudadır; burada yalnızca `exp` okunur ki süresi
+  /// dolmuş jetonla açılıp her ekranda hata görülmesin.
+  static bool _isJwtExpired(String jwt) {
+    try {
+      final List<String> parts = jwt.split('.');
+      if (parts.length != 3) return true;
+      final Object? payload = jsonDecode(
+        utf8.decode(base64Url.decode(base64Url.normalize(parts[1]))),
+      );
+      if (payload is! Map<String, Object?>) return true;
+      final Object? exp = payload['exp'];
+      if (exp is! num) return false;
+      final int nowSec = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+      return exp.toInt() <= nowSec + 30;
+    } catch (_) {
+      return true;
+    }
+  }
+
   @override
   Future<AppUser?> restoreSession() async {
     if (config.mode == DataBackendMode.remoteApi) {
       final String? jwt = await sessionVault.read(_keyRemoteJwt);
       final String? cachedUser = await sessionVault.read(_keyRemoteUserJson);
       if (jwt == null || cachedUser == null) return null;
+      if (_isJwtExpired(jwt)) {
+        await sessionVault.delete(_keyRemoteJwt);
+        await sessionVault.delete(_keyRemoteUserJson);
+        return null;
+      }
       try {
         final Map<String, Object?> decoded =
             jsonDecode(cachedUser) as Map<String, Object?>;
@@ -78,8 +103,10 @@ class HybridAuthRepository implements AuthRepository {
     final String? emailErr = AppValidators.validateEmail(cleanEmail);
     if (emailErr != null) throw AppException(emailErr);
 
-    final String? pwErr =
-        AppValidators.validatePassword(password, email: cleanEmail);
+    final String? pwErr = AppValidators.validatePassword(
+      password,
+      email: cleanEmail,
+    );
     if (pwErr != null) throw AppException(pwErr);
 
     if (config.mode == DataBackendMode.remoteApi) {
@@ -91,8 +118,7 @@ class HybridAuthRepository implements AuthRepository {
           'password': password,
         },
       );
-      final Map<String, Object?> userMap =
-          res['user']! as Map<String, Object?>;
+      final Map<String, Object?> userMap = res['user']! as Map<String, Object?>;
       final String token = res['token']! as String;
       final String recoveryKey = res['recoveryKey']! as String;
       final AppUser user = AppUser.fromMap(userMap);
@@ -167,13 +193,9 @@ class HybridAuthRepository implements AuthRepository {
     if (config.mode == DataBackendMode.remoteApi) {
       final Map<String, Object?> res = await _remote.postJson(
         '/auth/login',
-        body: <String, Object?>{
-          'email': cleanEmail,
-          'password': password,
-        },
+        body: <String, Object?>{'email': cleanEmail, 'password': password},
       );
-      final Map<String, Object?> userMap =
-          res['user']! as Map<String, Object?>;
+      final Map<String, Object?> userMap = res['user']! as Map<String, Object?>;
       final String token = res['token']! as String;
       await sessionVault.write(_keyRemoteJwt, token);
       await sessionVault.write(_keyRemoteUserJson, jsonEncode(userMap));
@@ -197,8 +219,9 @@ class HybridAuthRepository implements AuthRepository {
     if (lockedUntilRaw != null) {
       final DateTime lockedUntil = DateTime.parse(lockedUntilRaw);
       if (lockedUntil.isAfter(DateTime.now())) {
-        final int remainingSec =
-            lockedUntil.difference(DateTime.now()).inSeconds;
+        final int remainingSec = lockedUntil
+            .difference(DateTime.now())
+            .inSeconds;
         final int mins = (remainingSec / 60).ceil();
         throw AppException(
           'Çok sayıda hatalı giriş denemesi yapıldı. Lütfen $mins dakika sonra tekrar deneyiniz.',
@@ -212,8 +235,9 @@ class HybridAuthRepository implements AuthRepository {
       final int attempts = ((row['failed_attempts'] as int?) ?? 0) + 1;
       String? nextLock;
       if (attempts >= AppConfig.maxFailedLoginAttempts) {
-        nextLock =
-            DateTime.now().add(AppConfig.lockoutDuration).toIso8601String();
+        nextLock = DateTime.now()
+            .add(AppConfig.lockoutDuration)
+            .toIso8601String();
       }
       await db.update(
         'users',
@@ -229,10 +253,7 @@ class HybridAuthRepository implements AuthRepository {
 
     await db.update(
       'users',
-      <String, Object?>{
-        'failed_attempts': 0,
-        'locked_until': null,
-      },
+      <String, Object?>{'failed_attempts': 0, 'locked_until': null},
       where: 'id = ?',
       whereArgs: <Object?>[row['id']],
     );
@@ -252,16 +273,19 @@ class HybridAuthRepository implements AuthRepository {
     final String? emailErr = AppValidators.validateEmail(cleanEmail);
     if (emailErr != null) throw AppException(emailErr);
 
-    final String normalizedKey =
-        PasswordHasher.normalizeRecoveryKey(recoveryKey);
+    final String normalizedKey = PasswordHasher.normalizeRecoveryKey(
+      recoveryKey,
+    );
     if (normalizedKey.length < 10) {
       throw const AppException(
         'Kayıt sırasında verilen 12 haneli kurtarma anahtarını eksiksiz giriniz.',
       );
     }
 
-    final String? pwErr =
-        AppValidators.validatePassword(newPassword, email: cleanEmail);
+    final String? pwErr = AppValidators.validatePassword(
+      newPassword,
+      email: cleanEmail,
+    );
     if (pwErr != null) throw AppException(pwErr);
 
     if (config.mode == DataBackendMode.remoteApi) {
@@ -368,14 +392,14 @@ class HybridAuthRepository implements AuthRepository {
       throw const AppException('Mevcut şifreniz hatalı.');
     }
 
-    final String? pwErr =
-        AppValidators.validatePassword(newPassword, email: email);
+    final String? pwErr = AppValidators.validatePassword(
+      newPassword,
+      email: email,
+    );
     if (pwErr != null) throw AppException(pwErr);
 
     if (currentPassword == newPassword) {
-      throw const AppException(
-        'Yeni şifreniz mevcut şifrenizle aynı olamaz.',
-      );
+      throw const AppException('Yeni şifreniz mevcut şifrenizle aynı olamaz.');
     }
 
     final String nextHash = PasswordHasher.hashSecret(

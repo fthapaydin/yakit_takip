@@ -87,11 +87,11 @@ class FuelEntry {
   final DateTime createdAt;
 
   String? get fuelSubTypeLabel => switch (fuelSubType) {
-        'lpg' => 'LPG',
-        'gasoline' => 'Benzin',
-        'electric' => 'Elektrik',
-        _ => null,
-      };
+    'lpg' => 'LPG',
+    'gasoline' => 'Benzin',
+    'electric' => 'Elektrik',
+    _ => null,
+  };
 
   static bool _parseBool(Object? raw, {bool fallback = false}) {
     return switch (raw) {
@@ -102,8 +102,7 @@ class FuelEntry {
   }
 
   factory FuelEntry.fromMap(Map<String, Object?> map) {
-    final Object? capAtRaw =
-        map['image_captured_at'] ?? map['imageCapturedAt'];
+    final Object? capAtRaw = map['image_captured_at'] ?? map['imageCapturedAt'];
     return FuelEntry(
       id: map['id']! as String,
       vehicleId: (map['vehicle_id'] ?? map['vehicleId'])! as String,
@@ -112,8 +111,8 @@ class FuelEntry {
       driverName: (map['driver_name'] ?? map['driverName']) as String?,
       odometerKm: ((map['odometer_km'] ?? map['odometerKm'])! as num).toInt(),
       liters: ((map['liters'])! as num).toDouble(),
-      pricePerLiter:
-          ((map['price_per_liter'] ?? map['pricePerLiter'])! as num).toDouble(),
+      pricePerLiter: ((map['price_per_liter'] ?? map['pricePerLiter'])! as num)
+          .toDouble(),
       totalCost: ((map['total_cost'] ?? map['totalCost'])! as num).toDouble(),
       isFullTank: _parseBool(
         map['is_full_tank'] ?? map['isFullTank'],
@@ -129,7 +128,7 @@ class FuelEntry {
         (map['driving_condition'] ?? map['drivingCondition']) as String?,
       ),
       imageCapturedAt: (capAtRaw is String && capAtRaw.isNotEmpty)
-          ? DateTime.tryParse(capAtRaw)
+          ? DateTime.tryParse(capAtRaw)?.toLocal()
           : null,
       fuelSubType: (map['fuel_sub_type'] ?? map['fuelSubType']) as String?,
       stationName: (map['station_name'] ?? map['stationName']) as String?,
@@ -138,35 +137,35 @@ class FuelEntry {
           (map['odometer_image_path'] ?? map['odometerImagePath']) as String?,
       recordedAt: DateTime.parse(
         (map['recorded_at'] ?? map['recordedAt'])! as String,
-      ),
+      ).toLocal(),
       createdAt: DateTime.parse(
         (map['created_at'] ?? map['createdAt'])! as String,
-      ),
+      ).toLocal(),
     );
   }
 
   Map<String, Object?> toJson() => <String, Object?>{
-        'id': id,
-        'vehicleId': vehicleId,
-        'ownerId': ownerId,
-        'driverId': driverId,
-        'driverName': driverName,
-        'odometerKm': odometerKm,
-        'liters': liters,
-        'pricePerLiter': pricePerLiter,
-        'totalCost': totalCost,
-        'isFullTank': isFullTank,
-        'isReserveLightOn': isReserveLightOn,
-        'isUttsVerified': isUttsVerified,
-        'drivingCondition': drivingCondition.code,
-        'imageCapturedAt': imageCapturedAt?.toIso8601String(),
-        'fuelSubType': fuelSubType,
-        'stationName': stationName,
-        'notes': notes,
-        'odometerImagePath': odometerImagePath,
-        'recordedAt': recordedAt.toIso8601String(),
-        'createdAt': createdAt.toIso8601String(),
-      };
+    'id': id,
+    'vehicleId': vehicleId,
+    'ownerId': ownerId,
+    'driverId': driverId,
+    'driverName': driverName,
+    'odometerKm': odometerKm,
+    'liters': liters,
+    'pricePerLiter': pricePerLiter,
+    'totalCost': totalCost,
+    'isFullTank': isFullTank,
+    'isReserveLightOn': isReserveLightOn,
+    'isUttsVerified': isUttsVerified,
+    'drivingCondition': drivingCondition.code,
+    'imageCapturedAt': imageCapturedAt?.toIso8601String(),
+    'fuelSubType': fuelSubType,
+    'stationName': stationName,
+    'notes': notes,
+    'odometerImagePath': odometerImagePath,
+    'recordedAt': recordedAt.toIso8601String(),
+    'createdAt': createdAt.toIso8601String(),
+  };
 }
 
 class AnalyzedFuelEntry {

@@ -67,26 +67,26 @@ class VehicleExpense {
           (map['receipt_image_path'] ?? map['receiptImagePath']) as String?,
       recordedAt: DateTime.parse(
         (map['recorded_at'] ?? map['recordedAt'])! as String,
-      ),
+      ).toLocal(),
       createdAt: DateTime.parse(
         (map['created_at'] ?? map['createdAt'])! as String,
-      ),
+      ).toLocal(),
     );
   }
 
   Map<String, Object?> toJson() => <String, Object?>{
-        'id': id,
-        'vehicleId': vehicleId,
-        'ownerId': ownerId,
-        'category': category.code,
-        'title': title,
-        'amount': amount,
-        'odometerKm': odometerKm,
-        'notes': notes,
-        'receiptImagePath': receiptImagePath,
-        'recordedAt': recordedAt.toIso8601String(),
-        'createdAt': createdAt.toIso8601String(),
-      };
+    'id': id,
+    'vehicleId': vehicleId,
+    'ownerId': ownerId,
+    'category': category.code,
+    'title': title,
+    'amount': amount,
+    'odometerKm': odometerKm,
+    'notes': notes,
+    'receiptImagePath': receiptImagePath,
+    'recordedAt': recordedAt.toIso8601String(),
+    'createdAt': createdAt.toIso8601String(),
+  };
 }
 
 enum ReminderType {
@@ -106,21 +106,9 @@ enum ReminderType {
     'Zorunlu Trafik Sigortası',
     defaultIntervalMonths: 12,
   ),
-  kasko(
-    'kasko',
-    'Kasko Yenileme',
-    defaultIntervalMonths: 12,
-  ),
-  mtv(
-    'mtv',
-    'MTV Taksit Ödemesi',
-    defaultIntervalMonths: 6,
-  ),
-  timingBelt(
-    'timing_belt',
-    'Triger & Ağır Bakım',
-    defaultIntervalKm: 90000,
-  ),
+  kasko('kasko', 'Kasko Yenileme', defaultIntervalMonths: 12),
+  mtv('mtv', 'MTV Taksit Ödemesi', defaultIntervalMonths: 6),
+  timingBelt('timing_belt', 'Triger & Ağır Bakım', defaultIntervalKm: 90000),
   tireChange(
     'tire_change',
     'Lastik Değişimi / Kontrolü',
@@ -208,7 +196,7 @@ class ServiceReminder {
       title: map['title']! as String,
       targetKm: tKm == null ? null : (tKm as num).toInt(),
       targetDate: (tDate is String && tDate.isNotEmpty)
-          ? DateTime.tryParse(tDate)
+          ? DateTime.tryParse(tDate)?.toLocal()
           : null,
       intervalKm: iKm == null ? null : (iKm as num).toInt(),
       intervalMonths: iMonths == null ? null : (iMonths as num).toInt(),
@@ -220,7 +208,7 @@ class ServiceReminder {
       notes: map['notes'] as String?,
       createdAt: DateTime.parse(
         (map['created_at'] ?? map['createdAt'])! as String,
-      ),
+      ).toLocal(),
     );
   }
 
@@ -229,12 +217,15 @@ class ServiceReminder {
     DateTime? referenceDate,
   }) {
     final DateTime now = referenceDate ?? DateTime.now();
-    final int? remKm =
-        targetKm != null ? (targetKm! - currentOdometerKm) : null;
+    final int? remKm = targetKm != null
+        ? (targetKm! - currentOdometerKm)
+        : null;
     final int? remDays = targetDate != null
-        ? DateTime(targetDate!.year, targetDate!.month, targetDate!.day)
-            .difference(DateTime(now.year, now.month, now.day))
-            .inDays
+        ? DateTime(
+            targetDate!.year,
+            targetDate!.month,
+            targetDate!.day,
+          ).difference(DateTime(now.year, now.month, now.day)).inDays
         : null;
 
     final bool overdueKm = remKm != null && remKm <= 0;
@@ -275,17 +266,82 @@ class ServiceReminder {
   }
 
   Map<String, Object?> toJson() => <String, Object?>{
-        'id': id,
-        'vehicleId': vehicleId,
-        'ownerId': ownerId,
-        'type': type.code,
-        'title': title,
-        'targetKm': targetKm,
-        'targetDate': targetDate?.toIso8601String(),
-        'intervalKm': intervalKm,
-        'intervalMonths': intervalMonths,
-        'isCompleted': isCompleted,
-        'notes': notes,
-        'createdAt': createdAt.toIso8601String(),
-      };
+    'id': id,
+    'vehicleId': vehicleId,
+    'ownerId': ownerId,
+    'type': type.code,
+    'title': title,
+    'targetKm': targetKm,
+    'targetDate': targetDate?.toIso8601String(),
+    'intervalKm': intervalKm,
+    'intervalMonths': intervalMonths,
+    'isCompleted': isCompleted,
+    'notes': notes,
+    'createdAt': createdAt.toIso8601String(),
+  };
+}
+
+/// V10 — Hatırlatıcı tamamlandığında bir sonraki hedefi hesaplar.
+/// Tekrarlı ise yeni KM/tarih hedefi, değilse tamamlandı işareti döner.
+class ReminderAdvance {
+  const ReminderAdvance({
+    required this.targetKm,
+    required this.targetDate,
+    required this.isCompleted,
+  });
+
+  final int? targetKm;
+  final DateTime? targetDate;
+  final bool isCompleted;
+
+  static ReminderAdvance compute({
+    required ServiceReminder reminder,
+    required int currentOdometerKm,
+    required DateTime now,
+  }) {
+    final int? intervalKm = reminder.intervalKm;
+    final int? intervalMonths = reminder.intervalMonths;
+    final bool kmRecurring = intervalKm != null && intervalKm > 0;
+    final bool dateRecurring = intervalMonths != null && intervalMonths > 0;
+
+    if (!kmRecurring && !dateRecurring) {
+      return ReminderAdvance(
+        targetKm: reminder.targetKm,
+        targetDate: reminder.targetDate,
+        isCompleted: true,
+      );
+    }
+
+    final int? nextKm = kmRecurring
+        ? currentOdometerKm + intervalKm
+        : reminder.targetKm;
+    DateTime? nextDate = reminder.targetDate;
+    if (dateRecurring) {
+      final DateTime base =
+          reminder.targetDate != null && reminder.targetDate!.isAfter(now)
+          ? reminder.targetDate!
+          : now;
+      nextDate = addMonthsClamped(base, intervalMonths);
+    }
+    return ReminderAdvance(
+      targetKm: nextKm,
+      targetDate: nextDate,
+      isCompleted: false,
+    );
+  }
+
+  /// 31 Ocak + 1 ay = 28/29 Şubat (Dart'ın 3 Mart'a taşmasını engeller).
+  static DateTime addMonthsClamped(DateTime base, int months) {
+    final int totalMonths = base.month - 1 + months;
+    final int year = base.year + totalMonths ~/ 12;
+    final int month = totalMonths % 12 + 1;
+    final int lastDay = DateTime(year, month + 1, 0).day;
+    return DateTime(
+      year,
+      month,
+      base.day > lastDay ? lastDay : base.day,
+      base.hour,
+      base.minute,
+    );
+  }
 }

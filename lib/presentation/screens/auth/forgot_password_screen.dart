@@ -175,6 +175,9 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                                 size: 19,
                               ),
                               suffixIcon: IconButton(
+                                tooltip: _obscurePassword
+                                    ? 'Şifreyi göster'
+                                    : 'Şifreyi gizle',
                                 onPressed: () {
                                   setState(() {
                                     _obscurePassword = !_obscurePassword;

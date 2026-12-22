@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/formatters/tr_formatters.dart';
@@ -14,6 +13,7 @@ import '../../widgets/guarded_actions.dart';
 import '../../widgets/kontak_widgets.dart';
 import '../../widgets/odometer_photo_viewer.dart';
 import '../vehicles/vehicle_form_sheet.dart';
+import 'expense_form_sheet.dart';
 
 class ExpensesAndRemindersView extends ConsumerStatefulWidget {
   const ExpensesAndRemindersView({super.key});
@@ -43,10 +43,9 @@ class _ExpensesAndRemindersViewState
           : '',
     );
     DateTime? targetDate = initialType.defaultIntervalMonths != null
-        ? DateTime(
-            DateTime.now().year,
-            DateTime.now().month + initialType.defaultIntervalMonths!,
-            DateTime.now().day,
+        ? ReminderAdvance.addMonthsClamped(
+            DateTime.now(),
+            initialType.defaultIntervalMonths!,
           )
         : null;
     bool recurring = true;
@@ -109,11 +108,9 @@ class _ExpensesAndRemindersViewState
                                 )
                               : '';
                           targetDate = val.defaultIntervalMonths != null
-                              ? DateTime(
-                                  DateTime.now().year,
-                                  DateTime.now().month +
-                                      val.defaultIntervalMonths!,
-                                  DateTime.now().day,
+                              ? ReminderAdvance.addMonthsClamped(
+                                  DateTime.now(),
+                                  val.defaultIntervalMonths!,
                                 )
                               : null;
                         });
@@ -175,7 +172,7 @@ class _ExpensesAndRemindersViewState
                           ),
                           if (targetDate != null)
                             IconButton(
-                              visualDensity: VisualDensity.compact,
+                              tooltip: 'Tarihi temizle',
                               onPressed: () =>
                                   setModalState(() => targetDate = null),
                               icon: const Icon(Icons.clear, size: 17),
@@ -242,181 +239,11 @@ class _ExpensesAndRemindersViewState
     BuildContext context,
     Vehicle vehicle,
     int currentKm,
-  ) async {
-    ExpenseCategory category = ExpenseCategory.maintenance;
-    final TextEditingController titleCtrl = TextEditingController(
-      text: category.label,
-    );
-    final TextEditingController amountCtrl = TextEditingController();
-    final TextEditingController kmCtrl = TextEditingController(
-      text: TrFormatters.integer(currentKm),
-    );
-    final TextEditingController notesCtrl = TextEditingController();
-    String? receiptPath;
-
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
-      builder: (BuildContext ctx) {
-        return StatefulBuilder(
-          builder: (BuildContext ctx, StateSetter setModalState) {
-            return Padding(
-              padding: EdgeInsets.only(
-                left: 20,
-                right: 20,
-                top: 20,
-                bottom: MediaQuery.of(ctx).viewInsets.bottom + 24,
-              ),
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: <Widget>[
-                    const Text(
-                      'Gider Ekle',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    DropdownButtonFormField<ExpenseCategory>(
-                      initialValue: category,
-                      isExpanded: true,
-                      decoration: const InputDecoration(labelText: 'Kategori'),
-                      items: ExpenseCategory.values
-                          .map(
-                            (ExpenseCategory c) =>
-                                DropdownMenuItem<ExpenseCategory>(
-                                  value: c,
-                                  child: Text(
-                                    c.label,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                          )
-                          .toList(growable: false),
-                      onChanged: (ExpenseCategory? val) {
-                        if (val == null) return;
-                        setModalState(() {
-                          category = val;
-                          titleCtrl.text = val.label;
-                        });
-                      },
-                    ),
-                    const SizedBox(height: 10),
-                    TextField(
-                      controller: titleCtrl,
-                      decoration: const InputDecoration(labelText: 'Başlık'),
-                    ),
-                    const SizedBox(height: 10),
-                    Row(
-                      children: <Widget>[
-                        Expanded(
-                          child: TextField(
-                            controller: amountCtrl,
-                            keyboardType: const TextInputType.numberWithOptions(
-                              decimal: true,
-                            ),
-                            inputFormatters: [
-                              TrDecimalInputFormatter(maxIntegerDigits: 8),
-                            ],
-                            decoration: const InputDecoration(
-                              labelText: 'Tutar',
-                              hintText: '4.500,00',
-                              suffixText: '₺',
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: TextField(
-                            controller: kmCtrl,
-                            keyboardType: TextInputType.number,
-                            inputFormatters: [TrIntegerInputFormatter()],
-                            decoration: const InputDecoration(
-                              labelText: 'Kadran',
-                              suffixText: 'km',
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    TextField(
-                      controller: notesCtrl,
-                      decoration: const InputDecoration(labelText: 'Not'),
-                    ),
-                    const SizedBox(height: 10),
-                    OutlinedButton.icon(
-                      onPressed: () async {
-                        final String? saved = await ref
-                            .read(odometerOcrServiceProvider)
-                            .pickOnlyReceiptImage(source: ImageSource.gallery);
-                        if (saved != null) {
-                          setModalState(() => receiptPath = saved);
-                        }
-                      },
-                      icon: Icon(
-                        receiptPath != null
-                            ? Icons.check_circle_outline
-                            : Icons.receipt_long_outlined,
-                        size: 18,
-                      ),
-                      label: Text(
-                        receiptPath != null
-                            ? 'Fiş Eklendi'
-                            : 'Fiş / Fatura Ekle',
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    FilledButton(
-                      onPressed: () async {
-                        final double? amount = TrFormatters.parseDecimal(
-                          amountCtrl.text,
-                        );
-                        if (amount == null || amount < 1) {
-                          ScaffoldMessenger.of(ctx).showSnackBar(
-                            const SnackBar(
-                              content: Text('Geçerli bir tutar giriniz.'),
-                            ),
-                          );
-                          return;
-                        }
-                        try {
-                          await ref
-                              .read(fleetControllerProvider.notifier)
-                              .addExpense(
-                                vehicleId: vehicle.id,
-                                category: category,
-                                title: titleCtrl.text,
-                                amount: amount,
-                                odometerKm: TrFormatters.parseInteger(
-                                  kmCtrl.text,
-                                ),
-                                notes: notesCtrl.text,
-                                receiptImagePath: receiptPath,
-                                recordedAt: DateTime.now(),
-                              );
-                          if (ctx.mounted) Navigator.of(ctx).pop();
-                        } on AppException catch (e) {
-                          if (!ctx.mounted) return;
-                          ScaffoldMessenger.of(ctx)
-                              .showSnackBar(SnackBar(content: Text(e.message)));
-                        }
-                      },
-                      child: const Text('Kaydet'),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
-        );
-      },
+  ) {
+    return showExpenseFormSheet(
+      context,
+      vehicle: vehicle,
+      currentKm: currentKm,
     );
   }
 
@@ -750,6 +577,12 @@ class _ExpensesAndRemindersViewState
               padding: const EdgeInsets.only(bottom: 8),
               child: Card(
                 child: ListTile(
+                  onTap: () => showExpenseFormSheet(
+                    context,
+                    vehicle: vehicle,
+                    currentKm: currentKm,
+                    existing: exp,
+                  ),
                   title: Text(
                     exp.title,
                     maxLines: 1,
@@ -777,6 +610,7 @@ class _ExpensesAndRemindersViewState
                       if (exp.receiptImagePath != null &&
                           File(exp.receiptImagePath!).existsSync())
                         IconButton(
+                          tooltip: 'Fişi görüntüle',
                           visualDensity: VisualDensity.compact,
                           onPressed: () {
                             Navigator.of(context).push(

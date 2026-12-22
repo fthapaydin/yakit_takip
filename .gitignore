@@ -63,3 +63,6 @@ backend/uploads/*
 .env
 .env.*
 !.env.example
+
+# Kotlin derleme oturum önbelleği
+**/android/.kotlin/

@@ -289,7 +289,7 @@ class _NearbyPricesViewState extends ConsumerState<NearbyPricesView> {
                     labelText: 'İl',
                     prefixIcon: Icon(Icons.location_city_outlined, size: 19),
                   ),
-                  items: kTurkishProvinces
+                  items: kProvincePickerOrder
                       .map(
                         (String p) =>
                             DropdownMenuItem<String>(value: p, child: Text(p)),

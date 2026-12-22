@@ -6,10 +6,14 @@ plugins {
 
 android {
     namespace = "com.yakittakip.yakit_takip"
-    compileSdk = flutter.compileSdkVersion
+    // flutter_local_notifications 23 → androidx.core 1.19 en az API 37 ile derlenmeli.
+    // Yalnızca derleme SDK'sı; targetSdk (çalışma davranışı) değişmez.
+    compileSdk = maxOf(flutter.compileSdkVersion, 37)
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
+        // flutter_local_notifications zamanlanmış bildirimler için gerekli
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -46,4 +50,8 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }

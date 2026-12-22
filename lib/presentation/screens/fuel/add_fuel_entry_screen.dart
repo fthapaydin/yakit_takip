@@ -100,8 +100,22 @@ class _AddFuelEntryScreenState extends ConsumerState<AddFuelEntryScreen> {
     }
   }
 
+  /// Bu ekranda çekilip henüz bir kayda bağlanmamış maskelenmiş fotoğraflar.
+  /// Kaydedilmeden çıkılırsa veya fotoğraf değiştirilirse cihazdan silinir.
+  final Set<String> _unsavedImages = <String>{};
+
+  static void _deleteQuietly(String path) {
+    try {
+      final File f = File(path);
+      if (f.existsSync()) f.deleteSync();
+    } catch (_) {
+      // Silinemeyen geçici dosya akışı bozmaz
+    }
+  }
+
   @override
   void dispose() {
+    _unsavedImages.forEach(_deleteQuietly);
     _kmCtrl.dispose();
     _litersCtrl.dispose();
     _unitPriceCtrl.dispose();
@@ -187,9 +201,22 @@ class _AddFuelEntryScreenState extends ConsumerState<AddFuelEntryScreen> {
             minimumExpectedKm: minExpectedKm,
           );
       if (!mounted || outcome == null) return;
+      if (outcome.savedImagePath == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Fotoğraf gizlilik için maskelenemediği için saklanmadı. '
+              'Okunan değerler forma aktarıldı.',
+            ),
+          ),
+        );
+      }
 
       final ReceiptFuelSuggestion rec = outcome.receiptSuggestion;
       setState(() {
+        if (outcome.savedImagePath != null) {
+          _unsavedImages.add(outcome.savedImagePath!);
+        }
         _odometerImagePath = outcome.savedImagePath;
         _imageCapturedAt = outcome.imageCapturedAt;
         _ocrCandidates = outcome.candidates;
@@ -397,6 +424,12 @@ class _AddFuelEntryScreenState extends ConsumerState<AddFuelEntryScreen> {
               odometerImagePath: _odometerImagePath,
             );
       }
+      // Kayda bağlanan fotoğraf korunur; düzenlemede değiştirilen eski
+      // fotoğraf artık hiçbir kayda ait olmadığından silinir.
+      final String? saved = _odometerImagePath;
+      if (saved != null) _unsavedImages.remove(saved);
+      final String? previous = widget.existingEntry?.odometerImagePath;
+      if (previous != null && previous != saved) _deleteQuietly(previous);
       if (!mounted) return;
       Navigator.of(context).pop(true);
     } on AppException catch (e) {
@@ -579,7 +612,11 @@ class _AddFuelEntryScreenState extends ConsumerState<AddFuelEntryScreen> {
                                   color: Colors.black54,
                                   borderRadius: BorderRadius.circular(20),
                                   child: IconButton(
-                                    visualDensity: VisualDensity.compact,
+                                    tooltip: 'Fotoğrafı kaldır',
+                                    constraints: const BoxConstraints(
+                                      minWidth: 48,
+                                      minHeight: 48,
+                                    ),
                                     onPressed: () {
                                       setState(() {
                                         _odometerImagePath = null;

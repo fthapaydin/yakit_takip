@@ -94,8 +94,8 @@ Bu şartname; kullanıcının bulunduğu konuma göre yakın istasyonları ve fi
 - `test/data/auth_repository_test.dart`: kurtarma anahtarı tek kullanımlık.
 
 ## 5. Bilinen Kalanlar (sonraki sürüm)
-- Masraf/hatırlatıcı/şifre alt sayfalarında controller `dispose` ve çift gönderim koruması; masraf tarihi geriye alınamıyor.
+- Masraf/hatırlatıcı/şifre alt sayfalarında controller `dispose` ve çift gönderim koruması; masraf tarihi geriye alınamıyor. → **Masraf formu ve geçmiş tarih V10'da çözüldü** (hatırlatıcı/şifre sayfaları açık).
 - Yedek/CSV'nin panoya otomatik kopyalanması (hassas veri) → isteğe bağlı yapılmalı.
-- Araç düzenleme arayüzü (repository hazır, ekran yok).
+- ~~Araç düzenleme arayüzü~~ → V10'da eklendi (spec 14).
 - `home_shell_screen.dart` (1.500+ satır) ve `analytics_and_tools_screen.dart` dosyalarının alt görünümlere bölünmesi.
 - Yerel SQLite veritabanı şifrelenmemiştir (Spec 03'teki "anahtar materyali Keystore'da" ifadesi yalnızca oturum için geçerlidir) → SQLCipher değerlendirilmeli.

@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -13,6 +12,7 @@ import '../../providers/fleet_provider.dart';
 import '../../widgets/fuel_entry_card.dart';
 import '../../widgets/guarded_actions.dart';
 import '../../widgets/kontak_widgets.dart';
+import '../../widgets/secure_clipboard.dart';
 import '../analytics/analytics_and_tools_screen.dart';
 import '../expenses/expenses_and_reminders_screen.dart';
 import '../fuel/add_fuel_entry_screen.dart';
@@ -297,10 +297,12 @@ class _RecoveryKeyNoticeBanner extends ConsumerWidget {
                   children: <Widget>[
                     TextButton(
                       onPressed: () {
-                        Clipboard.setData(ClipboardData(text: recoveryKey));
+                        copySensitiveToClipboard(recoveryKey);
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(
-                            content: Text('Kurtarma anahtarı kopyalandı.'),
+                            content: Text(
+                              'Kurtarma anahtarı kopyalandı. Pano 60 sn sonra temizlenecek.',
+                            ),
                           ),
                         );
                       },
@@ -411,6 +413,8 @@ class _DashboardTab extends ConsumerWidget {
                       ),
                       child: Text(
                         vehicle.plate,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w800,
@@ -1039,6 +1043,8 @@ class _FleetVehicleCard extends StatelessWidget {
                     ),
                     child: Text(
                       v.plate,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         color: Colors.white,
                         fontSize: 12,

@@ -16,6 +16,7 @@ Araçların yakıt alımlarını, kadran (kilometre sayacı) ekran görüntüler
 - **Türkiye UTTS %20 KDV Özeti, Zam Simülatörü, Bölgesel Fiyatlar & Ekspertiz Karnesi:** UTTS fişlerinden KDV/matrah ayrıştırması, zam kuyruk simülatörü, sefer kâr hesabı, il bazlı en ucuz dağıtıcı kıyaslaması (CollectAPI + Backend Proxy), **Dijital Torpido & Lastik KM Sayacı** ve ikinci el satış için **Fiyat/Plaka Gizlemeli Doğrulanmış KM Ekspertiz Karnesi**.
 - **Yakınımdaki İstasyonlar (V7):** Konumunuza göre 3/5/10 km içindeki istasyonları (OpenStreetMap) mesafe ve fiyatla listeler; fiyat önceliği **son 72 saatteki kendi fişiniz → dağıtıcının il liste fiyatı (CollectAPI, sunucuda 6 sa önbellek)**. Kaynak yoksa uydurma fiyat gösterilmez. Konum dış servise yalnızca ~1 km hassasiyetle gider; tek dokunuşla yol tarifi.
 - **Tek Tuşla PDF Muhasebe & Filo Raporu (V8):** Bu Ay / Geçen Ay / Yıl Başından dönemleri için plaka bazlı yakıt, masraf, `L/100 km`, `TL/km` ve UTTS %20 KDV (matrah/indirilebilir KDV) tablosu; isteğe bağlı plaka maskeleme ve alım dökümü; WhatsApp/E-posta ile paylaşım.
+- **Düzenleme, Bildirim ve Uygulamalar Arası Geçiş (V10):** Araç ve masraf kayıtları düzenlenebilir, masraf geçmiş tarihle girilebilir; muayene/sigorta/MTV gibi tarihli hatırlatıcılar için cihaz içi bildirim (7 gün önce + son gün, 09:00) ve KM eşiği bildirimi; **Fuelio / Drivvo / Excel CSV dosyasından** başlık eşlemeli içe aktarma, Kontak yedeğinden geri yükleme ve dosyaları paylaşım menüsüyle gönderme.
 - **Akıllı Üçlü Yakıt Hesaplama & Kontroller:** Litre, Birim Fiyat ve Toplam Tutar alanlarından herhangi ikisi girildiğinde üçüncüsünü otomatik hesaplar; geriye düşen kilometreyi ve geçersiz miktarları engeller.
 - **Şahsi Kullanım + İsteğe Bağlı Şoför Takibi:** Varsayılan olarak şahsi aracınız için yalın çalışır; dilerseniz şoför ekleyip kimin kaç kilometre yaptığını filtreleyebilirsiniz.
 - **Sıfır Kurulumlu Donanım Güvenliği + Hazır REST API:**
@@ -40,6 +41,7 @@ Tüm teknik şartnameler [`specs/`](./specs) klasöründedir:
 - [`11-v7-nearby-prices-and-security-hardening-spec.md`](./specs/11-v7-nearby-prices-and-security-hardening-spec.md) — Yakınımdaki İstasyon Fiyatları ve Güvenlik/Mantık Sertleştirme Şartnamesi
 - [`12-v8-pdf-accounting-and-fleet-report-spec.md`](./specs/12-v8-pdf-accounting-and-fleet-report-spec.md) — Tek Tuşla PDF Muhasebe & Filo Raporu Şartnamesi
 - [`13-v9-driver-mode-and-offline-sync-spec.md`](./specs/13-v9-driver-mode-and-offline-sync-spec.md) — Rol Bazlı Şoför Modu ve Çevrimdışı Senkronizasyon Şartnamesi (taslak)
+- [`14-v10-competitor-parity-edit-notify-migrate-spec.md`](./specs/14-v10-competitor-parity-edit-notify-migrate-spec.md) — Rakip Paritesi: Düzenleme, Hatırlatıcı Bildirimleri, Uygulamalar Arası Geçiş ve V10 Güvenlik Denetimi
 
 ## Çalıştırma ve Testler
 

@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/repositories/hybrid_fleet_repository.dart';
 import '../../data/services/odometer_ocr_service.dart';
 import '../../data/services/regional_fuel_prices_service.dart';
+import '../../data/services/reminder_notification_service.dart';
 import '../../domain/entities/app_user.dart';
 import '../../domain/entities/expense_and_reminder.dart';
 import '../../domain/entities/fleet_overview.dart';
@@ -11,8 +14,10 @@ import '../../domain/entities/glovebox_profile.dart';
 import '../../domain/entities/vehicle.dart';
 import '../../domain/repositories/fleet_repository.dart';
 import '../../domain/services/analytics_and_export_service.dart';
+import '../../domain/services/backup_codec.dart';
 import '../../domain/services/fleet_report_builder.dart';
 import '../../domain/services/fuel_analysis_engine.dart';
+import '../../domain/services/reminder_notification_planner.dart';
 import 'auth_provider.dart';
 
 final Provider<FleetRepository> fleetRepositoryProvider =
@@ -161,11 +166,37 @@ class FleetController extends Notifier<FleetState> {
     if (userId == null) {
       return const FleetState();
     }
-    Future<void>.microtask(() => refreshAll());
+    Future<void>.microtask(() async {
+      await refreshAll();
+      // Oturum açılınca bildirim planı bu kullanıcının verisiyle yeniden kurulur
+      unawaited(_syncReminderNotifications());
+    });
     return const FleetState(isLoading: true);
   }
 
   AppUser? get _currentUser => ref.read(authControllerProvider).user;
+
+  /// V10 — Tüm araçların tarihli hatırlatıcılarından yerel bildirim planını
+  /// yeniden kurar (idempotent). Hata uygulama akışını etkilemez.
+  Future<void> _syncReminderNotifications() async {
+    final AppUser? user = _currentUser;
+    if (user == null) return;
+    try {
+      final FleetRepository repo = ref.read(fleetRepositoryProvider);
+      final List<ServiceReminder> all = <ServiceReminder>[];
+      for (final Vehicle v in state.vehicles) {
+        all.addAll(await repo.listReminders(ownerId: user.id, vehicleId: v.id));
+      }
+      if (_currentUser?.id != user.id) return;
+      await ref
+          .read(reminderNotificationServiceProvider)
+          .reschedule(
+            ReminderNotificationPlanner.plan(all, now: DateTime.now()),
+          );
+    } catch (_) {
+      // Bildirim planı kurulamazsa hatırlatıcılar ana ekranda görünmeye devam eder
+    }
+  }
 
   Future<void> refreshAll({String? preferredVehicleId}) async {
     final AppUser? user = _currentUser;
@@ -317,6 +348,30 @@ class FleetController extends Notifier<FleetState> {
     return created;
   }
 
+  Future<void> updateVehicle({
+    required String vehicleId,
+    required String name,
+    required String plate,
+    required FuelType fuelType,
+    required int initialKm,
+    double? tankCapacityLiters,
+  }) async {
+    final AppUser? user = _currentUser;
+    if (user == null) throw const AppException('Oturum açık değil.');
+    await ref
+        .read(fleetRepositoryProvider)
+        .updateVehicle(
+          ownerId: user.id,
+          vehicleId: vehicleId,
+          name: name,
+          plate: plate,
+          fuelType: fuelType,
+          initialKm: initialKm,
+          tankCapacityLiters: tankCapacityLiters,
+        );
+    await refreshAll(preferredVehicleId: vehicleId);
+  }
+
   Future<void> removeVehicle(String vehicleId) async {
     final AppUser? user = _currentUser;
     if (user == null) return;
@@ -324,6 +379,7 @@ class FleetController extends Notifier<FleetState> {
         .read(fleetRepositoryProvider)
         .deleteVehicle(ownerId: user.id, vehicleId: vehicleId);
     await refreshAll();
+    unawaited(_syncReminderNotifications());
   }
 
   Future<Driver> addDriver({
@@ -398,7 +454,33 @@ class FleetController extends Notifier<FleetState> {
           notes: notes,
           odometerImagePath: odometerImagePath,
         );
+    final bool sameVehicle = state.selectedVehicle?.id == vehicleId;
+    final int previousKm = state.currentVehicleKm;
     await refreshAll(preferredVehicleId: vehicleId);
+    if (sameVehicle && state.selectedVehicle?.id == vehicleId) {
+      unawaited(_notifyKmThresholds(previousKm, state.currentVehicleKm));
+    }
+  }
+
+  /// KM hatırlatıcısı eşiği (≤ 500 km kaldı / gecikti) bu kayıtla ilk kez
+  /// geçildiyse bir kez anlık yerel bildirim gösterir.
+  Future<void> _notifyKmThresholds(int previousKm, int currentKm) async {
+    if (currentKm <= previousKm) return;
+    final ReminderNotificationService notifier = ref.read(
+      reminderNotificationServiceProvider,
+    );
+    for (final ServiceReminder r
+        in ReminderNotificationPlanner.crossedKmThreshold(
+          state.reminders,
+          previousKm: previousKm,
+          currentKm: currentKm,
+        )) {
+      await notifier.showNow(
+        id: ReminderNotificationPlanner.stableId(r.id, 'km'),
+        title: r.title,
+        body: ReminderNotificationPlanner.kmBody(r, currentKm),
+      );
+    }
   }
 
   Future<void> updateFuelEntry({
@@ -484,6 +566,33 @@ class FleetController extends Notifier<FleetState> {
     await refreshAll(preferredVehicleId: vehicleId);
   }
 
+  Future<void> updateExpense({
+    required String expenseId,
+    required String vehicleId,
+    required ExpenseCategory category,
+    required String title,
+    required double amount,
+    required DateTime recordedAt,
+    int? odometerKm,
+    String? notes,
+  }) async {
+    final AppUser? user = _currentUser;
+    if (user == null) throw const AppException('Oturum açık değil.');
+    await ref
+        .read(fleetRepositoryProvider)
+        .updateExpense(
+          ownerId: user.id,
+          expenseId: expenseId,
+          category: category,
+          title: title,
+          amount: amount,
+          recordedAt: recordedAt,
+          odometerKm: odometerKm,
+          notes: notes,
+        );
+    await refreshAll(preferredVehicleId: vehicleId);
+  }
+
   Future<void> removeExpense(String expenseId) async {
     final AppUser? user = _currentUser;
     if (user == null) return;
@@ -519,6 +628,13 @@ class FleetController extends Notifier<FleetState> {
           notes: notes,
         );
     await refreshAll(preferredVehicleId: vehicleId);
+    // İzin ilk hatırlatıcı eklenirken istenir (uygulama açılışında değil)
+    unawaited(
+      ref
+          .read(reminderNotificationServiceProvider)
+          .requestPermission()
+          .then((_) => _syncReminderNotifications()),
+    );
   }
 
   Future<void> completeReminder(ServiceReminder reminder) async {
@@ -532,6 +648,7 @@ class FleetController extends Notifier<FleetState> {
           currentOdometerKm: state.currentVehicleKm,
         );
     await refreshAll();
+    unawaited(_syncReminderNotifications());
   }
 
   Future<void> removeReminder(String reminderId) async {
@@ -541,6 +658,7 @@ class FleetController extends Notifier<FleetState> {
         .read(fleetRepositoryProvider)
         .deleteReminder(ownerId: user.id, reminderId: reminderId);
     await refreshAll();
+    unawaited(_syncReminderNotifications());
   }
 
   Future<void> saveGloveboxProfile({
@@ -598,7 +716,10 @@ class FleetController extends Notifier<FleetState> {
       inputs.add(
         VehicleReportInput(
           vehicle: v,
-          entries: await repo.listFuelEntries(ownerId: user.id, vehicleId: v.id),
+          entries: await repo.listFuelEntries(
+            ownerId: user.id,
+            vehicleId: v.id,
+          ),
           expenses: await repo.listExpenses(ownerId: user.id, vehicleId: v.id),
         ),
       );
@@ -610,30 +731,36 @@ class FleetController extends Notifier<FleetState> {
     );
   }
 
-  /// Dış CSV metninden yakıt kayıtlarını mükerrer kilometreleri atlayarak topluca içe aktarır.
-  Future<int> importFuelCsv(String rawCsv) async {
+  /// V10 — Dış CSV (Fuelio/Drivvo/genel tablo) yakıt kayıtlarını seçili araca
+  /// aktarır. Aynı KM'deki kayıt atlanır; reddedilen satırlar sayılır.
+  Future<ImportReport> importFuelCsv(String rawCsv) async {
     final AppUser? user = _currentUser;
     final Vehicle? vehicle = state.selectedVehicle;
     if (user == null || vehicle == null) {
       throw const AppException('Önce bir araç seçmelisiniz.');
     }
 
-    final List<ImportedFuelRow> parsed =
-        AnalyticsAndExportService.parseExternalCsv(rawCsv);
-    if (parsed.isEmpty) {
+    final CsvImportParseResult parsed =
+        AnalyticsAndExportService.parseExternalCsvDetailed(rawCsv);
+    if (parsed.rows.isEmpty) {
       throw const AppException(
-        'Geçerli CSV satırı bulunamadı. Örnek format: 2026-12-01;142300;45,00;46,50;2092,50;Opet',
+        'Geçerli yakıt satırı bulunamadı. Fuelio/Drivvo CSV dosyası veya '
+        'Tarih;KM;Litre;Birim Fiyat;Tutar;İstasyon biçimi desteklenir.',
       );
     }
 
-    final Set<int> existingKms = state.entries
-        .map((FuelEntry e) => e.odometerKm)
-        .toSet();
     final FleetRepository repo = ref.read(fleetRepositoryProvider);
-    int importedCount = 0;
+    final Set<int> existingKms = (await repo.listFuelEntries(
+      ownerId: user.id,
+      vehicleId: vehicle.id,
+    )).map((FuelEntry e) => e.odometerKm).toSet();
 
-    for (final ImportedFuelRow row in parsed) {
+    int imported = 0;
+    int duplicates = 0;
+    int rejected = parsed.skippedLines;
+    for (final ImportedFuelRow row in parsed.rows) {
       if (existingKms.contains(row.odometerKm)) {
+        duplicates++;
         continue;
       }
       try {
@@ -644,19 +771,153 @@ class FleetController extends Notifier<FleetState> {
           liters: row.liters,
           pricePerLiter: row.pricePerLiter,
           totalCost: row.totalCost,
-          isFullTank: true,
+          isFullTank: row.isFullTank,
           recordedAt: row.recordedAt,
           stationName: row.stationName,
         );
         existingKms.add(row.odometerKm);
-        importedCount++;
-      } catch (_) {
-        // Kronolojik sıraya uymayan satırı güvenli biçimde atla
+        imported++;
+      } on AppException {
+        // Kronolojiye uymayan / sunucunun reddettiği satır
+        rejected++;
       }
     }
 
     await refreshAll(preferredVehicleId: vehicle.id);
-    return importedCount;
+    return ImportReport(
+      imported: imported,
+      duplicates: duplicates,
+      rejected: rejected,
+      format: parsed.detectedFormat,
+    );
+  }
+
+  /// V10 — Kontak JSON yedeğini geri yükler. Aynı plakalı araç varsa ona
+  /// birleştirir (aynı KM'deki yakıt kaydı atlanır), yoksa araç oluşturur.
+  /// Kimlikler yeniden üretilir; dosyadaki sahip/fotoğraf alanları yok sayılır.
+  Future<ImportReport> restoreBackupJson(String rawJson) async {
+    final AppUser? user = _currentUser;
+    if (user == null) throw const AppException('Oturum açık değil.');
+
+    final BackupPayload backup = BackupPayload.parse(rawJson);
+    final FleetRepository repo = ref.read(fleetRepositoryProvider);
+    final String plateKey = backup.vehicle.plate
+        .replaceAll(' ', '')
+        .toUpperCase();
+
+    Vehicle? target;
+    for (final Vehicle v in state.vehicles) {
+      if (v.plate.replaceAll(' ', '').toUpperCase() == plateKey) target = v;
+    }
+    target ??= await repo.createVehicle(
+      ownerId: user.id,
+      name: backup.vehicle.name,
+      plate: backup.vehicle.plate,
+      fuelType: backup.vehicle.fuelType,
+      initialKm: backup.vehicle.initialKm,
+      tankCapacityLiters: backup.vehicle.tankCapacityLiters,
+    );
+
+    final Set<int> existingKms = (await repo.listFuelEntries(
+      ownerId: user.id,
+      vehicleId: target.id,
+    )).map((FuelEntry e) => e.odometerKm).toSet();
+    final Set<String> existingExpenses = (await repo.listExpenses(
+      ownerId: user.id,
+      vehicleId: target.id,
+    )).map(BackupPayload.expenseKey).toSet();
+    final Set<String> existingReminders = (await repo.listReminders(
+      ownerId: user.id,
+      vehicleId: target.id,
+    )).map((ServiceReminder r) => '${r.type.code}|${r.title}').toSet();
+
+    int imported = 0;
+    int duplicates = 0;
+    int rejected = backup.invalidItems;
+
+    for (final FuelEntry e in backup.fuelEntries) {
+      if (existingKms.contains(e.odometerKm)) {
+        duplicates++;
+        continue;
+      }
+      try {
+        await repo.addFuelEntry(
+          ownerId: user.id,
+          vehicleId: target.id,
+          odometerKm: e.odometerKm,
+          liters: e.liters,
+          pricePerLiter: e.pricePerLiter,
+          totalCost: e.totalCost,
+          isFullTank: e.isFullTank,
+          recordedAt: e.recordedAt,
+          isReserveLightOn: e.isReserveLightOn,
+          isUttsVerified: e.isUttsVerified,
+          drivingCondition: e.drivingCondition,
+          fuelSubType: e.fuelSubType,
+          stationName: e.stationName,
+          notes: e.notes,
+        );
+        existingKms.add(e.odometerKm);
+        imported++;
+      } on AppException {
+        rejected++;
+      }
+    }
+
+    for (final VehicleExpense x in backup.expenses) {
+      if (!existingExpenses.add(BackupPayload.expenseKey(x))) {
+        duplicates++;
+        continue;
+      }
+      try {
+        await repo.addExpense(
+          ownerId: user.id,
+          vehicleId: target.id,
+          category: x.category,
+          title: x.title,
+          amount: x.amount,
+          recordedAt: x.recordedAt,
+          odometerKm: x.odometerKm,
+          notes: x.notes,
+        );
+        imported++;
+      } on AppException {
+        rejected++;
+      }
+    }
+
+    for (final ServiceReminder r in backup.reminders) {
+      if (r.isCompleted ||
+          !existingReminders.add('${r.type.code}|${r.title}')) {
+        duplicates++;
+        continue;
+      }
+      try {
+        await repo.addReminder(
+          ownerId: user.id,
+          vehicleId: target.id,
+          type: r.type,
+          title: r.title,
+          targetKm: r.targetKm,
+          targetDate: r.targetDate,
+          intervalKm: r.intervalKm,
+          intervalMonths: r.intervalMonths,
+          notes: r.notes,
+        );
+        imported++;
+      } on AppException {
+        rejected++;
+      }
+    }
+
+    await refreshAll(preferredVehicleId: target.id);
+    unawaited(_syncReminderNotifications());
+    return ImportReport(
+      imported: imported,
+      duplicates: duplicates,
+      rejected: rejected,
+      format: 'backup',
+    );
   }
 }
 
