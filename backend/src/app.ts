@@ -11,13 +11,6 @@ import {
   verifyJwt,
   verifySecret,
 } from './security.ts';
-import {
-  FuelDataService,
-  PROVINCE_SLUGS,
-  UpstreamError,
-  isInsideTurkey,
-  toProvinceSlug,
-} from './fuelData.ts';
 
 interface RateWindow {
   count: number;
@@ -31,7 +24,6 @@ export interface ApiServerOptions {
   allowedOrigins?: string;
   /** Yalnızca güvenilir bir ters proxy arkasında `true` yapın (X-Forwarded-For okunur). */
   trustProxy?: boolean;
-  fuelData?: FuelDataService;
 }
 
 /** Beklenen (istemciye gösterilebilir) hatalar. Diğer her şey 500 + sunucu logu. */
@@ -228,8 +220,6 @@ function listLimit(url: URL): { limit: number; offset: number } {
 
 export function createApiServer(options: ApiServerOptions): http.Server {
   const { db, jwtSecret } = options;
-  const fuelData =
-    options.fuelData ?? new FuelDataService({ collectApiKey: process.env.COLLECTAPI_KEY });
   const allowedOrigins = new Set(
     (options.allowedOrigins ?? process.env.ALLOWED_ORIGINS ?? '')
       .split(',')
@@ -240,12 +230,11 @@ export function createApiServer(options: ApiServerOptions): http.Server {
 
   const generalBuckets = new Map<string, RateWindow>();
   const authBuckets = new Map<string, RateWindow>();
-  const priceBuckets = new Map<string, RateWindow>();
 
   // Süresi dolmuş limit pencerelerini ve iptal edilmiş jetonları periyodik temizle
   const janitor = setInterval(() => {
     const now = Date.now();
-    for (const map of [generalBuckets, authBuckets, priceBuckets]) {
+    for (const map of [generalBuckets, authBuckets]) {
       for (const [k, v] of map) if (v.resetAt <= now) map.delete(k);
     }
     db.prepare('DELETE FROM revoked_tokens WHERE expires_at < ?').run(Math.floor(now / 1000));
@@ -445,42 +434,6 @@ export function createApiServer(options: ApiServerOptions): http.Server {
     try {
       if (method === 'GET' && pathname === '/api/v1/health') {
         sendJson(res, 200, { status: 'ok', service: 'yakit-takip-api' });
-        return;
-      }
-
-      // İL BAZLI DAĞITICI FİYATLARI (CollectAPI anahtarını istemciden gizler, 6 saat önbellek)
-      if (method === 'GET' && pathname === '/api/v1/fuel-prices') {
-        if (!hit(priceBuckets, ip, 30, 60_000)) throw new HttpError(429, 'Çok fazla fiyat sorgusu.');
-        const city = toProvinceSlug(parsedUrl.searchParams.get('city') ?? '');
-        if (!PROVINCE_SLUGS.has(city)) throw new HttpError(400, 'Geçersiz il.');
-        const feed = await fuelData.provincePrices(city);
-        sendJson(res, 200, { ...feed });
-        return;
-      }
-
-      // YAKINIMDAKİ İSTASYONLAR (OpenStreetMap Overpass, ~1 km ızgara, 24 saat önbellek)
-      if (method === 'GET' && pathname === '/api/v1/stations/nearby') {
-        if (!hit(priceBuckets, ip, 30, 60_000)) throw new HttpError(429, 'Çok fazla istasyon sorgusu.');
-        const lat = Number(parsedUrl.searchParams.get('lat'));
-        const lng = Number(parsedUrl.searchParams.get('lng'));
-        // Tam sayıya yuvarlanır: 5.0001 gibi değerlerle önbelleği atlatıp Overpass'ı yormayı engeller
-        const radiusKm = Math.round(Number(parsedUrl.searchParams.get('radiusKm') ?? 5));
-        if (!Number.isFinite(lat) || !Number.isFinite(lng) || !isInsideTurkey(lat, lng)) {
-          throw new HttpError(400, 'Konum Türkiye sınırları içinde olmalıdır.');
-        }
-        if (!Number.isFinite(radiusKm) || radiusKm < 1 || radiusKm > 25) {
-          throw new HttpError(400, 'Arama yarıçapı 1 ile 25 km arasında olmalıdır.');
-        }
-        try {
-          const stations = await fuelData.nearbyStations(lat, lng, radiusKm);
-          sendJson(res, 200, {
-            stations,
-            attribution: '© OpenStreetMap katkıcıları (ODbL)',
-          });
-        } catch (err) {
-          if (err instanceof UpstreamError) throw new HttpError(503, err.message);
-          throw err;
-        }
         return;
       }
 

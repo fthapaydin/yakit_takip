@@ -69,7 +69,20 @@ zorunluluğu ve reklam en sık düşük puan sebebi (Fueliz/Autofolio "hesap yok
 - Yedek ve CSV dosyası paylaşım menüsüyle (Drive, e-posta) gönderilebilir.
 
 ### V10-04 Küçük iyileştirmeler
-- İl seçicide İstanbul, Ankara, İzmir, Bursa, Antalya en üstte, sonra alfabetik.
+- ~~İl seçicide İstanbul, Ankara, İzmir, Bursa, Antalya en üstte~~ — V10-05 ile fiyat ekranıyla birlikte kaldırıldı.
+- Yazı tipi: uygulama geneli Inter (OFL, uygulamaya gömülü; PDF raporu PT Sans'ta kalır).
+
+### V10-05 Yakıt fiyatları özelliğinin kaldırılması (22.12.2026)
+- Gerekçe: güvenilir, sürdürülebilir ve izinli bir **gerçek** fiyat kaynağı yok (EPDK istasyon
+  verisi reCAPTCHA arkasında; Opet/PO uçları resmî API değil; CollectAPI ücretli anahtar ister).
+  Gerçek veri olmadan özellik sunulmaz. Araştırma: `docs/notes/yakit-fiyat-kaynaklari.md`.
+- İstemci: Rapor ekranındaki **Fiyatlar** sekmesi, yakın istasyon ekranı, fiyat/konum servisleri,
+  `geolocator`, `geocoding`, `url_launcher` paketleri, Android konum izinleri ve iOS
+  `NSLocationWhenInUseUsageDescription` kaldırıldı. Eski sürümde kasaya yazılmış CollectAPI
+  anahtarı oturum açılırken silinir.
+- Sunucu: `GET /api/v1/fuel-prices`, `GET /api/v1/stations/nearby`, `fuelData.ts` ve
+  `COLLECTAPI_KEY` kaldırıldı.
+- Yakıt **kaydı**, tüketim analizi, UTTS KDV, raporlar ve içe/dışa aktarma etkilenmez.
 
 ## 3. Kabul kriterleri
 - Fuelio örnek CSV (Log bölümü) → doğru litre/birim fiyat/tutar/kısmi dolum.
@@ -105,4 +118,5 @@ zorunluluğu ve reklam en sık düşük puan sebebi (Fueliz/Autofolio "hesap yok
 
 ## 5. Backlog (V11+)
 Gelir takibi (taksi/kurye), aylık bütçe uyarısı, kaçırılan dolum işareti, EV şarj AC/DC
-ayrımı, ana ekran widget'ı / hızlı kısayol, Google Drive otomatik yedek.
+ayrımı, ana ekran widget'ı / hızlı kısayol, Google Drive otomatik yedek, gerçek veri
+kaynağı (lisanslı/izinli) netleşirse yakın istasyon fiyatlarının geri getirilmesi.

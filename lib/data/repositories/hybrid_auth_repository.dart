@@ -23,6 +23,7 @@ class HybridAuthRepository implements AuthRepository {
 
   static const String _keyActiveUserId = 'active_user_id';
   static const String _keyRemoteJwt = 'remote_jwt_token';
+  static const String _legacyCollectApiKey = 'collect_api_fuel_key';
   static const String _keyRemoteUserJson = 'remote_user_cache';
 
   final AppDatabase database;
@@ -53,6 +54,11 @@ class HybridAuthRepository implements AuthRepository {
 
   @override
   Future<AppUser?> restoreSession() async {
+    // Fiyat özelliği kaldırıldı: eski sürümde saklanmış CollectAPI anahtarı
+    // kasada sahipsiz kalmasın.
+    try {
+      await sessionVault.delete(_legacyCollectApiKey);
+    } catch (_) {}
     if (config.mode == DataBackendMode.remoteApi) {
       final String? jwt = await sessionVault.read(_keyRemoteJwt);
       final String? cachedUser = await sessionVault.read(_keyRemoteUserJson);

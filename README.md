@@ -13,8 +13,8 @@ Araçların yakıt alımlarını, kadran (kilometre sayacı) ekran görüntüler
 - **Analiz Grafikleri & 3 Modlu Yol/Depo Hesaplayıcı:** Son 6 ay yakıt/masraf çubuk grafiği, `L/100 km` tüketim trend eğrisi, **En Ekonomik İstasyon** ve **Şoför Performans** sıralamaları; kişi başı ücret paylaşımlı yolculuk hesaplayıcı, bütçe-menzil hesaplayıcı ve kalan depo doluluk kaydırıcısı.
 - **Ücretsiz Excel CSV / JSON Yedekleme & Gece Sürüşü Koyu Tema:** Reklamsız ve abonelik kilidi olmadan Türkçe Excel uyumlu CSV raporu, tam JSON yedekleme, Fuelio/Drivvo CSV toplu içe aktarma ve gece sürüşü koyu teması.
 - **"Yakıt Işığı Yandı" (Yedek Depo) Algoritması & Suistimal Dedektörü:** Depoyu fullemeden kısmi alımlarda iki rezerv ışığı arasında kesin `L/100 km` hesaplar; eski tarihli kadran fotoğrafını (EXIF), depo aşımını ve `%28+` tüketim sıçramasını yakalar.
-- **Türkiye UTTS %20 KDV Özeti, Zam Simülatörü, Bölgesel Fiyatlar & Ekspertiz Karnesi:** UTTS fişlerinden KDV/matrah ayrıştırması, zam kuyruk simülatörü, sefer kâr hesabı, il bazlı en ucuz dağıtıcı kıyaslaması (CollectAPI + Backend Proxy), **Dijital Torpido & Lastik KM Sayacı** ve ikinci el satış için **Fiyat/Plaka Gizlemeli Doğrulanmış KM Ekspertiz Karnesi**.
-- **Yakınımdaki İstasyonlar (V7):** Konumunuza göre 3/5/10 km içindeki istasyonları (OpenStreetMap) mesafe ve fiyatla listeler; fiyat önceliği **son 72 saatteki kendi fişiniz → dağıtıcının il liste fiyatı (CollectAPI, sunucuda 6 sa önbellek)**. Kaynak yoksa uydurma fiyat gösterilmez. Konum dış servise yalnızca ~1 km hassasiyetle gider; tek dokunuşla yol tarifi.
+- **Türkiye UTTS %20 KDV Özeti, Zam Simülatörü & Ekspertiz Karnesi:** UTTS fişlerinden KDV/matrah ayrıştırması, zam kuyruk simülatörü, sefer kâr hesabı, **Dijital Torpido & Lastik KM Sayacı** ve ikinci el satış için **Fiyat/Plaka Gizlemeli Doğrulanmış KM Ekspertiz Karnesi**.
+- **Yakıt fiyatları:** Gerçek ve izinli bir veri kaynağı netleşene kadar uygulamada yer almıyor (bkz. [şartname 14, V10-05](./specs/14-v10-competitor-parity-edit-notify-migrate-spec.md) ve [araştırma notu](./docs/notes/yakit-fiyat-kaynaklari.md)). Uygulama konum izni istemez.
 - **Tek Tuşla PDF Muhasebe & Filo Raporu (V8):** Bu Ay / Geçen Ay / Yıl Başından dönemleri için plaka bazlı yakıt, masraf, `L/100 km`, `TL/km` ve UTTS %20 KDV (matrah/indirilebilir KDV) tablosu; isteğe bağlı plaka maskeleme ve alım dökümü; WhatsApp/E-posta ile paylaşım.
 - **Düzenleme, Bildirim ve Uygulamalar Arası Geçiş (V10):** Araç ve masraf kayıtları düzenlenebilir, masraf geçmiş tarihle girilebilir; muayene/sigorta/MTV gibi tarihli hatırlatıcılar için cihaz içi bildirim (7 gün önce + son gün, 09:00) ve KM eşiği bildirimi; **Fuelio / Drivvo / Excel CSV dosyasından** başlık eşlemeli içe aktarma, Kontak yedeğinden geri yükleme ve dosyaları paylaşım menüsüyle gönderme.
 - **Akıllı Üçlü Yakıt Hesaplama & Kontroller:** Litre, Birim Fiyat ve Toplam Tutar alanlarından herhangi ikisi girildiğinde üçüncüsünü otomatik hesaplar; geriye düşen kilometreyi ve geçersiz miktarları engeller.
@@ -38,7 +38,7 @@ Tüm teknik şartnameler [`specs/`](./specs) klasöründedir:
 - [`08-v4-digital-glovebox-and-verified-resale-report-spec.md`](./specs/08-v4-digital-glovebox-and-verified-resale-report-spec.md) — Dijital Torpido & Ekspertiz Karnesi Şartnamesi
 - [`09-kontak-brand-and-ui-redesign-spec.md`](./specs/09-kontak-brand-and-ui-redesign-spec.md) — "Kontak" Marka Kimliği ve Yalın UI Yeniden Tasarım Şartnamesi
 - [`10-v6-adaptive-icon-masked-receipt-ocr-and-fleet-dashboard-spec.md`](./specs/10-v6-adaptive-icon-masked-receipt-ocr-and-fleet-dashboard-spec.md) — Yuvarlak Adaptive İkon, Blurlu/Maskeli Fiş-Fatura OCR ve Çoklu Araç Filo Takip Şartnamesi
-- [`11-v7-nearby-prices-and-security-hardening-spec.md`](./specs/11-v7-nearby-prices-and-security-hardening-spec.md) — Yakınımdaki İstasyon Fiyatları ve Güvenlik/Mantık Sertleştirme Şartnamesi
+- [`11-v7-nearby-prices-and-security-hardening-spec.md`](./specs/11-v7-nearby-prices-and-security-hardening-spec.md) — Yakınımdaki İstasyon Fiyatları (kaldırıldı) ve Güvenlik/Mantık Sertleştirme Şartnamesi
 - [`12-v8-pdf-accounting-and-fleet-report-spec.md`](./specs/12-v8-pdf-accounting-and-fleet-report-spec.md) — Tek Tuşla PDF Muhasebe & Filo Raporu Şartnamesi
 - [`13-v9-driver-mode-and-offline-sync-spec.md`](./specs/13-v9-driver-mode-and-offline-sync-spec.md) — Rol Bazlı Şoför Modu ve Çevrimdışı Senkronizasyon Şartnamesi (taslak)
 - [`14-v10-competitor-parity-edit-notify-migrate-spec.md`](./specs/14-v10-competitor-parity-edit-notify-migrate-spec.md) — Rakip Paritesi: Düzenleme, Hatırlatıcı Bildirimleri, Uygulamalar Arası Geçiş ve V10 Güvenlik Denetimi
@@ -56,7 +56,7 @@ flutter run
 ### İsteğe Bağlı Merkezi Backend API (`backend/`)
 ```bash
 cd backend
-cp .env.example .env   # JWT_SECRET ve (isteğe bağlı) COLLECTAPI_KEY doldurun
+cp .env.example .env   # JWT_SECRET doldurun
 npm test
 npm start
 ```

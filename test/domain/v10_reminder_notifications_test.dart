@@ -1,6 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:yakit_takip/domain/entities/expense_and_reminder.dart';
-import 'package:yakit_takip/domain/services/nearby_fuel_price_engine.dart';
 import 'package:yakit_takip/domain/services/reminder_notification_planner.dart';
 
 ServiceReminder _r(
@@ -95,14 +94,5 @@ void main() {
       ReminderNotificationPlanner.kmBody(rs.single, 150200),
       contains('200 km gecikti'),
     );
-  });
-
-  test('İl seçicide büyük iller üstte, 81 il eksiksiz', () {
-    expect(kProvincePickerOrder.take(3), <String>[
-      'İstanbul',
-      'Ankara',
-      'İzmir',
-    ]);
-    expect(kProvincePickerOrder.toSet().length, kTurkishProvinces.length);
   });
 }

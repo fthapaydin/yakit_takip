@@ -28,8 +28,6 @@
 	<true/>
 	<key>NSCameraUsageDescription</key>
 	<string>Kadran fotoğrafı çekerek kilometreyi otomatik okumak için kamera erişimi gereklidir.</string>
-	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Yakınınızdaki akaryakıt istasyonlarını ve fiyatlarını göstermek için konumunuz yalnızca uygulama açıkken kullanılır.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Paylaşılan kadran ekran görüntülerini seçip yakıt kaydına eklemek için galeri erişimi gereklidir.</string>
 	<key>UIApplicationSceneManifest</key>

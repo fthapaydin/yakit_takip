@@ -1,5 +1,8 @@
 # 11 — V7 Yakınımdaki İstasyon Fiyatları ve Güvenlik/Mantık Sertleştirme Şartnamesi
 
+> **Durum (22.12.2026):** §1 "Yakınımdaki İstasyonlar" uygulamadan ve sunucudan **kaldırıldı**
+> (bkz. şartname 14, V10-05). Güvenlik/mantık sertleştirme bölümleri geçerlidir.
+
 Bu şartname; kullanıcının bulunduğu konuma göre yakın istasyonları ve fiyatlarını gösteren **Yakınımdaki İstasyonlar** özelliğini ve V6 sonrası yapılan kod denetiminde bulunan güvenlik, mantık ve arayüz hatalarının düzeltmelerini tanımlar. Şartname 07 §4'teki "Çevrimdışı Referans Motoru" bu sürümle **kaldırılmıştır** (bkz. §1.4).
 
 ---

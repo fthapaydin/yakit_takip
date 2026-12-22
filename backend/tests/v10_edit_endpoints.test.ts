@@ -3,14 +3,12 @@ import type { AddressInfo } from 'node:net';
 import test from 'node:test';
 import { createApiServer } from '../src/app.ts';
 import { openDatabase } from '../src/db.ts';
-import { FuelDataService } from '../src/fuelData.ts';
 
 async function withServer(fn: (base: string) => Promise<void>): Promise<void> {
   const db = openDatabase(':memory:');
   const server = createApiServer({
     db,
     jwtSecret: 'v10-test-secret-key-with-enough-length-123',
-    fuelData: new FuelDataService({ collectApiKey: '' }),
   });
   await new Promise<void>((resolve) => server.listen(0, resolve));
   const { port } = server.address() as AddressInfo;

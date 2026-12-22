@@ -3,14 +3,12 @@ import type { AddressInfo } from 'node:net';
 import test from 'node:test';
 import { createApiServer } from '../src/app.ts';
 import { openDatabase } from '../src/db.ts';
-import { FuelDataService } from '../src/fuelData.ts';
 
 test('Güvenli Auth, Şifre Politikası, Şifremi Unuttum ve Kronolojik KM Doğrulaması', async () => {
   const db = openDatabase(':memory:');
   const server = createApiServer({
     db,
     jwtSecret: 'unit-test-super-secret-key-2026-yakit-takip',
-    fuelData: new FuelDataService({ collectApiKey: '' }),
   });
 
   await new Promise<void>((resolve) => server.listen(0, resolve));
@@ -18,14 +16,6 @@ test('Güvenli Auth, Şifre Politikası, Şifremi Unuttum ve Kronolojik KM Doğr
   const base = `http://127.0.0.1:${port}/api/v1`;
 
   try {
-    // 0. Bölgesel yakıt fiyatları proxy uç noktası çalışmalı
-    const priceRes = await fetch(`${base}/fuel-prices?city=ankara`);
-    assert.equal(priceRes.status, 200);
-    // Anahtar yoksa uydurma fiyat üretilmez
-    const priceBody = (await priceRes.json()) as { available: boolean; prices: unknown[] };
-    assert.equal(priceBody.available, false);
-    assert.equal(priceBody.prices.length, 0);
-
     // 1. Zayıf şifre reddedilmeli
     const weakRes = await fetch(`${base}/auth/register`, {
       method: 'POST',

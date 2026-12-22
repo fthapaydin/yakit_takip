@@ -1,8 +1,4 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:yakit_takip/domain/services/nearby_fuel_price_engine.dart';
-import 'package:yakit_takip/core/config/app_config.dart';
-import 'package:yakit_takip/data/datasources/local/secure_session_vault.dart';
-import 'package:yakit_takip/data/services/regional_fuel_prices_service.dart';
 import 'package:yakit_takip/domain/entities/fuel_entry.dart';
 import 'package:yakit_takip/domain/services/fuel_analysis_engine.dart';
 
@@ -144,17 +140,6 @@ void main() {
       expect(summary.uttsNetTaxBase, closeTo(3000.0, 0.01));
       expect(summary.uttsDeductibleVat, closeTo(600.0, 0.01));
       expect(summary.anomalyCount, greaterThanOrEqualTo(3));
-    });
-
-    test('Bölgesel Yakıt Fiyat Servisi canlı kaynak yoksa uydurma fiyat üretmez (V7)', () async {
-      final RegionalFuelPricesService svc = RegionalFuelPricesService(
-        vault: InMemorySessionVault(),
-        config: const AppConfig(),
-      );
-      final ProvincePriceFeed feed = await svc.fetchProvincePrices('Ankara');
-      expect(feed.available, isFalse);
-      expect(feed.prices, isEmpty);
-      expect(feed.provinceSlug, 'ankara');
     });
   });
 }

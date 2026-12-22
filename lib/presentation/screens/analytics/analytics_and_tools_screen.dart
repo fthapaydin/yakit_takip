@@ -9,7 +9,6 @@ import '../../../domain/entities/vehicle.dart';
 import '../../../domain/services/analytics_and_export_service.dart';
 import '../../providers/fleet_provider.dart';
 import '../../widgets/kontak_widgets.dart';
-import '../prices/nearby_prices_view.dart';
 import '../reports/data_portability_card.dart';
 import '../reports/pdf_report_card.dart';
 import '../vehicles/vehicle_form_sheet.dart';
@@ -23,7 +22,9 @@ class AnalyticsAndToolsView extends ConsumerStatefulWidget {
 }
 
 class _AnalyticsAndToolsViewState extends ConsumerState<AnalyticsAndToolsView> {
-  int _subTab = 0; // 0: Rapor, 1: Fiyatlar, 2: Hesapla, 3: Aktarım
+  // 0: Rapor, 2: Hesapla, 3: Aktarım. (1 = Fiyatlar, gerçek veri kaynağı
+  // netleşene kadar kaldırıldı; bkz. docs/notes/yakit-fiyat-kaynaklari.md)
+  int _subTab = 0;
 
   @override
   Widget build(BuildContext context) {
@@ -39,7 +40,6 @@ class _AnalyticsAndToolsViewState extends ConsumerState<AnalyticsAndToolsView> {
             onChanged: (int next) => setState(() => _subTab = next),
             options: const <KontakTabOption<int>>[
               KontakTabOption<int>(value: 0, label: 'Rapor'),
-              KontakTabOption<int>(value: 1, label: 'Fiyatlar'),
               KontakTabOption<int>(value: 2, label: 'Hesapla'),
               KontakTabOption<int>(value: 3, label: 'Aktarım'),
             ],
@@ -48,7 +48,6 @@ class _AnalyticsAndToolsViewState extends ConsumerState<AnalyticsAndToolsView> {
         Expanded(
           child: switch (_subTab) {
             0 => _ReportSubView(fleet: fleet, vehicle: vehicle),
-            1 => NearbyPricesView(fleet: fleet, vehicle: vehicle),
             2 => _UnifiedCalculatorSubView(fleet: fleet, vehicle: vehicle),
             _ => _ExportImportSubView(fleet: fleet, vehicle: vehicle),
           },
