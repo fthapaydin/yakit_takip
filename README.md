@@ -45,6 +45,7 @@ Tüm teknik şartnameler [`specs/`](./specs) klasöründedir:
 - [`15-v11-interface-redesign-spec.md`](./specs/15-v11-interface-redesign-spec.md) — V11 Arayüz Yenileme: Petrol ve İşaret Sarısı Palet, Sade Metinler
 - [`16-v12-abuse-limits-and-receipt-reading-spec.md`](./specs/16-v12-abuse-limits-and-receipt-reading-spec.md) — V12 Kötüye Kullanım Sınırları ve Fiş Okuma
 - [`17-v13-languages-and-start-screens-spec.md`](./specs/17-v13-languages-and-start-screens-spec.md) — V13 Dil Desteği, Açılış ve Karşılama
+- [`18-v14-intro-versions-and-whats-new-spec.md`](./specs/18-v14-intro-versions-and-whats-new-spec.md) — V14 Tanıtım, Sürüm Kontrolü ve Yenilikler
 
 ## Çalıştırma ve Testler
 
@@ -55,6 +56,13 @@ flutter analyze
 flutter test
 flutter run
 ```
+
+### Yeni Sürüm Çıkarma
+1. `pubspec.yaml` içindeki `version` değerini artırın (`1.2.0+3`).
+2. `lib/domain/services/release_notes.dart` içinde `kAppVersion` değerini artırın, listenin başına kullanıcının göreceği notları ekleyin, İngilizcelerini `lib/core/l10n/en.dart` dosyasına yazın. Eksik kalırsa testler uyarır.
+3. Mağazada yayınlandıktan sonra sunucuda `APP_LATEST_VERSION` değerini güncelleyin. Eski sürümleri kapatmak gerekirse `APP_MIN_VERSION` kullanın.
+
+Sunucusuz kullanımda sürüm bilgisi herhangi bir https adresindeki `{"latest": "1.2.0", "minimum": null}` dosyasından da okunabilir: `flutter build … --dart-define=VERSION_CHECK_URL=https://…`
 
 ### İsteğe Bağlı Merkezi Backend API (`backend/`)
 ```bash

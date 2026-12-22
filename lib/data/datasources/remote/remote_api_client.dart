@@ -102,7 +102,7 @@ class RemoteApiClient {
     }
     final String err = switch (payload['error']) {
       // Sunucu Türkçe yazar; bilinen iletiler çevrilir
-      final String message => tr(message),
+      final String message => trServer(message),
       _ => tr('Sunucu isteği başarısız oldu ({0}).', <Object?>[res.statusCode]),
     };
     throw AppException(err);

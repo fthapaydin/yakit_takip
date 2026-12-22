@@ -1,3 +1,4 @@
+import '../../core/formatters/tr_formatters.dart';
 import '../../core/l10n/l10n.dart';
 import '../entities/expense_and_reminder.dart';
 
@@ -105,11 +106,11 @@ class ReminderNotificationPlanner {
     return remaining < 0
         ? tr('Aracınız için: {0} — {1} km gecikti.', <Object?>[
             r.displayTitle,
-            -remaining,
+            TrFormatters.integer(-remaining),
           ])
         : tr('Aracınız için: {0} — {1} km kaldı.', <Object?>[
             r.displayTitle,
-            remaining,
+            TrFormatters.integer(remaining),
           ]);
   }
 

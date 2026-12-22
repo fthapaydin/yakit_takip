@@ -559,6 +559,52 @@ const Map<String, String> kEnglish = <String, String>{
       'This receipt is in {0}. Enter the amount in ₺.',
   'Fişte {0}{1} yazıyor, ₺ tutarını girin.':
       'The receipt says {0}{1}. Enter the amount in ₺.',
+  'Yeni görünüm': 'New look',
+  'Ekranlar sadeleşti, renkler ve yazı tipi değişti.':
+      'Simpler screens, new colours and a new typeface.',
+  'Türkçe ve İngilizce': 'Turkish and English',
+  'Telefonunuzun diliyle açılır, Garaj sayfasından değişir.':
+      'Opens in your phone\'s language. Change it on the Garage page.',
+  'İngilizce fişler': 'English receipts',
+  'Galon ve mil, litre ve kilometreye çevrilir.':
+      'Gallons and miles are converted to litres and kilometres.',
+  'Zor fişler': 'Difficult receipts',
+  'Eğik, soluk ve yırtık fişler daha iyi okunur.':
+      'Tilted, faded and torn receipts are read more reliably.',
+  '{0} sürümü hazır': 'Version {0} is ready',
+  '{0} hazır': '{0} is ready',
+  'Uygulama': 'App',
+  'Yenilikler': 'What\'s new',
+  'Tanıtım': 'Introduction',
+  'Sürüm {0}': 'Version {0}',
+  'Yeni sürüm hazır': 'A new version is ready',
+  'Güncelleme gerekli': 'Update required',
+  'Bu sürüm artık desteklenmiyor. Kayıtlarınız silinmez.':
+      'This version is no longer supported. Your records won\'t be deleted.',
+  'Telefonunuzdaki': 'On your phone',
+  'Yeni sürüm': 'New version',
+  'Sonra': 'Later',
+  'App Store üzerinden güncelleyin.': 'Update from the App Store.',
+  'Mağaza açılamadı.': 'Couldn\'t open the store.',
+  'Geç': 'Skip',
+  'Devam': 'Continue',
+  'Başla': 'Get started',
+  'Sayfa {0} / {1}': 'Page {0} of {1}',
+  'ÖRNEK': 'SAMPLE',
+  'Fişi okur,\nformu doldurur.': 'Reads the receipt,\nfills in the form.',
+  'Litre, fiyat ve tutar fotoğraftan gelir. Yanlışsa düzeltirsiniz.':
+      'Litres, price and total come from the photo. You can correct them.',
+  'Ne yaktığını\nhesaplar.': 'Works out\nyour consumption.',
+  '100 km’de kaç litre, kilometrede kaç lira.':
+      'Litres per 100 km and cost per km.',
+  'Muayene gününü\nkaçırmazsınız.': 'Never miss\nan inspection.',
+  'Bir hafta kala ve son gün telefonunuz haber verir.':
+      'Your phone reminds you a week before and on the day.',
+  'Bir araç da olur,\nbütün filo da.': 'One car\nor a whole fleet.',
+  'Her aracın gideri ayrı durur, PDF raporu tek dokunuşla hazır olur.':
+      'Each vehicle has its own costs, with a PDF report in one tap.',
+  'Örnek ekran': 'Sample screen',
+  'Kilometre': 'Odometer',
 };
 
 /// Sunucunun döndürdüğü hata metinleri.
@@ -613,4 +659,40 @@ const Map<String, String> kEnglishServer = <String, String>{
   'Şifre yaygın ve tahmin edilebilir bir kalıp içeremez.':
       'Password can\'t contain a common pattern.',
   'Şoför bulunamadı.': 'Driver not found.',
+  'Hedef KM veya tarih zorunludur.': 'Enter a target km or date.',
+  'Geçersiz mantıksal (true/false) değer.': 'Invalid true/false value.',
+  'Geçersiz sürüş koşulu.': 'Invalid driving condition.',
+  'Geçersiz JSON gövdesi.': 'Invalid request body.',
+  'Geçersiz JSON formatı.': 'Invalid request format.',
+  'İstek yarıda kesildi.': 'The request was cut off.',
+  'Geçersiz istek adresi.': 'Invalid request address.',
+  'Uç nokta bulunamadı.': 'The server doesn\'t support this action.',
+  'Girilen kilometre ({0}), önceki kayıttan ({1}) büyük olmalıdır.':
+      'The odometer ({0}) must be higher than the previous record ({1}).',
+  'Girilen kilometre ({0}), sonraki tarihli kayıttan ({1}) küçük olmalıdır.':
+      'The odometer ({0}) must be lower than the next record ({1}).',
+  '{field} en fazla {0} karakter olabilir.':
+      '{field} can be at most {0} characters.',
+  '{field} geçerli bir tarih değil.': '{field} isn\'t a valid date.',
+  '{field} gelecekte olamaz.': '{field} can\'t be in the future.',
+  '{field} çok eski.': '{field} is too old.',
+  '{field} {0} ile {1} arasında tam sayı olmalıdır.':
+      '{field} must be a whole number between {0} and {1}.',
+};
+
+/// Sunucu iletilerinin başındaki alan adları.
+const Map<String, String> kEnglishServerFields = <String, String>{
+  'Not': 'Note',
+  'Telefon': 'Phone',
+  'Şoför': 'Driver',
+  'Yakıt alt türü': 'Fuel grade',
+  'İstasyon adı': 'Station name',
+  'Kilometre': 'Odometer',
+  'Hedef KM': 'Target km',
+  'KM aralığı': 'Km interval',
+  'Ay aralığı': 'Month interval',
+  'Hedef tarih': 'Target date',
+  'Kayıt tarihi': 'Record date',
+  'Masraf tarihi': 'Expense date',
+  'Fotoğraf zamanı': 'Photo time',
 };

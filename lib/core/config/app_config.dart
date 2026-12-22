@@ -23,6 +23,28 @@ class AppConfig {
   final DataBackendMode mode;
   final String apiBaseUrl;
 
+  static const String _versionCheckUrl = String.fromEnvironment(
+    'VERSION_CHECK_URL',
+  );
+  static const String _appStoreId = String.fromEnvironment('APP_STORE_ID');
+
+  /// Sürüm bilgisinin okunacağı adres; tanımlı değilse kontrol kapalıdır.
+  String? get versionCheckUrl {
+    final String url = _versionCheckUrl.isNotEmpty
+        ? _versionCheckUrl
+        : (mode == DataBackendMode.remoteApi ? '$apiBaseUrl/app-version' : '');
+    return url.isEmpty || validateApiBaseUrl(url) != null ? null : url;
+  }
+
+  /// Mağaza sayfası. Bilerek sunucudan alınmaz (spec 18).
+  static Uri? storeUrl({required bool isIOS}) => isIOS
+      ? (_appStoreId.isEmpty
+            ? null
+            : Uri.https('apps.apple.com', '/app/id$_appStoreId'))
+      : Uri.https('play.google.com', '/store/apps/details', <String, String>{
+          'id': 'com.yakittakip.yakit_takip',
+        });
+
   static const int maxFailedLoginAttempts = 5;
   static const Duration lockoutDuration = Duration(minutes: 3);
   static const int highDistanceWarningThresholdKm = 2500;

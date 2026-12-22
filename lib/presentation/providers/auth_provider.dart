@@ -273,24 +273,40 @@ class ThemeModeNotifier extends Notifier<ThemeMode> {
 final NotifierProvider<ThemeModeNotifier, ThemeMode> themeModeProvider =
     NotifierProvider<ThemeModeNotifier, ThemeMode>(ThemeModeNotifier.new);
 
-/// Kayıtlı dil; yoksa telefonun dili (Türkçe değilse İngilizce).
-class LanguageNotifier extends Notifier<AppLanguage> {
+/// Kayıtlı dil; yoksa telefonun dili.
+class LanguageNotifier extends Notifier<AppLanguage>
+    with WidgetsBindingObserver {
   static const String _languageKey = 'preferred_language';
 
-  bool _userPicked = false;
+  /// Kullanıcı dil seçti (şimdi veya önceki açılışta): telefon izlenmez.
+  bool _chosen = false;
   late Future<void> _loaded;
 
   /// Kayıtlı seçim okununca tamamlanır; açılış ekranı bunu bekler.
   Future<void> get loaded => _loaded;
 
+  /// Telefonun dil listesindeki ilk desteklenen dil. Listesi "Almanca,
+  /// Türkçe" olan kullanıcı uygulamayı Türkçe görür.
+  static AppLanguage deviceLanguage() {
+    for (final Locale l in WidgetsBinding.instance.platformDispatcher.locales) {
+      final AppLanguage? known = AppLanguage.fromCode(l.languageCode);
+      if (known != null) return known;
+    }
+    return AppLanguage.english;
+  }
+
   @override
   AppLanguage build() {
     final SessionVault vault = ref.watch(sessionVaultProvider);
+    WidgetsBinding.instance.addObserver(this);
+    ref.onDispose(() => WidgetsBinding.instance.removeObserver(this));
     _loaded = Future<void>.microtask(() => _restore(vault));
-    final Locale device = WidgetsBinding.instance.platformDispatcher.locale;
-    return L10n.current = device.languageCode == 'tr'
-        ? AppLanguage.turkish
-        : AppLanguage.english;
+    return L10n.current = deviceLanguage();
+  }
+
+  @override
+  void didChangeLocales(List<Locale>? locales) {
+    if (!_chosen) state = L10n.current = deviceLanguage();
   }
 
   Future<void> _restore(SessionVault vault) async {
@@ -298,7 +314,8 @@ class LanguageNotifier extends Notifier<AppLanguage> {
       final AppLanguage? saved = AppLanguage.fromCode(
         await vault.read(_languageKey),
       );
-      if (saved == null || !ref.mounted || _userPicked) return;
+      if (saved == null || !ref.mounted || _chosen) return;
+      _chosen = true;
       state = L10n.current = saved;
     } catch (_) {
       // Okunamazsa telefonun dili kalır
@@ -306,7 +323,7 @@ class LanguageNotifier extends Notifier<AppLanguage> {
   }
 
   Future<void> setLanguage(AppLanguage language) async {
-    _userPicked = true;
+    _chosen = true;
     state = L10n.current = language;
     await ref.read(sessionVaultProvider).write(_languageKey, language.code);
   }

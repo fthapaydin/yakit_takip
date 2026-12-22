@@ -32,6 +32,13 @@ export interface ApiServerOptions {
   trustedProxies?: number;
   /** Hesap başına toplam görsel alanı (bayt). */
   imageQuotaBytes?: number;
+  /** Uygulamaya bildirilen sürümler (spec 18); verilmezse sürüm kontrolü etkisizdir. */
+  appVersions?: AppVersions;
+}
+
+export interface AppVersions {
+  latest: string | null;
+  minimum: string | null;
 }
 
 /** Beklenen (istemciye gösterilebilir) hatalar. Diğer her şey 500 + sunucu logu. */
@@ -236,6 +243,26 @@ export function parseTrustedProxies(raw: string | undefined): number {
   return hops;
 }
 
+/** APP_LATEST_VERSION / APP_MIN_VERSION. Yanlış değer kullanıcıları kilitleyebileceği için başlangıçta reddedilir. */
+export function parseAppVersions(latestRaw: string | undefined, minimumRaw: string | undefined): AppVersions {
+  const parse = (raw: string | undefined, name: string): string | null => {
+    const value = raw?.trim() ?? '';
+    if (value === '') return null;
+    if (!/^\d{1,4}\.\d{1,4}\.\d{1,4}$/.test(value)) throw new Error(`${name} 1.2.0 biçiminde olmalıdır.`);
+    return value;
+  };
+  const latest = parse(latestRaw, 'APP_LATEST_VERSION');
+  const minimum = parse(minimumRaw, 'APP_MIN_VERSION');
+  if (minimum && !latest) throw new Error('APP_MIN_VERSION için APP_LATEST_VERSION da gereklidir.');
+  if (minimum && latest) {
+    const a = minimum.split('.').map(Number);
+    const b = latest.split('.').map(Number);
+    const i = a.findIndex((n, k) => n !== b[k]);
+    if (i >= 0 && a[i] > b[i]) throw new Error('APP_MIN_VERSION, APP_LATEST_VERSION değerinden büyük olamaz.');
+  }
+  return { latest, minimum };
+}
+
 function listLimit(url: URL): { limit: number; offset: number } {
   const limit = Math.min(Math.max(Number(url.searchParams.get('limit') ?? 200) || 200, 1), MAX_LIST_LIMIT);
   const offset = Math.max(Number(url.searchParams.get('offset') ?? 0) || 0, 0);
@@ -253,6 +280,8 @@ export function createApiServer(options: ApiServerOptions): http.Server {
       .filter((o) => o && o !== '*'),
   );
   const trustedProxies = options.trustedProxies ?? parseTrustedProxies(process.env.TRUST_PROXY);
+  const appVersions =
+    options.appVersions ?? parseAppVersions(process.env.APP_LATEST_VERSION, process.env.APP_MIN_VERSION);
   const imageQuotaBytes = options.imageQuotaBytes ?? DEFAULT_IMAGE_QUOTA_BYTES;
 
   const generalBuckets = new Map<string, RateWindow>();
@@ -489,6 +518,11 @@ export function createApiServer(options: ApiServerOptions): http.Server {
 
       if (method === 'GET' && pathname === '/api/v1/health') {
         sendJson(res, 200, { status: 'ok', service: 'yakit-takip-api' });
+        return;
+      }
+
+      if (method === 'GET' && pathname === '/api/v1/app-version') {
+        sendJson(res, 200, { ...appVersions });
         return;
       }
 

@@ -5,12 +5,14 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/formatters/tr_formatters.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../domain/entities/app_release.dart';
 import '../../../domain/entities/expense_and_reminder.dart';
 import '../../../domain/entities/fleet_overview.dart';
 import '../../../domain/entities/fuel_entry.dart';
 import '../../../domain/entities/vehicle.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/fleet_provider.dart';
+import '../../providers/release_provider.dart';
 import '../../widgets/fuel_entry_row.dart';
 import '../../widgets/guarded_actions.dart';
 import '../../widgets/kontak_widgets.dart';
@@ -18,6 +20,7 @@ import '../../widgets/secure_clipboard.dart';
 import '../analytics/analytics_and_tools_screen.dart';
 import '../expenses/expenses_and_reminders_screen.dart';
 import '../fuel/add_fuel_entry_screen.dart';
+import '../start/update_screen.dart';
 import '../vehicles/fleet_management_screen.dart';
 import '../vehicles/vehicle_form_sheet.dart';
 
@@ -91,6 +94,11 @@ class _HomeShellScreenState extends ConsumerState<HomeShellScreen> {
         fleet.isFleetOverviewMode &&
         fleet.vehicles.length > 1;
 
+    final AppUpdate? update = ref.watch(appUpdateProvider).value;
+    final AppVersion? postponed = ref.watch(
+      releaseMemoryProvider.select((ReleaseMemory m) => m.postponed),
+    );
+
     return Scaffold(
       appBar: AppBar(
         backgroundColor: onHero ? t.hero : null,
@@ -139,6 +147,13 @@ class _HomeShellScreenState extends ConsumerState<HomeShellScreen> {
       body: Column(
         children: <Widget>[
           if (recoveryKey != null) _RecoveryKeyPanel(recoveryKey: recoveryKey),
+          if (update != null && update.latest != postponed)
+            NoticeBar(
+              tr('{0} sürümü hazır', <Object?>[update.latest]),
+              level: NoticeLevel.neutral,
+              fullBleed: true,
+              onTap: () => openUpdateScreen(context, update),
+            ),
           // Kayıtlar ekrandayken yenileme başarısız olursa sessiz kalınmaz
           if (fleet.errorMessage != null && fleet.vehicles.isNotEmpty)
             NoticeBar(

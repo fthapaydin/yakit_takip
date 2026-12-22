@@ -71,7 +71,10 @@ void main() {
     final RegExp slot = RegExp(r'\{(\d)');
     Set<String> slots(String s) =>
         slot.allMatches(s).map((RegExpMatch m) => m[1]!).toSet();
-    for (final MapEntry<String, String> e in kEnglish.entries) {
+    for (final MapEntry<String, String> e in <MapEntry<String, String>>[
+      ...kEnglish.entries,
+      ...kEnglishServer.entries,
+    ]) {
       expect(slots(e.value), slots(e.key), reason: e.key);
       expect(e.value, isNot(matches(RegExp('[çğışÇĞİŞ]'))), reason: e.key);
     }
@@ -84,6 +87,56 @@ void main() {
     expect(tr('Bilinmeyen sunucu iletisi'), 'Bilinmeyen sunucu iletisi');
     L10n.current = AppLanguage.turkish;
     expect(tr('{0} gün kaldı', <Object?>[3]), '3 gün kaldı');
+  });
+
+  test('sunucunun her iletisinin İngilizcesi var', () {
+    L10n.current = AppLanguage.english;
+    final String server = <String>[
+      'app',
+      'security',
+    ].map((String f) => File('backend/src/$f.ts').readAsStringSync()).join();
+    final RegExp call = RegExp(
+      r"""(?:HttpError\(\d+,|error:|return)\s*(?:\x27([^\x27\n]+)\x27|`([^`]+)`)""",
+    );
+    final Set<String> messages = <String>{
+      for (final RegExpMatch m in call.allMatches(server))
+        if ((m[1] ?? m[2]!).contains(' '))
+          (m[1] ?? m[2]!)
+              .replaceFirst(r'${field}', 'Not')
+              .replaceAll(RegExp(r'\$\{[^}]+\}'), '48516'),
+    };
+    expect(messages.length, greaterThan(50));
+    expect(
+      messages.where((String m) => trServer(m) == m),
+      isEmpty,
+      reason: 'en.dart içindeki kEnglishServer eksik',
+    );
+
+    final RegExp field = RegExp(
+      r'(?:optText|optInt|parseDate)\([^\n]*?\x27([^\x27\n]+)\x27',
+    );
+    final Set<String> fields = field
+        .allMatches(server)
+        .map((RegExpMatch m) => m[1]!)
+        .toSet();
+    expect(fields.length, greaterThan(10));
+    expect(fields.difference(kEnglishServerFields.keys.toSet()), isEmpty);
+  });
+
+  test('sayı ve alan adı içeren sunucu iletisi', () {
+    const String km =
+        'Girilen kilometre (100), önceki kayıttan (48516) büyük olmalıdır.';
+    expect(trServer(km), km);
+    L10n.current = AppLanguage.english;
+    expect(
+      trServer(km),
+      'The odometer (100) must be higher than the previous record (48516).',
+    );
+    expect(
+      trServer('İstasyon adı en fazla 80 karakter olabilir.'),
+      'Station name can be at most 80 characters.',
+    );
+    expect(trServer('Bilinmeyen 5 ileti'), 'Bilinmeyen 5 ileti');
   });
 
   group('İngilizce sayı ve tarih', () {

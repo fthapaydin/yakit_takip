@@ -7,6 +7,7 @@ import '../../../core/l10n/l10n.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../providers/auth_provider.dart';
 import '../../widgets/kontak_widgets.dart';
+import '../../widgets/language_tabs.dart';
 import '../auth/sign_in_screen.dart';
 import '../auth/sign_up_screen.dart';
 
@@ -50,7 +51,7 @@ class WelcomeScreen extends ConsumerWidget {
                               ),
                             ),
                           ),
-                          _LanguageSwitch(),
+                          LanguageSwitch(),
                         ],
                       ),
                       const Expanded(
@@ -103,59 +104,6 @@ class WelcomeScreen extends ConsumerWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-class _LanguageSwitch extends ConsumerWidget {
-  const _LanguageSwitch();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final AppLanguage current = ref.watch(languageProvider);
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: <Widget>[
-        for (final AppLanguage l in AppLanguage.values)
-          Semantics(
-            button: true,
-            selected: l == current,
-            label: l.nativeName,
-            excludeSemantics: true,
-            child: InkWell(
-              onTap: () => ref.read(languageProvider.notifier).setLanguage(l),
-              child: Container(
-                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                alignment: Alignment.center,
-                child: Container(
-                  padding: const EdgeInsets.only(bottom: 3),
-                  decoration: BoxDecoration(
-                    border: Border(
-                      bottom: BorderSide(
-                        width: 2,
-                        color: l == current
-                            ? AppColors.signal
-                            : Colors.transparent,
-                      ),
-                    ),
-                  ),
-                  child: Text(
-                    l.code.toUpperCase(),
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: l == current
-                          ? FontWeight.w700
-                          : FontWeight.w500,
-                      color: l == current
-                          ? AppColors.onPetrol
-                          : AppColors.onPetrolSub,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-      ],
     );
   }
 }

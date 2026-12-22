@@ -5,14 +5,20 @@ import '../../../core/l10n/l10n.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/formatters/tr_formatters.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../domain/entities/app_release.dart';
 import '../../../domain/entities/app_user.dart';
 import '../../../domain/entities/fleet_overview.dart';
 import '../../../domain/entities/vehicle.dart';
+import '../../../domain/services/release_notes.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/fleet_provider.dart';
+import '../../providers/release_provider.dart';
 import '../../widgets/guarded_actions.dart';
 import '../../widgets/kontak_widgets.dart';
 import '../../widgets/language_tabs.dart';
+import '../start/intro_screen.dart';
+import '../start/update_screen.dart';
+import '../start/whats_new_screen.dart';
 import 'driver_and_password_sheets.dart';
 import 'glovebox_and_passport_screen.dart';
 import 'vehicle_form_sheet.dart';
@@ -28,6 +34,7 @@ class FleetManagementView extends ConsumerWidget {
     );
     final AppConfig cfg = ref.watch(appConfigProvider);
     final ThemeMode themeMode = ref.watch(themeModeProvider);
+    final AppUpdate? update = ref.watch(appUpdateProvider).value;
     final KontakTokens t = KontakTokens.of(context);
     final Vehicle? selected = fleet.selectedVehicle;
     final int? tireKm = fleet.gloveboxProfile?.drivenKmOnCurrentTires(
@@ -175,6 +182,31 @@ class FleetManagementView extends ConsumerWidget {
               ),
             ],
           ),
+        Section(
+          title: tr('Uygulama'),
+          children: <Widget>[
+            if (update != null)
+              LedgerRow(
+                label: tr('Güncelle'),
+                value: tr('{0} hazır', <Object?>[update.latest]),
+                onTap: () => openUpdateScreen(context, update),
+              ),
+            LedgerRow(
+              label: tr('Yenilikler'),
+              value: '$kAppVersion',
+              onTap: () => open(WhatsNewScreen(releases: appReleases)),
+            ),
+            LedgerRow(
+              label: tr('Tanıtım'),
+              onTap: () => open(
+                Builder(
+                  builder: (BuildContext c) =>
+                      IntroScreen(onDone: () => Navigator.of(c).pop()),
+                ),
+              ),
+            ),
+          ],
+        ),
       ],
     );
   }

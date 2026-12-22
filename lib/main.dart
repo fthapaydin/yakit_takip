@@ -4,10 +4,16 @@ import 'package:material_ui/material_ui.dart';
 import 'core/l10n/l10n.dart';
 import 'core/theme/app_theme.dart';
 import 'data/datasources/remote/remote_api_client.dart';
+import 'domain/entities/app_release.dart';
+import 'domain/services/release_notes.dart';
 import 'presentation/providers/auth_provider.dart';
+import 'presentation/providers/release_provider.dart';
 import 'presentation/screens/home/home_shell_screen.dart';
+import 'presentation/screens/start/intro_screen.dart';
 import 'presentation/screens/start/loading_screen.dart';
+import 'presentation/screens/start/update_screen.dart';
 import 'presentation/screens/start/welcome_screen.dart';
+import 'presentation/screens/start/whats_new_screen.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -25,15 +31,18 @@ class YakitTakipApp extends ConsumerStatefulWidget {
 
 class _YakitTakipAppState extends ConsumerState<YakitTakipApp> {
   bool _introDone = false;
-  bool _languageLoaded = false;
+  bool _settingsLoaded = false;
 
   @override
   void initState() {
     super.initState();
     RemoteApiClient.sessionExpiredSignal.addListener(_onSessionExpired);
     // Dil okunmadan metin gösterilmez; ekran sonradan dil değiştirmesin
-    ref.read(languageProvider.notifier).loaded.whenComplete(() {
-      if (mounted) setState(() => _languageLoaded = true);
+    Future.wait<void>(<Future<void>>[
+      ref.read(languageProvider.notifier).loaded,
+      ref.read(releaseMemoryProvider.notifier).loaded,
+    ]).whenComplete(() {
+      if (mounted) setState(() => _settingsLoaded = true);
     });
   }
 
@@ -60,6 +69,21 @@ class _YakitTakipAppState extends ConsumerState<YakitTakipApp> {
     (context as Element).visitChildren(visit);
   }
 
+  Widget _firstScreen({required bool signedIn, required AppUpdate? update}) {
+    if (update != null && update.required) return UpdateScreen(update: update);
+    final AppVersion? seen = ref.watch(releaseMemoryProvider).lastSeen;
+    void done() => ref.read(releaseMemoryProvider.notifier).markSeen();
+    return switch (startStep(lastSeen: seen, signedIn: signedIn)) {
+      StartStep.intro => IntroScreen(onDone: done),
+      StartStep.whatsNew => WhatsNewScreen(
+        releases: releasesAfter(seen),
+        onDone: done,
+      ),
+      StartStep.none =>
+        signedIn ? const HomeShellScreen() : const WelcomeScreen(),
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     // Giriş yapınca giriş formu, çıkınca açık kalmış ekranlar (yakıt formu,
@@ -74,9 +98,18 @@ class _YakitTakipAppState extends ConsumerState<YakitTakipApp> {
         }
       },
     );
+    // Yanıt gelene kadar başka bir ekran açılmış olabilir
+    ref.listen<AsyncValue<AppUpdate?>>(appUpdateProvider, (_, next) {
+      if (next.value?.required ?? false) {
+        rootNavigatorKey.currentState?.popUntil(
+          (Route<dynamic> r) => r.isFirst,
+        );
+      }
+    });
     ref.listen<AppLanguage>(languageProvider, (_, _) => _rebuildAll());
     final AppLanguage language = ref.watch(languageProvider);
     final AuthState authState = ref.watch(authControllerProvider);
+    final AppUpdate? update = ref.watch(appUpdateProvider).value;
     final ThemeMode themeMode = ref.watch(themeModeProvider);
 
     return MaterialApp(
@@ -96,13 +129,11 @@ class _YakitTakipAppState extends ConsumerState<YakitTakipApp> {
         color: AppColors.petrol,
         child: AnimatedSwitcher(
           duration: const Duration(milliseconds: 220),
-          child: authState.isInitializing || !_languageLoaded || !_introDone
+          child: authState.isInitializing || !_settingsLoaded || !_introDone
               ? LoadingScreen(
                   onIntroDone: () => setState(() => _introDone = true),
                 )
-              : (authState.user == null
-                    ? const WelcomeScreen()
-                    : const HomeShellScreen()),
+              : _firstScreen(signedIn: authState.user != null, update: update),
         ),
       ),
     );
