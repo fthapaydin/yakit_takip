@@ -341,7 +341,11 @@ class FleetManagementView extends ConsumerWidget {
                     ),
                   ),
                   subtitle: Text(
-                    subText,
+                    // "6,10 L/100" gibi birimler satır sonunda bölünmesin:
+                    // sayı–birim arası bölünmez boşluk, "/" sonrası word joiner.
+                    subText
+                        .replaceAll(' L/', '\u00A0L/')
+                        .replaceAll('/', '/\u2060'),
                     style: const TextStyle(
                       fontSize: 12,
                       fontFeatures: AppTheme.tabularNums,

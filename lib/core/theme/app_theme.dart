@@ -123,6 +123,11 @@ class AppTheme {
     FontFeature.tabularFigures(),
   ];
 
+  /// Uygulama yazı tipi: Inter (OFL, assets/fonts içine gömülü, ağdan
+  /// indirilmez). Bileşen temalarındaki TextStyle'lar DefaultTextStyle'ı
+  /// devralmadığı için ailesi burada da açıkça verilir.
+  static const String fontFamily = 'Inter';
+
   static ThemeData light() {
     const ColorScheme scheme = ColorScheme.light(
       primary: AppColors.slateDark,
@@ -139,6 +144,7 @@ class AppTheme {
 
     return ThemeData(
       useMaterial3: true,
+      fontFamily: fontFamily,
       colorScheme: scheme,
       scaffoldBackgroundColor: AppColors.background,
       appBarTheme: const AppBarTheme(
@@ -148,6 +154,7 @@ class AppTheme {
         scrolledUnderElevation: 0,
         centerTitle: false,
         titleTextStyle: TextStyle(
+          fontFamily: fontFamily,
           color: AppColors.ink,
           fontSize: 18,
           fontWeight: FontWeight.w800,
@@ -165,6 +172,7 @@ class AppTheme {
         ) {
           final bool selected = states.contains(WidgetState.selected);
           return TextStyle(
+            fontFamily: fontFamily,
             fontSize: 11.5,
             fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
             color: selected ? AppColors.ink : AppColors.inkSecondary,
@@ -207,11 +215,16 @@ class AppTheme {
           vertical: 13,
         ),
         labelStyle: const TextStyle(
+          fontFamily: fontFamily,
           color: AppColors.inkSecondary,
           fontSize: 13.5,
           fontWeight: FontWeight.w500,
         ),
-        hintStyle: const TextStyle(color: AppColors.inkMuted, fontSize: 13.5),
+        hintStyle: const TextStyle(
+          fontFamily: fontFamily,
+          color: AppColors.inkMuted,
+          fontSize: 13.5,
+        ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(10),
           borderSide: const BorderSide(color: AppColors.border),
@@ -243,6 +256,7 @@ class AppTheme {
             borderRadius: BorderRadius.circular(10),
           ),
           textStyle: const TextStyle(
+            fontFamily: fontFamily,
             fontSize: 14.5,
             fontWeight: FontWeight.w700,
             letterSpacing: -0.1,
@@ -258,6 +272,7 @@ class AppTheme {
             borderRadius: BorderRadius.circular(10),
           ),
           textStyle: const TextStyle(
+            fontFamily: fontFamily,
             fontSize: 13.5,
             fontWeight: FontWeight.w600,
           ),
@@ -266,6 +281,7 @@ class AppTheme {
       snackBarTheme: SnackBarThemeData(
         backgroundColor: AppColors.slateDark,
         contentTextStyle: const TextStyle(
+          fontFamily: fontFamily,
           color: Colors.white,
           fontSize: 13.5,
           fontWeight: FontWeight.w500,
@@ -292,6 +308,7 @@ class AppTheme {
 
     return ThemeData(
       useMaterial3: true,
+      fontFamily: fontFamily,
       colorScheme: scheme,
       scaffoldBackgroundColor: AppColors.darkBackground,
       appBarTheme: const AppBarTheme(
@@ -301,6 +318,7 @@ class AppTheme {
         scrolledUnderElevation: 0,
         centerTitle: false,
         titleTextStyle: TextStyle(
+          fontFamily: fontFamily,
           color: AppColors.darkInk,
           fontSize: 18,
           fontWeight: FontWeight.w800,
@@ -318,6 +336,7 @@ class AppTheme {
         ) {
           final bool selected = states.contains(WidgetState.selected);
           return TextStyle(
+            fontFamily: fontFamily,
             fontSize: 11.5,
             fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
             color: selected ? AppColors.darkInk : AppColors.darkInkSecondary,
@@ -362,11 +381,16 @@ class AppTheme {
           vertical: 13,
         ),
         labelStyle: const TextStyle(
+          fontFamily: fontFamily,
           color: AppColors.darkInkSecondary,
           fontSize: 13.5,
           fontWeight: FontWeight.w500,
         ),
-        hintStyle: const TextStyle(color: AppColors.inkMuted, fontSize: 13.5),
+        hintStyle: const TextStyle(
+          fontFamily: fontFamily,
+          color: AppColors.inkMuted,
+          fontSize: 13.5,
+        ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(10),
           borderSide: const BorderSide(color: AppColors.darkBorder),
@@ -393,6 +417,7 @@ class AppTheme {
             borderRadius: BorderRadius.circular(10),
           ),
           textStyle: const TextStyle(
+            fontFamily: fontFamily,
             fontSize: 14.5,
             fontWeight: FontWeight.w700,
           ),
@@ -407,6 +432,7 @@ class AppTheme {
             borderRadius: BorderRadius.circular(10),
           ),
           textStyle: const TextStyle(
+            fontFamily: fontFamily,
             fontSize: 13.5,
             fontWeight: FontWeight.w600,
           ),
@@ -415,6 +441,7 @@ class AppTheme {
       snackBarTheme: SnackBarThemeData(
         backgroundColor: AppColors.darkSurfaceMuted,
         contentTextStyle: const TextStyle(
+          fontFamily: fontFamily,
           color: AppColors.darkInk,
           fontSize: 13.5,
           fontWeight: FontWeight.w500,
