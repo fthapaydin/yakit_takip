@@ -53,4 +53,4 @@ Her adım tamamlandığında derleme/test kontrolü yapılır ve `https://github
 - [x] **V5 Adım 1:** "Kontak" marka kimliği ve emülatör görsel denetim şartnamesinin yazılıp pushlanması.
 - [x] **V5 Adım 2:** Minimalist kadran ibresi & yakıt damlası **Kontak** logosunun, Android/iOS uygulama ikonlarının ve `KontakTrackTabs` / dinamik koyu-açık tema sisteminin kurulup pushlanması.
 - [x] **V5 Adım 3:** `Rapor` (eski Analiz) ekranının ve tüm ekranların fazla açıklamalardan arındırılarak, sıfır taşma ve insan işi otomotiv arayüzüyle yenilenip pushlanması.
-- [ ] **V5 Adım 4:** Canlı Android 15 emülatöründe açık/koyu tema görsel kontrolü, testlerin doğrulanması ve final GitHub push işlemi.
+- [x] **V5 Adım 4:** Canlı Android 15 emülatöründe açık/koyu tema görsel kontrolü, testlerin doğrulanması ve final GitHub push işlemi.

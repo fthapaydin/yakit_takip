@@ -1,4 +1,4 @@
-# Yakıt & Kadran Takip (Android & iOS)
+# Kontak — Yakıt, Kadran ve Araç Sicil Defteri (Android & iOS)
 
 Araçların yakıt alımlarını, kadran (kilometre sayacı) ekran görüntülerini/fotoğraflarını ve iki yakıt alımı arasındaki **yapılan kilometre (`+750 km`)**, **yakıt/maliyet farkı**, **100 km ortalama tüketim (`L/100 km`)** ve **km başına maliyet (`₺/km`)** analizlerini Türkiye sayı/para standartlarına (`1.000.000,00 ₺`) uygun olarak takip eden mobil uygulama.
 
@@ -29,6 +29,10 @@ Tüm teknik şartnameler [`specs/`](./specs) klasöründedir:
 - [`03-architecture-and-security.md`](./specs/03-architecture-and-security.md) — Clean Architecture ve Güvenlik Şartnamesi
 - [`04-ui-ux-design-spec.md`](./specs/04-ui-ux-design-spec.md) — "Yol Defteri" Özgün Mobil Arayüz Şartnamesi
 - [`05-implementation-tasks.md`](./specs/05-implementation-tasks.md) — Uygulama Planı
+- [`06-competitive-benchmark-and-v2-spec.md`](./specs/06-competitive-benchmark-and-v2-spec.md) — Play Store Rakip Analizi ve v2 Şartnamesi
+- [`07-v3-smart-fraud-utts-and-regional-prices-spec.md`](./specs/07-v3-smart-fraud-utts-and-regional-prices-spec.md) — Yedek Depo, Suistimal Dedektörü, UTTS & Fiyat API Şartnamesi
+- [`08-v4-digital-glovebox-and-verified-resale-report-spec.md`](./specs/08-v4-digital-glovebox-and-verified-resale-report-spec.md) — Dijital Torpido & Ekspertiz Karnesi Şartnamesi
+- [`09-kontak-brand-and-ui-redesign-spec.md`](./specs/09-kontak-brand-and-ui-redesign-spec.md) — "Kontak" Marka Kimliği ve Yalın UI Yeniden Tasarım Şartnamesi
 
 ## Çalıştırma ve Testler
 
