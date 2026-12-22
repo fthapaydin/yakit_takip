@@ -45,6 +45,15 @@ class _AddFuelEntryScreenState extends ConsumerState<AddFuelEntryScreen> {
   final List<_FuelField> _recentEditedFields = <_FuelField>[];
   bool _isAutoCalculating = false;
 
+  /// Varsayılan olarak Toplam Tutar alanı Litre × Birim Fiyat çarpımıyla otomatik ve kilitli çalışır.
+  bool _isTotalLocked = true;
+
+  /// Diğer ikincil alanlar (istasyon, sürücü, dolum tipi, sürüş koşulu, not) varsayılan olarak kapalıdır.
+  bool _showExtraFields = false;
+
+  bool _wasDamagedReceiptMultiplied = false;
+  int _redactedSensitiveBlocks = 0;
+
   late DateTime _recordedAt;
   bool _isFullTank = true;
   bool _isReserveLightOn = false;
@@ -99,9 +108,15 @@ class _AddFuelEntryScreenState extends ConsumerState<AddFuelEntryScreen> {
     super.dispose();
   }
 
+  List<FuelEntry> _vehicleScopedEntries(List<FuelEntry> entries) {
+    return entries
+        .where((FuelEntry e) => e.vehicleId == widget.vehicle.id)
+        .toList(growable: false);
+  }
+
   ChronologicalNeighbors _neighbors(List<FuelEntry> entries) {
     return FuelAnalysisEngine.findNeighbors(
-      entries,
+      _vehicleScopedEntries(entries),
       _recordedAt,
       excludeEntryId: widget.existingEntry?.id,
     );
@@ -121,7 +136,14 @@ class _AddFuelEntryScreenState extends ConsumerState<AddFuelEntryScreen> {
 
     _isAutoCalculating = true;
     try {
-      if (_recentEditedFields.contains(_FuelField.liters) &&
+      // Kilitli modda Litre ve Birim Fiyat girildiğinde daima Litre × Birim Fiyat çarpımı uygulanır
+      if (_isTotalLocked) {
+        if (liters != null && liters > 0 && price != null && price > 0) {
+          _totalCostCtrl.text = TrFormatters.decimal(liters * price);
+        } else if (edited != _FuelField.totalCost) {
+          _totalCostCtrl.text = '';
+        }
+      } else if (_recentEditedFields.contains(_FuelField.liters) &&
           _recentEditedFields.contains(_FuelField.unitPrice) &&
           liters != null &&
           liters > 0 &&
@@ -168,28 +190,37 @@ class _AddFuelEntryScreenState extends ConsumerState<AddFuelEntryScreen> {
         _odometerImagePath = outcome.savedImagePath;
         _imageCapturedAt = outcome.imageCapturedAt;
         _ocrCandidates = outcome.candidates;
+        _redactedSensitiveBlocks = outcome.redactedSensitiveBlocks;
+        _wasDamagedReceiptMultiplied = rec.wasTotalComputedByMultiplication;
+
         if (outcome.candidates.isNotEmpty &&
             (_kmCtrl.text.trim().isEmpty || !_isEditing)) {
           _kmCtrl.text = TrFormatters.integer(
             outcome.candidates.first.kilometer,
           );
         }
-        if (rec.liters != null && _litersCtrl.text.trim().isEmpty) {
+        if (rec.liters != null) {
           _litersCtrl.text = TrFormatters.decimal(rec.liters!);
         }
-        if (rec.unitPrice != null && _unitPriceCtrl.text.trim().isEmpty) {
+        if (rec.unitPrice != null) {
           _unitPriceCtrl.text = TrFormatters.decimal(rec.unitPrice!);
         }
-        if (rec.totalCost != null && _totalCostCtrl.text.trim().isEmpty) {
+        if (rec.liters != null && rec.unitPrice != null) {
+          _totalCostCtrl.text = TrFormatters.decimal(
+            rec.liters! * rec.unitPrice!,
+          );
+          _isTotalLocked = true;
+        } else if (rec.totalCost != null && _totalCostCtrl.text.trim().isEmpty) {
           _totalCostCtrl.text = TrFormatters.decimal(rec.totalCost!);
         }
-      });
 
-      if (rec.hasAny) {
-        _onTripleFieldEdited(
-          rec.liters != null ? _FuelField.liters : _FuelField.totalCost,
-        );
-      }
+        if (rec.stationBrand != null && _stationCtrl.text.trim().isEmpty) {
+          _stationCtrl.text = rec.stationBrand!;
+        }
+        if (rec.isInvoice) {
+          _isUttsVerified = true;
+        }
+      });
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -265,6 +296,18 @@ class _AddFuelEntryScreenState extends ConsumerState<AddFuelEntryScreen> {
 
   Future<void> _submit(List<FuelEntry> currentEntries) async {
     FocusScope.of(context).unfocus();
+
+    // Kaydetmeden önce Litre × Birim Fiyat çarpım tutarlılığını kesinleştir
+    final double? preLiters = TrFormatters.parseDecimal(_litersCtrl.text);
+    final double? prePrice = TrFormatters.parseDecimal(_unitPriceCtrl.text);
+    if (_isTotalLocked &&
+        preLiters != null &&
+        preLiters > 0 &&
+        prePrice != null &&
+        prePrice > 0) {
+      _totalCostCtrl.text = TrFormatters.decimal(preLiters * prePrice);
+    }
+
     if (!(_formKey.currentState?.validate() ?? false)) return;
 
     final ChronologicalNeighbors neighbors = _neighbors(currentEntries);
@@ -368,6 +411,12 @@ class _AddFuelEntryScreenState extends ConsumerState<AddFuelEntryScreen> {
     final int? liveDeltaKm =
         (prev != null && typedKm != null) ? (typedKm - prev.odometerKm) : null;
 
+    final String extraSummary = <String>[
+      _isFullTank ? 'Tam Depo' : 'Kısmi',
+      if (_stationCtrl.text.trim().isNotEmpty) _stationCtrl.text.trim(),
+      if (_isUttsVerified) 'UTTS',
+    ].join(' • ');
+
     return Scaffold(
       appBar: AppBar(
         title: Column(
@@ -393,7 +442,7 @@ class _AddFuelEntryScreenState extends ConsumerState<AddFuelEntryScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
-                // 1. KADRAN / FİŞ FOTOĞRAFI & KİLOMETRE
+                // 1. FİŞ / FATURA / KADRAN TARAMA + KİLOMETRE & ARADAKİ MESAFE
                 Card(
                   child: Padding(
                     padding: const EdgeInsets.all(15),
@@ -411,10 +460,10 @@ class _AddFuelEntryScreenState extends ConsumerState<AddFuelEntryScreen> {
                                           minExpectedKm,
                                         ),
                                 icon: const Icon(
-                                  Icons.camera_alt_outlined,
+                                  Icons.document_scanner_outlined,
                                   size: 18,
                                 ),
-                                label: const Text('Kamera'),
+                                label: const Text('Fiş / Fatura Tara'),
                               ),
                             ),
                             const SizedBox(width: 10),
@@ -430,7 +479,7 @@ class _AddFuelEntryScreenState extends ConsumerState<AddFuelEntryScreen> {
                                   Icons.photo_library_outlined,
                                   size: 18,
                                 ),
-                                label: const Text('Galeri / Fiş'),
+                                label: const Text('Galeriden Seç'),
                               ),
                             ),
                           ],
@@ -460,9 +509,45 @@ class _AddFuelEntryScreenState extends ConsumerState<AddFuelEntryScreen> {
                                   borderRadius: BorderRadius.circular(9),
                                   child: Image.file(
                                     File(_odometerImagePath!),
-                                    height: 135,
+                                    height: 138,
                                     width: double.infinity,
+                                    cacheWidth: 640,
                                     fit: BoxFit.cover,
+                                  ),
+                                ),
+                              ),
+                              Positioned(
+                                left: 8,
+                                bottom: 8,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 9,
+                                    vertical: 4.5,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: Colors.black.withValues(alpha: 0.72),
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: <Widget>[
+                                      const Icon(
+                                        Icons.shield_outlined,
+                                        size: 13,
+                                        color: AppColors.fuelAmber,
+                                      ),
+                                      const SizedBox(width: 5),
+                                      Text(
+                                        _redactedSensitiveBlocks > 0
+                                            ? 'Dış alan + $_redactedSensitiveBlocks satır blurlu'
+                                            : 'Fiş dışı alan blurlu & maskeli',
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
                               ),
@@ -479,6 +564,8 @@ class _AddFuelEntryScreenState extends ConsumerState<AddFuelEntryScreen> {
                                         _odometerImagePath = null;
                                         _ocrCandidates =
                                             const <OdometerCandidate>[];
+                                        _redactedSensitiveBlocks = 0;
+                                        _wasDamagedReceiptMultiplied = false;
                                       });
                                     },
                                     icon: const Icon(
@@ -578,7 +665,7 @@ class _AddFuelEntryScreenState extends ConsumerState<AddFuelEntryScreen> {
                 ),
                 const SizedBox(height: 12),
 
-                // 2. YAKIT MİKTARI VE TUTAR
+                // 2. LİTRE × BİRİM FİYAT -> OTOMATİK KİLİTLİ TOPLAM TUTAR
                 Card(
                   child: Padding(
                     padding: const EdgeInsets.all(15),
@@ -624,7 +711,7 @@ class _AddFuelEntryScreenState extends ConsumerState<AddFuelEntryScreen> {
                                 ),
                                 validator: AppValidators.validateLitersInput,
                                 decoration: InputDecoration(
-                                  labelText: 'Miktar',
+                                  labelText: 'Alınan Miktar',
                                   hintText: '45,50',
                                   suffixText: unitSymbol,
                                 ),
@@ -649,7 +736,7 @@ class _AddFuelEntryScreenState extends ConsumerState<AddFuelEntryScreen> {
                                 ),
                                 validator: AppValidators.validateUnitPriceInput,
                                 decoration: InputDecoration(
-                                  labelText: 'Birim Fiyat',
+                                  labelText: 'Litre Fiyatı',
                                   hintText: '46,90',
                                   suffixText: '₺/$unitSymbol',
                                 ),
@@ -660,6 +747,7 @@ class _AddFuelEntryScreenState extends ConsumerState<AddFuelEntryScreen> {
                         const SizedBox(height: 12),
                         TextFormField(
                           controller: _totalCostCtrl,
+                          readOnly: _isTotalLocked,
                           keyboardType: const TextInputType.numberWithOptions(
                             decimal: true,
                           ),
@@ -674,14 +762,69 @@ class _AddFuelEntryScreenState extends ConsumerState<AddFuelEntryScreen> {
                             fontFeatures: AppTheme.tabularNums,
                           ),
                           validator: AppValidators.validateTotalCostInput,
-                          decoration: const InputDecoration(
-                            labelText: 'Toplam Tutar',
+                          decoration: InputDecoration(
+                            labelText: _isTotalLocked
+                                ? 'Toplam Tutar (Litre × Fiyat)'
+                                : 'Toplam Tutar',
                             hintText: '2.133,95',
                             suffixText: '₺',
                             prefixIcon:
-                                Icon(Icons.payments_outlined, size: 20),
+                                const Icon(Icons.calculate_outlined, size: 20),
+                            suffixIcon: IconButton(
+                              tooltip: _isTotalLocked
+                                  ? 'Elle tutar girişini aç'
+                                  : 'Otomatik çarpıma kilitle',
+                              onPressed: () {
+                                setState(() {
+                                  _isTotalLocked = !_isTotalLocked;
+                                });
+                                if (_isTotalLocked) {
+                                  _onTripleFieldEdited(_FuelField.liters);
+                                }
+                              },
+                              icon: Icon(
+                                _isTotalLocked
+                                    ? Icons.lock_outline
+                                    : Icons.lock_open_outlined,
+                                size: 18,
+                                color: _isTotalLocked ? t.accent : t.subInk,
+                              ),
+                            ),
                           ),
                         ),
+                        if (_wasDamagedReceiptMultiplied) ...<Widget>[
+                          const SizedBox(height: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 7,
+                            ),
+                            decoration: BoxDecoration(
+                              color: t.accentBg,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Row(
+                              children: <Widget>[
+                                Icon(
+                                  Icons.auto_fix_high_outlined,
+                                  size: 15,
+                                  color: t.accent,
+                                ),
+                                const SizedBox(width: 7),
+                                Expanded(
+                                  child: Text(
+                                    'Fiş tutarı Litre × Birim Fiyat çarpımıyla tamamlandı',
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: t.accent,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                         if (liveDeltaKm != null &&
                             liveDeltaKm > 0 &&
                             typedLiters != null &&
@@ -731,146 +874,208 @@ class _AddFuelEntryScreenState extends ConsumerState<AddFuelEntryScreen> {
                 ),
                 const SizedBox(height: 12),
 
-                // 3. DETAYLAR
+                // 3. DİĞER ALANLAR — VARSAYILAN OLARAK KAPALI (EK DETAYLAR)
                 Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(15),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: <Widget>[
-                        KontakTrackTabs<bool>(
-                          selected: _isFullTank,
-                          onChanged: (bool full) => setState(() {
-                            _isFullTank = full;
-                            if (full) _isReserveLightOn = false;
-                          }),
-                          options: const <KontakTabOption<bool>>[
-                            KontakTabOption<bool>(
-                              value: true,
-                              label: 'Tam Depo',
-                            ),
-                            KontakTabOption<bool>(
-                              value: false,
-                              label: 'Kısmi Alım',
-                            ),
-                          ],
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      InkWell(
+                        borderRadius: BorderRadius.circular(12),
+                        onTap: () => setState(
+                          () => _showExtraFields = !_showExtraFields,
                         ),
-                        if (!_isFullTank) ...<Widget>[
-                          const SizedBox(height: 6),
-                          SwitchListTile(
-                            contentPadding: EdgeInsets.zero,
-                            dense: true,
-                            value: _isReserveLightOn,
-                            activeThumbColor: t.accent,
-                            title: const Text(
-                              'Yakıt Işığı Yandığında Alındı',
-                              style: TextStyle(
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            onChanged: (bool v) =>
-                                setState(() => _isReserveLightOn = v),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 15,
+                            vertical: 13,
                           ),
-                        ],
-                        const SizedBox(height: 10),
-                        KontakTrackTabs<DrivingCondition>(
-                          selected: _drivingCondition,
-                          onChanged: (DrivingCondition next) =>
-                              setState(() => _drivingCondition = next),
-                          options: DrivingCondition.values
-                              .map(
-                                (DrivingCondition c) =>
-                                    KontakTabOption<DrivingCondition>(
-                                  value: c,
-                                  label: c.label,
+                          child: Row(
+                            children: <Widget>[
+                              Icon(
+                                Icons.tune_rounded,
+                                size: 18,
+                                color: t.subInk,
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: <Widget>[
+                                    Text(
+                                      'Ek Detaylar',
+                                      style: TextStyle(
+                                        fontSize: 13.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: t.ink,
+                                      ),
+                                    ),
+                                    Text(
+                                      extraSummary,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 11.5,
+                                        color: t.subInk,
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                              )
-                              .toList(growable: false),
-                        ),
-                        const SizedBox(height: 6),
-                        SwitchListTile(
-                          contentPadding: EdgeInsets.zero,
-                          dense: true,
-                          value: _isUttsVerified,
-                          activeThumbColor: t.positive,
-                          title: const Text(
-                            'UTTS Ticari Gider Fişi (%20 KDV)',
-                            style: TextStyle(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          onChanged: (bool v) =>
-                              setState(() => _isUttsVerified = v),
-                        ),
-                        const Divider(height: 12),
-                        ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          dense: true,
-                          leading: const Icon(
-                            Icons.calendar_today_outlined,
-                            size: 19,
-                          ),
-                          title: Text(
-                            TrFormatters.dateTime(_recordedAt),
-                            style: const TextStyle(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          trailing: TextButton(
-                            onPressed: _pickDateTime,
-                            child: const Text('Değiştir'),
-                          ),
-                        ),
-                        if (fleetState.drivers.isNotEmpty) ...<Widget>[
-                          const SizedBox(height: 8),
-                          DropdownButtonFormField<String?>(
-                            initialValue: _selectedDriverId,
-                            decoration: const InputDecoration(
-                              labelText: 'Sürücü',
-                              prefixIcon: Icon(Icons.badge_outlined, size: 19),
-                            ),
-                            items: <DropdownMenuItem<String?>>[
-                              const DropdownMenuItem<String?>(
-                                value: null,
-                                child: Text('Kendim'),
                               ),
-                              ...fleetState.drivers.map(
-                                (Driver d) => DropdownMenuItem<String?>(
-                                  value: d.id,
-                                  child: Text(d.fullName),
+                              Icon(
+                                _showExtraFields
+                                    ? Icons.expand_less_rounded
+                                    : Icons.expand_more_rounded,
+                                color: t.subInk,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      if (_showExtraFields)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(15, 0, 15, 15),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: <Widget>[
+                              const Divider(height: 12),
+                              const SizedBox(height: 6),
+                              KontakTrackTabs<bool>(
+                                selected: _isFullTank,
+                                onChanged: (bool full) => setState(() {
+                                  _isFullTank = full;
+                                  if (full) _isReserveLightOn = false;
+                                }),
+                                options: const <KontakTabOption<bool>>[
+                                  KontakTabOption<bool>(
+                                    value: true,
+                                    label: 'Tam Depo',
+                                  ),
+                                  KontakTabOption<bool>(
+                                    value: false,
+                                    label: 'Kısmi Alım',
+                                  ),
+                                ],
+                              ),
+                              if (!_isFullTank) ...<Widget>[
+                                const SizedBox(height: 6),
+                                SwitchListTile(
+                                  contentPadding: EdgeInsets.zero,
+                                  dense: true,
+                                  value: _isReserveLightOn,
+                                  activeThumbColor: t.accent,
+                                  title: const Text(
+                                    'Yakıt Işığı Yandığında Alındı',
+                                    style: TextStyle(
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  onChanged: (bool v) =>
+                                      setState(() => _isReserveLightOn = v),
+                                ),
+                              ],
+                              const SizedBox(height: 10),
+                              KontakTrackTabs<DrivingCondition>(
+                                selected: _drivingCondition,
+                                onChanged: (DrivingCondition next) =>
+                                    setState(() => _drivingCondition = next),
+                                options: DrivingCondition.values
+                                    .map(
+                                      (DrivingCondition c) =>
+                                          KontakTabOption<DrivingCondition>(
+                                        value: c,
+                                        label: c.label,
+                                      ),
+                                    )
+                                    .toList(growable: false),
+                              ),
+                              const SizedBox(height: 6),
+                              SwitchListTile(
+                                contentPadding: EdgeInsets.zero,
+                                dense: true,
+                                value: _isUttsVerified,
+                                activeThumbColor: t.positive,
+                                title: const Text(
+                                  'UTTS / Fatura (%20 KDV)',
+                                  style: TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                onChanged: (bool v) =>
+                                    setState(() => _isUttsVerified = v),
+                              ),
+                              const Divider(height: 12),
+                              ListTile(
+                                contentPadding: EdgeInsets.zero,
+                                dense: true,
+                                leading: const Icon(
+                                  Icons.calendar_today_outlined,
+                                  size: 19,
+                                ),
+                                title: Text(
+                                  TrFormatters.dateTime(_recordedAt),
+                                  style: const TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                trailing: TextButton(
+                                  onPressed: _pickDateTime,
+                                  child: const Text('Değiştir'),
+                                ),
+                              ),
+                              if (fleetState.drivers.isNotEmpty) ...<Widget>[
+                                const SizedBox(height: 8),
+                                DropdownButtonFormField<String?>(
+                                  initialValue: _selectedDriverId,
+                                  decoration: const InputDecoration(
+                                    labelText: 'Sürücü',
+                                    prefixIcon:
+                                        Icon(Icons.badge_outlined, size: 19),
+                                  ),
+                                  items: <DropdownMenuItem<String?>>[
+                                    const DropdownMenuItem<String?>(
+                                      value: null,
+                                      child: Text('Kendim'),
+                                    ),
+                                    ...fleetState.drivers.map(
+                                      (Driver d) => DropdownMenuItem<String?>(
+                                        value: d.id,
+                                        child: Text(d.fullName),
+                                      ),
+                                    ),
+                                  ],
+                                  onChanged: (String? v) =>
+                                      setState(() => _selectedDriverId = v),
+                                ),
+                              ],
+                              const SizedBox(height: 10),
+                              TextFormField(
+                                controller: _stationCtrl,
+                                onChanged: (_) => setState(() {}),
+                                textInputAction: TextInputAction.next,
+                                textCapitalization: TextCapitalization.words,
+                                decoration: const InputDecoration(
+                                  labelText: 'İstasyon',
+                                  hintText: 'Opet, Shell, TP...',
+                                  prefixIcon: Icon(
+                                    Icons.local_gas_station_outlined,
+                                    size: 19,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                              TextFormField(
+                                controller: _notesCtrl,
+                                decoration: const InputDecoration(
+                                  labelText: 'Not',
                                 ),
                               ),
                             ],
-                            onChanged: (String? v) =>
-                                setState(() => _selectedDriverId = v),
-                          ),
-                        ],
-                        const SizedBox(height: 10),
-                        TextFormField(
-                          controller: _stationCtrl,
-                          textInputAction: TextInputAction.next,
-                          textCapitalization: TextCapitalization.words,
-                          decoration: const InputDecoration(
-                            labelText: 'İstasyon',
-                            hintText: 'Opet, Shell, TP...',
-                            prefixIcon: Icon(
-                              Icons.local_gas_station_outlined,
-                              size: 19,
-                            ),
                           ),
                         ),
-                        const SizedBox(height: 10),
-                        TextFormField(
-                          controller: _notesCtrl,
-                          decoration: const InputDecoration(
-                            labelText: 'Not',
-                          ),
-                        ),
-                      ],
-                    ),
+                    ],
                   ),
                 ),
                 const SizedBox(height: 18),
@@ -988,9 +1193,9 @@ class _LiveKmComparisonBanner extends StatelessWidget {
             ),
           ),
           Text(
-            TrFormatters.km(delta, showPlusSign: true),
+            'Aradaki Mesafe: ${TrFormatters.km(delta, showPlusSign: true)}',
             style: TextStyle(
-              fontSize: 13.5,
+              fontSize: 13,
               color: t.positive,
               fontWeight: FontWeight.w800,
               fontFeatures: AppTheme.tabularNums,

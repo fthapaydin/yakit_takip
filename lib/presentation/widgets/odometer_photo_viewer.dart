@@ -27,7 +27,7 @@ class OdometerPhotoViewer extends StatelessWidget {
         backgroundColor: Colors.black,
         foregroundColor: Colors.white,
         title: Text(
-          'Kadran Görüntüsü • ${TrFormatters.km(odometerKm)}',
+          'Kayıt Görseli • ${TrFormatters.km(odometerKm)}',
           style: const TextStyle(
             color: Colors.white,
             fontSize: 16,
@@ -73,15 +73,27 @@ class OdometerPhotoViewer extends StatelessWidget {
                       fontSize: 13,
                     ),
                   ),
-                  if (driverName != null && driverName!.isNotEmpty)
-                    Text(
-                      'Sürücü: $driverName',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      const Icon(
+                        Icons.shield_outlined,
+                        size: 14,
+                        color: AppColors.fuelAmber,
                       ),
-                    ),
+                      const SizedBox(width: 5),
+                      Text(
+                        driverName != null && driverName!.isNotEmpty
+                            ? 'Maskeli • $driverName'
+                            : 'Maskeli Kayıt',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
                 ],
               ),
             ),

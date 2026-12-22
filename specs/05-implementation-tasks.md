@@ -61,6 +61,6 @@ Her adım tamamlandığında derleme/test kontrolü yapılır ve `https://github
 
 - [x] **V6 Adım 1:** Yuvarlak adaptive ikon, maskeli/blurlu fiş-fatura OCR, bozuk fiş çarpım kuralı ve filo takip şartnamesinin yazılıp pushlanması.
 - [x] **V6 Adım 2:** Android Adaptive (`mipmap-anydpi-v26` + vektör ön/arka plan + `ic_launcher_round`) ve dairesel/keskin vektör **Kontak** logosunun oluşturulup pushlanması.
-- [ ] **V6 Adım 3:** Arka plan `Isolate` içinde çalışan `SecureReceiptImageProcessor` (fiş dışı blurlama + kart/VKN/PII maskeleme + EXIF temizleme), bozuk fiş/fatura `Litre × Birim Fiyat` kurtarma motoru ve diğer alanları kapalı tutan optimize kayıt ekranının yazılıp pushlanması.
+- [x] **V6 Adım 3:** Arka plan `Isolate` içinde çalışan `SecureReceiptImageProcessor` (fiş dışı blurlama + kart/VKN/PII maskeleme + EXIF temizleme), bozuk fiş/fatura `Litre × Birim Fiyat` kurtarma motoru ve diğer alanları kapalı tutan optimize kayıt ekranının yazılıp pushlanması.
 - [ ] **V6 Adım 4:** Tek sorgulu SQL optimizasyonuna sahip **Çoklu Araç & Filo Takip Panosu** (`Tüm Filo` görünümü, araç bazlı hızlı yakıt girişi, plaka/sürücü arama) ve testlerinin tamamlanıp pushlanması.
 - [ ] **V6 Adım 5:** Android 15 emülatöründe ana ekran **yuvarlak uygulama ikonunun**, blurlu fiş kaydının ve çoklu araç filo panosunun canlı doğrulanıp pushlanması.

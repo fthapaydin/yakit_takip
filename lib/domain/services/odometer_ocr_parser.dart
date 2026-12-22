@@ -10,24 +10,72 @@ class OdometerCandidate {
   final int confidenceScore;
 }
 
+class OcrNormalizedBox {
+  const OcrNormalizedBox({
+    required this.left,
+    required this.top,
+    required this.right,
+    required this.bottom,
+  });
+
+  final double left;
+  final double top;
+  final double right;
+  final double bottom;
+
+  double get width => (right - left).clamp(0.0, 1.0);
+  double get height => (bottom - top).clamp(0.0, 1.0);
+}
+
+class OcrTextBlockInfo {
+  const OcrTextBlockInfo({
+    required this.text,
+    required this.box,
+  });
+
+  final String text;
+  final OcrNormalizedBox box;
+}
+
+class ReceiptMaskPlan {
+  const ReceiptMaskPlan({
+    required this.focusRegion,
+    required this.redactBoxes,
+  });
+
+  /// Sadece fiş / fatura veya kadranın bulunduğu net kalacak ana pencere (0..1 normalize koordinat)
+  final OcrNormalizedBox focusRegion;
+
+  /// Fiş/fatura içinde kredi kartı, VKN/TCKN, adres, POS onay kodu gibi blurlanacak hassas bloklar
+  final List<OcrNormalizedBox> redactBoxes;
+}
+
 class ReceiptFuelSuggestion {
   const ReceiptFuelSuggestion({
     this.liters,
     this.unitPrice,
     this.totalCost,
+    this.stationBrand,
+    this.wasTotalComputedByMultiplication = false,
+    this.isInvoice = false,
   });
 
   final double? liters;
   final double? unitPrice;
   final double? totalCost;
+  final String? stationBrand;
+
+  /// Fiş bozuk/silik olduğunda Litre × Birim Fiyat çarpımıyla otomatik tamamlandı mı?
+  final bool wasTotalComputedByMultiplication;
+  final bool isInvoice;
 
   bool get hasAny =>
       liters != null || unitPrice != null || totalCost != null;
 }
 
-/// Kadran veya yakıt fişi/pompa ekranı fotoğrafından OCR ile okunan ham metinleri
-/// analiz ederek hem kadran kilometre adaylarını hem de fiş üzerindeki
-/// Litre, Birim Fiyat ve Toplam Tutar (TL) değerlerini yakalar.
+/// Kadran, Termal Akaryakıt Fişi ve E-Arşiv Fatura OCR Motoru:
+/// 1) Bozuk/silik fişlerde Litre × Birim Fiyat çarpımıyla toplam tutarı hatasız kurtarır,
+/// 2) Fiş/fatura gövdesini odaklayıp dış alanları ve kart/TCKN/VKN satırlarını maskeleme planı çıkarır.
 class OdometerOcrParser {
   const OdometerOcrParser._();
 
@@ -43,6 +91,30 @@ class OdometerOcrParser {
     r'(trip|range|menzil|avg|ort|l/100|km/h|mph)',
     caseSensitive: false,
   );
+
+  static final RegExp _sensitiveLinePattern = RegExp(
+    r'(kred[iİ]\s*kart|banka|onay\s*kod|prov[iİ]zyon|sl[iİ]p|term[iİ]nal|'
+    r'i[sş]yer[iİ]\s*no|temassiz|aid\s*:|tckn|vkn|verg[iİ]\s*da[iİ]res[iİ]|'
+    r'mers[iİ]s|ettn|m[üu][sş]ter[iİ]|sayin|adres|imza|\*{3,}|\b\d{4}\s*\*{2,})',
+    caseSensitive: false,
+  );
+
+  static const Map<String, String> _knownBrands = <String, String>{
+    'OPET': 'Opet',
+    'SHELL': 'Shell',
+    'PETROL OFISI': 'Petrol Ofisi',
+    'PETROL OFİSİ': 'Petrol Ofisi',
+    'TURKIYE PETROLLERI': 'Türkiye Petrolleri',
+    'TÜRKİYE PETROLLERİ': 'Türkiye Petrolleri',
+    'AYTEMIZ': 'Aytemiz',
+    'AYTEMİZ': 'Aytemiz',
+    'TOTALENERGIES': 'TotalEnergies',
+    'TOTAL ': 'TotalEnergies',
+    'LUKOIL': 'Lukoil',
+    'KADOIL': 'Kadoil',
+    'ALPET': 'Alpet',
+    'BP ': 'BP',
+  };
 
   static List<OdometerCandidate> extractCandidates(
     String recognizedText, {
@@ -148,16 +220,31 @@ class OdometerOcrParser {
     return sorted.take(4).toList(growable: false);
   }
 
-  /// Yakıt fişi veya akaryakıt pompa ekranı fotoğrafından Litre, Birim Fiyat ve
-  /// Toplam TL tutarlarını yakalar (Örn: "42,50 LT", "46,90 TL/LT", "TOPLAM *1.993,25").
+  /// Termal fiş veya e-Arşiv faturadan Litre, Birim Fiyat, Toplam Tutar ve İstasyon çıkarır.
+  /// Fişin toplam satırı yırtık, silik veya bozuksa `Litre × Birim Fiyat` çarpımıyla
+  /// kesin tutarı otomatik hesaplar.
   static ReceiptFuelSuggestion extractReceiptSuggestion(String recognizedText) {
     if (recognizedText.trim().isEmpty) {
       return const ReceiptFuelSuggestion();
     }
 
+    final String fullUpper = recognizedText.toUpperCase();
+    final bool isInvoice = fullUpper.contains('E-ARŞİV') ||
+        fullUpper.contains('E-ARSIV') ||
+        fullUpper.contains('E-FATURA') ||
+        fullUpper.contains('FATURA NO');
+
+    String? detectedBrand;
+    for (final MapEntry<String, String> entry in _knownBrands.entries) {
+      if (fullUpper.contains(entry.key)) {
+        detectedBrand = entry.value;
+        break;
+      }
+    }
+
     double? liters;
     double? unitPrice;
-    double? totalCost;
+    double? rawTotalCost;
 
     final List<String> lines = recognizedText
         .split(RegExp(r'[\r\n]+'))
@@ -166,25 +253,69 @@ class OdometerOcrParser {
         .toList(growable: false);
 
     for (final String line in lines) {
-      final String upper = line.toUpperCase();
+      // OCR'da rakam komşuluğundaki O/o -> 0 ve l/I -> 1 düzeltmesi (bozuk termal baskı için)
+      final String repaired = line
+          .replaceAllMapped(RegExp(r'(?<=\d)[oO]|[oO](?=\d)'), (_) => '0')
+          .replaceAllMapped(RegExp(r'(?<=\d)[lI]|[lI](?=[.,]\d)'), (_) => '1');
+      final String upper = repaired.toUpperCase();
 
-      // Litre yakalama: "42,50 LT" veya "MIKTAR: 38.40 L"
-      final RegExpMatch? literMatch = RegExp(
-        r'(\d{1,4}[.,]\d{1,2})\s*(?:LT|LİTRE|LITRE|L)\b',
+      // 1. Pompa çarpım satırı kalıbı: "42,500 LT X 46,90" veya "46,90 TL X 42,50 LT"
+      final RegExpMatch? multMatch = RegExp(
+        r'(\d{1,4}[.,]\d{1,4})\s*(LT|LİTRE|LITRE|L|TL|₺)?\s*[xX\*]\s*(\d{1,4}[.,]\d{2,4})\s*(LT|LİTRE|LITRE|L|TL|₺)?',
         caseSensitive: false,
-      ).firstMatch(line);
-      if (literMatch != null && liters == null) {
-        liters = _parseLooseDecimal(literMatch.group(1)!);
+      ).firstMatch(repaired);
+      if (multMatch != null) {
+        final double? a = _parseLooseDecimal(multMatch.group(1)!);
+        final String u1 = (multMatch.group(2) ?? '').toUpperCase();
+        final double? b = _parseLooseDecimal(multMatch.group(3)!);
+        final String u2 = (multMatch.group(4) ?? '').toUpperCase();
+        if (a != null && b != null && a >= 0.5 && b >= 0.5) {
+          final bool firstIsPrice =
+              (u1 == 'TL' || u1 == '₺') || (u2.startsWith('L'));
+          if (firstIsPrice) {
+            unitPrice ??= a;
+            liters ??= b;
+          } else {
+            liters ??= a;
+            unitPrice ??= b;
+          }
+        }
       }
 
-      // Birim fiyat yakalama: "BIRIM FIYAT 46,85" veya "46,85 TL/L"
+      // 2. Litre / Miktar satırı ("42,500 LT", "MİKTAR: 45,20", "35.00 LİTRE")
+      if (liters == null) {
+        final RegExpMatch? literUnitMatch = RegExp(
+          r'(\d{1,4}[.,]\d{1,3})\s*(?:LT|LİTRE|LITRE|L)\b',
+          caseSensitive: false,
+        ).firstMatch(repaired);
+        if (literUnitMatch != null &&
+            !upper.contains('TL/L') &&
+            !upper.contains('₺/L')) {
+          final double? v = _parseLooseDecimal(literUnitMatch.group(1)!);
+          if (v != null && v >= 0.5 && v <= 1500) {
+            liters = v;
+          }
+        } else if (upper.contains('MİKTAR') || upper.contains('MIKTAR')) {
+          final RegExpMatch? m =
+              RegExp(r'(\d{1,4}[.,]\d{1,3})').firstMatch(repaired);
+          if (m != null) {
+            final double? v = _parseLooseDecimal(m.group(1)!);
+            if (v != null && v >= 0.5 && v <= 1500) {
+              liters = v;
+            }
+          }
+        }
+      }
+
+      // 3. Birim Fiyat satırı ("BİRİM FİYAT: 46,85", "46,850 TL/LT", "FİYATI 47,10")
       if (unitPrice == null &&
           (upper.contains('FIYAT') ||
               upper.contains('FİYAT') ||
+              upper.contains('B.FIY') ||
               upper.contains('TL/L') ||
               upper.contains('₺/L'))) {
         final RegExpMatch? m =
-            RegExp(r'(\d{1,3}[.,]\d{2})').firstMatch(line);
+            RegExp(r'(\d{1,3}[.,]\d{2,4})').firstMatch(repaired);
         if (m != null) {
           final double? val = _parseLooseDecimal(m.group(1)!);
           if (val != null && val >= 5 && val <= 400) {
@@ -193,25 +324,127 @@ class OdometerOcrParser {
         }
       }
 
-      // Toplam tutar yakalama: "TOPLAM *2.145,50" veya "TUTAR 1950,00 TL"
-      if (totalCost == null &&
-          (upper.contains('TOPLAM') || upper.contains('TUTAR'))) {
+      // 4. Toplam Tutar / Ödenecek Tutar satırı (Fatura ve Fiş)
+      if ((upper.contains('GENEL TOPLAM') ||
+              upper.contains('ÖDENECEK') ||
+              upper.contains('ODENECEK') ||
+              upper.contains('TOPLAM') ||
+              upper.contains('TUTAR')) &&
+          !upper.contains('KDV TOPLAM') &&
+          !upper.contains('ARA TOPLAM') &&
+          !upper.contains('MATRAH')) {
         final RegExpMatch? m = RegExp(
-          r'\*?(\d{1,3}(?:[.\s]\d{3})*[.,]\d{2}|\d{2,6}[.,]\d{2})',
-        ).firstMatch(line);
+          r'\*?(\d{1,3}(?:[.\s]\d{3})*[.,]\d{2}|\d{2,7}[.,]\d{2})',
+        ).firstMatch(repaired);
         if (m != null) {
           final double? val = _parseLooseDecimal(m.group(1)!);
           if (val != null && val >= 20) {
-            totalCost = val;
+            // Faturada birden fazla toplam satırı varsa en son/genel olanı tercih et
+            rawTotalCost = val;
           }
         }
       }
     }
 
+    // E-Arşiv faturada KDV hariç birim fiyat okunduysa (%20 KDV kontrolü)
+    if (isInvoice &&
+        liters != null &&
+        unitPrice != null &&
+        rawTotalCost != null) {
+      final double netProduct = liters * unitPrice;
+      final double grossWithVat20 = netProduct * 1.20;
+      if ((grossWithVat20 - rawTotalCost).abs() <= 2.0 &&
+          (netProduct - rawTotalCost).abs() > 5.0) {
+        unitPrice = double.parse((unitPrice * 1.20).toStringAsFixed(2));
+      }
+    }
+
+    // BOZUK / SİLİK FİŞ KURTARMA KURALI:
+    // Litre ve Birim Fiyat biliniyorsa Toplam Tutar her zaman Litre × Birim Fiyat çarpımıyla doğrulanır/hesaplanır!
+    double? finalTotal = rawTotalCost;
+    bool computedByMult = false;
+
+    if (liters != null && unitPrice != null && liters > 0 && unitPrice > 0) {
+      final double multiplied =
+          double.parse((liters * unitPrice).toStringAsFixed(2));
+      if (finalTotal == null || (finalTotal - multiplied).abs() > 1.0) {
+        finalTotal = multiplied;
+        computedByMult = true;
+      }
+    } else if (liters != null &&
+        finalTotal != null &&
+        unitPrice == null &&
+        liters > 0) {
+      unitPrice = double.parse((finalTotal / liters).toStringAsFixed(2));
+    } else if (unitPrice != null &&
+        finalTotal != null &&
+        liters == null &&
+        unitPrice > 0) {
+      liters = double.parse((finalTotal / unitPrice).toStringAsFixed(2));
+    }
+
     return ReceiptFuelSuggestion(
-      liters: liters,
-      unitPrice: unitPrice,
-      totalCost: totalCost,
+      liters: liters != null ? double.parse(liters.toStringAsFixed(2)) : null,
+      unitPrice:
+          unitPrice != null ? double.parse(unitPrice.toStringAsFixed(2)) : null,
+      totalCost: finalTotal,
+      stationBrand: detectedBrand,
+      wasTotalComputedByMultiplication: computedByMult,
+      isInvoice: isInvoice,
+    );
+  }
+
+  /// OCR metin bloklarından sadece fiş/fatura/kadran bölgesini net bırakacak
+  /// ve dış alanlar ile kart/TCKN/VKN bloklarını blurlayacak gizlilik planını üretir.
+  static ReceiptMaskPlan buildPrivacyMaskPlan(List<OcrTextBlockInfo> blocks) {
+    if (blocks.isEmpty) {
+      // OCR bloğu bulunamadıysa merkezdeki %78'lik fiş/kadran penceresini koru, kenarları maskele
+      return const ReceiptMaskPlan(
+        focusRegion: OcrNormalizedBox(
+          left: 0.08,
+          top: 0.10,
+          right: 0.92,
+          bottom: 0.90,
+        ),
+        redactBoxes: <OcrNormalizedBox>[],
+      );
+    }
+
+    double minL = 1.0;
+    double minT = 1.0;
+    double maxR = 0.0;
+    double maxB = 0.0;
+    final List<OcrNormalizedBox> redactions = <OcrNormalizedBox>[];
+
+    for (final OcrTextBlockInfo b in blocks) {
+      if (b.box.left < minL) minL = b.box.left;
+      if (b.box.top < minT) minT = b.box.top;
+      if (b.box.right > maxR) maxR = b.box.right;
+      if (b.box.bottom > maxB) maxB = b.box.bottom;
+
+      if (_sensitiveLinePattern.hasMatch(b.text)) {
+        redactions.add(
+          OcrNormalizedBox(
+            left: (b.box.left - 0.015).clamp(0.0, 1.0),
+            top: (b.box.top - 0.008).clamp(0.0, 1.0),
+            right: (b.box.right + 0.015).clamp(0.0, 1.0),
+            bottom: (b.box.bottom + 0.008).clamp(0.0, 1.0),
+          ),
+        );
+      }
+    }
+
+    // Fiş kağıdı kenar payı (%4 yatay, %3.5 dikey)
+    final OcrNormalizedBox focus = OcrNormalizedBox(
+      left: (minL - 0.045).clamp(0.0, 0.95),
+      top: (minT - 0.035).clamp(0.0, 0.95),
+      right: (maxR + 0.045).clamp(0.05, 1.0),
+      bottom: (maxB + 0.035).clamp(0.05, 1.0),
+    );
+
+    return ReceiptMaskPlan(
+      focusRegion: focus,
+      redactBoxes: redactions,
     );
   }
 

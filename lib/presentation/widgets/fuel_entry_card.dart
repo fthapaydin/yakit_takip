@@ -236,6 +236,7 @@ class FuelEntryCard extends StatelessWidget {
                           File(entry.odometerImagePath!),
                           width: 42,
                           height: 42,
+                          cacheWidth: 168,
                           fit: BoxFit.cover,
                         ),
                       ),
