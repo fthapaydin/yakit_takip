@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/l10n/l10n.dart';
 import '../../core/theme/app_theme.dart';
 import '../../domain/entities/app_user.dart';
 
@@ -9,7 +10,7 @@ Future<bool> runGuarded(
   BuildContext context,
   Future<void> Function() action, {
   String? successMessage,
-  String fallbackError = 'İşlem tamamlanamadı. Lütfen tekrar deneyiniz.',
+  String? fallbackError,
 }) async {
   final ScaffoldMessengerState? messenger = ScaffoldMessenger.maybeOf(context);
   try {
@@ -21,7 +22,13 @@ Future<bool> runGuarded(
   } on AppException catch (e) {
     messenger?.showSnackBar(SnackBar(content: Text(e.message)));
   } catch (_) {
-    messenger?.showSnackBar(SnackBar(content: Text(fallbackError)));
+    messenger?.showSnackBar(
+      SnackBar(
+        content: Text(
+          fallbackError ?? tr('İşlem tamamlanamadı, tekrar deneyin.'),
+        ),
+      ),
+    );
   }
   return false;
 }
@@ -31,7 +38,7 @@ Future<bool> confirmDestructive(
   BuildContext context, {
   required String title,
   required String message,
-  String confirmLabel = 'Sil',
+  String? confirmLabel,
 }) async {
   final KontakTokens t = KontakTokens.of(context);
   final bool? ok = await showDialog<bool>(
@@ -42,15 +49,16 @@ Future<bool> confirmDestructive(
       actions: <Widget>[
         TextButton(
           onPressed: () => Navigator.of(ctx).pop(false),
-          child: const Text('Vazgeç'),
+          child: Text(tr('Vazgeç')),
         ),
         FilledButton(
           style: FilledButton.styleFrom(
             backgroundColor: t.danger,
-            foregroundColor: Colors.white,
+            foregroundColor: t.onDanger,
+            minimumSize: const Size(72, 44),
           ),
           onPressed: () => Navigator.of(ctx).pop(true),
-          child: Text(confirmLabel),
+          child: Text(confirmLabel ?? tr('Sil')),
         ),
       ],
     ),

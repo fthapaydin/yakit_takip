@@ -5,8 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../../core/l10n/l10n.dart';
 import '../../../core/formatters/tr_formatters.dart';
-import '../../../core/theme/app_theme.dart';
 import '../../../data/services/pdf_report_service.dart';
 import '../../../domain/entities/app_user.dart';
 import '../../../domain/services/fleet_report_builder.dart';
@@ -19,16 +19,16 @@ final Provider<PdfReportService> pdfReportServiceProvider =
 enum _PeriodChoice { thisMonth, lastMonth, yearToDate }
 
 /// V8 — Tek tuşla muhasebe & filo PDF raporu (WhatsApp / E-posta / Drive paylaşımı).
-class PdfReportCard extends ConsumerStatefulWidget {
-  const PdfReportCard({super.key, required this.vehicleCount});
+class PdfReportSection extends ConsumerStatefulWidget {
+  const PdfReportSection({super.key, required this.vehicleCount});
 
   final int vehicleCount;
 
   @override
-  ConsumerState<PdfReportCard> createState() => _PdfReportCardState();
+  ConsumerState<PdfReportSection> createState() => _PdfReportSectionState();
 }
 
-class _PdfReportCardState extends ConsumerState<PdfReportCard> {
+class _PdfReportSectionState extends ConsumerState<PdfReportSection> {
   _PeriodChoice _period = _PeriodChoice.lastMonth;
   bool _allVehicles = true;
   bool _maskPlates = false;
@@ -54,7 +54,7 @@ class _PdfReportCardState extends ConsumerState<PdfReportCard> {
           );
       if (data.isEmpty) {
         messenger.showSnackBar(
-          const SnackBar(content: Text('Seçilen dönemde kayıt bulunmuyor.')),
+          SnackBar(content: Text(tr('Bu dönemde kayıt yok.'))),
         );
         return;
       }
@@ -70,12 +70,14 @@ class _PdfReportCardState extends ConsumerState<PdfReportCard> {
       await SharePlus.instance.share(
         ShareParams(
           files: <XFile>[XFile(file.path, mimeType: 'application/pdf')],
-          subject:
-              'Yakıt ve Masraf Raporu '
-              '${TrFormatters.shortDate(period.from)} – ${TrFormatters.shortDate(period.to)}',
-          text:
-              'Genel toplam: ${PdfReportService.tl(data.grandTotal)} • '
-              'UTTS indirilebilir KDV: ${PdfReportService.tl(data.totalUttsVat)}',
+          subject: tr('Yakıt ve Masraf Raporu {0} – {1}', <Object?>[
+            TrFormatters.shortDate(period.from),
+            TrFormatters.shortDate(period.to),
+          ]),
+          text: tr('Genel toplam: {0} • UTTS indirilebilir KDV: {1}', <Object?>[
+            PdfReportService.tl(data.grandTotal),
+            PdfReportService.tl(data.totalUttsVat),
+          ]),
           // iPad paylaşım penceresi konumu
           sharePositionOrigin: box == null
               ? null
@@ -86,7 +88,7 @@ class _PdfReportCardState extends ConsumerState<PdfReportCard> {
       messenger.showSnackBar(SnackBar(content: Text(e.message)));
     } catch (_) {
       messenger.showSnackBar(
-        const SnackBar(content: Text('PDF raporu oluşturulamadı.')),
+        SnackBar(content: Text(tr('PDF raporu oluşturulamadı.'))),
       );
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -95,109 +97,57 @@ class _PdfReportCardState extends ConsumerState<PdfReportCard> {
 
   @override
   Widget build(BuildContext context) {
-    final KontakTokens t = KontakTokens.of(context);
     final bool isFleet = widget.vehicleCount > 1;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            Row(
-              children: <Widget>[
-                Icon(Icons.picture_as_pdf_outlined, size: 20, color: t.accent),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    'PDF Muhasebe & Filo Raporu',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w800,
-                      color: t.ink,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'Plaka bazlı yakıt, masraf, km maliyeti ve UTTS %20 KDV tablosu. '
-              'WhatsApp, e-posta veya Drive ile paylaşılabilir.',
-              style: TextStyle(fontSize: 12, color: t.subInk),
-            ),
-            const SizedBox(height: 12),
-            KontakTrackTabs<_PeriodChoice>(
-              selected: _period,
-              onChanged: (_PeriodChoice p) => setState(() => _period = p),
-              options: const <KontakTabOption<_PeriodChoice>>[
-                KontakTabOption<_PeriodChoice>(
-                  value: _PeriodChoice.thisMonth,
-                  label: 'Bu Ay',
-                ),
-                KontakTabOption<_PeriodChoice>(
-                  value: _PeriodChoice.lastMonth,
-                  label: 'Geçen Ay',
-                ),
-                KontakTabOption<_PeriodChoice>(
-                  value: _PeriodChoice.yearToDate,
-                  label: 'Yıl Başından',
-                ),
-              ],
-            ),
-            if (isFleet)
-              SwitchListTile.adaptive(
-                contentPadding: EdgeInsets.zero,
-                value: _allVehicles,
-                onChanged: (bool v) => setState(() => _allVehicles = v),
-                title: Text(
-                  _allVehicles
-                      ? 'Tüm filo (${widget.vehicleCount} araç)'
-                      : 'Yalnızca seçili araç',
-                  style: const TextStyle(fontSize: 13.5),
-                ),
+    return Section(
+      title: tr('PDF rapor'),
+      divided: false,
+      children: <Widget>[
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 6),
+          child: KontakTrackTabs<_PeriodChoice>(
+            selected: _period,
+            onChanged: (_PeriodChoice p) => setState(() => _period = p),
+            options: <KontakTabOption<_PeriodChoice>>[
+              KontakTabOption<_PeriodChoice>(
+                value: _PeriodChoice.thisMonth,
+                label: tr('Bu ay'),
               ),
-            SwitchListTile.adaptive(
-              contentPadding: EdgeInsets.zero,
-              value: _includeLines,
-              onChanged: (bool v) => setState(() => _includeLines = v),
-              title: const Text(
-                'Yakıt alım dökümünü ekle',
-                style: TextStyle(fontSize: 13.5),
+              KontakTabOption<_PeriodChoice>(
+                value: _PeriodChoice.lastMonth,
+                label: tr('Geçen ay'),
               ),
-            ),
-            SwitchListTile.adaptive(
-              contentPadding: EdgeInsets.zero,
-              value: _maskPlates,
-              onChanged: (bool v) => setState(() => _maskPlates = v),
-              title: const Text(
-                'Plakaları maskele (34 *** 23)',
-                style: TextStyle(fontSize: 13.5),
+              KontakTabOption<_PeriodChoice>(
+                value: _PeriodChoice.yearToDate,
+                label: tr('Bu yıl'),
               ),
-            ),
-            const SizedBox(height: 6),
-            FilledButton.icon(
-              onPressed: _busy ? null : _generateAndShare,
-              icon: _busy
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.ios_share, size: 18),
-              label: Text(_busy ? 'Hazırlanıyor…' : 'PDF Oluştur ve Paylaş'),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              'KDV ayrıştırması yalnızca UTTS işaretli fişler içindir; bilgi amaçlıdır.',
-              style: TextStyle(
-                fontSize: 11,
-                color: t.hintInk,
-                fontFeatures: AppTheme.tabularNums,
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
-      ),
+        if (isFleet)
+          SwitchRow(
+            label: tr('Tüm araçlar'),
+            value: _allVehicles,
+            onChanged: (bool v) => setState(() => _allVehicles = v),
+          ),
+        SwitchRow(
+          label: tr('Dolumları tek tek listele'),
+          value: _includeLines,
+          onChanged: (bool v) => setState(() => _includeLines = v),
+        ),
+        SwitchRow(
+          label: tr('Plakayı gizle'),
+          value: _maskPlates,
+          onChanged: (bool v) => setState(() => _maskPlates = v),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 18),
+          child: BusyButton(
+            label: tr('PDF paylaş'),
+            busy: _busy,
+            onPressed: _generateAndShare,
+          ),
+        ),
+      ],
     );
   }
 }

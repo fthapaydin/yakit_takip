@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../../core/l10n/l10n.dart';
 import '../entities/app_user.dart';
 import '../entities/expense_and_reminder.dart';
 import '../entities/fuel_entry.dart';
@@ -23,14 +24,19 @@ class ImportReport {
 
   String get summary {
     final String source = switch (format) {
-      'fuelio' => 'Fuelio dosyası',
-      'header' => 'Tablo (başlıklı CSV)',
-      'backup' => 'Kontak yedeği',
+      'fuelio' => tr('Fuelio dosyası'),
+      'header' => tr('Tablo (başlıklı CSV)'),
+      'backup' => tr('Kontak yedeği'),
       _ => 'CSV',
     };
-    return '$source: $imported kayıt aktarıldı'
-        '${duplicates > 0 ? ', $duplicates zaten vardı' : ''}'
-        '${rejected > 0 ? ', $rejected satır geçersiz/reddedildi' : ''}.';
+    return tr('{0}: {1} kayıt aktarıldı{2}{3}.', <Object?>[
+      source,
+      imported,
+      duplicates > 0 ? tr(', {0} zaten vardı', <Object?>[duplicates]) : '',
+      rejected > 0
+          ? tr(', {0} satır geçersiz/reddedildi', <Object?>[rejected])
+          : '',
+    ]);
   }
 }
 
@@ -61,25 +67,25 @@ class BackupPayload {
 
   static BackupPayload parse(String raw) {
     if (raw.length > maxBytes) {
-      throw const AppException('Yedek dosyası çok büyük (en fazla 5 MB).');
+      throw AppException(tr('Yedek dosyası çok büyük (en fazla 5 MB).'));
     }
     final Object? decoded;
     try {
       decoded = jsonDecode(raw);
     } on FormatException {
-      throw const AppException('Dosya geçerli bir Kontak yedeği (JSON) değil.');
+      throw AppException(tr('Dosya geçerli bir Kontak yedeği (JSON) değil.'));
     }
     if (decoded is! Map<String, Object?>) {
-      throw const AppException('Dosya geçerli bir Kontak yedeği (JSON) değil.');
+      throw AppException(tr('Dosya geçerli bir Kontak yedeği (JSON) değil.'));
     }
     final Object? version = decoded['schemaVersion'];
     if (version is! int || version < 1 || version > 2) {
-      throw const AppException('Desteklenmeyen yedek sürümü.');
+      throw AppException(tr('Desteklenmeyen yedek sürümü.'));
     }
     final Map<String, Object?> root = decoded;
     final Object? vehicleRaw = root['vehicle'];
     if (vehicleRaw is! Map<String, Object?>) {
-      throw const AppException('Yedekte araç bilgisi bulunamadı.');
+      throw AppException(tr('Yedekte araç bilgisi bulunamadı.'));
     }
 
     final DateTime now = DateTime.now();
@@ -87,13 +93,13 @@ class BackupPayload {
     try {
       vehicle = Vehicle.fromMap(_withDefaults(vehicleRaw, now));
     } catch (_) {
-      throw const AppException('Yedekteki araç bilgisi okunamadı.');
+      throw AppException(tr('Yedekteki araç bilgisi okunamadı.'));
     }
     if (vehicle.name.trim().length < 2 ||
         vehicle.plate.trim().length < 4 ||
         vehicle.plate.length > 16 ||
         vehicle.initialKm < 0) {
-      throw const AppException('Yedekteki araç adı veya plakası geçersiz.');
+      throw AppException(tr('Yedekteki araç adı veya plakası geçersiz.'));
     }
 
     int invalid = 0;

@@ -1,9 +1,36 @@
 import 'package:flutter/services.dart';
 
-/// Türkiye standartlarına (1.000.000,00) yüzde yüz sadık kalan,
-/// milyon basamaklarını asla kısaltmayan rakam, para ve tarih biçimlendiriciler.
+import '../l10n/l10n.dart';
+
+/// Rakam, para ve tarih biçimlendiriciler; milyonları asla kısaltmaz.
+/// Türkçede 1.000.000,00 ₺, İngilizcede ₺1,000,000.00 yazar.
 class TrFormatters {
   const TrFormatters._();
+
+  static String get decimalSeparator => L10n.isEnglish ? '.' : ',';
+  static String get groupSeparator => L10n.isEnglish ? ',' : '.';
+
+  static const List<String> _englishMonthNames = <String>[
+    'January',
+    'February',
+    'March',
+    'April',
+    'May',
+    'June',
+    'July',
+    'August',
+    'September',
+    'October',
+    'November',
+    'December',
+  ];
+
+  static String _monthName(int month) =>
+      (L10n.isEnglish ? _englishMonthNames : _monthNames)[month - 1];
+
+  static String _shortMonthName(int month) => L10n.isEnglish
+      ? _englishMonthNames[month - 1].substring(0, 3)
+      : _shortMonthNames[month - 1];
 
   static const List<String> _monthNames = <String>[
     'Ocak',
@@ -68,7 +95,9 @@ class TrFormatters {
       frac = frac.replaceFirst(RegExp(r'0+$'), '');
     }
 
-    final String formatted = frac.isEmpty ? intGrouped : '$intGrouped,$frac';
+    final String formatted = frac.isEmpty
+        ? intGrouped
+        : '$intGrouped$decimalSeparator$frac';
     if (isNegative) {
       return '-$formatted';
     }
@@ -84,18 +113,49 @@ class TrFormatters {
   }
 
   /// Yakıt miktarı gösterimi: 48.5 -> "48,50 L"
-  static String liters(double value, {bool showPlusSign = false}) {
-    return '${decimal(value, fractionDigits: 2, showPlusSign: showPlusSign)} L';
+  /// Elektrikli araçta [unit] "kWh" verilir.
+  static String liters(
+    double value, {
+    bool showPlusSign = false,
+    String unit = 'L',
+  }) {
+    return '${decimal(value, fractionDigits: 2, showPlusSign: showPlusSign)} $unit';
   }
 
   /// Türk Lirası gösterimi: 1000000 -> "1.000.000,00 ₺"
   static String currency(double value, {bool showPlusSign = false}) {
-    return '${decimal(value, fractionDigits: 2, showPlusSign: showPlusSign)} ₺';
+    return _lira(value, showPlusSign: showPlusSign);
   }
 
   /// Litre birim fiyatı gösterimi: 46.85 -> "46,85 ₺/L"
-  static String unitPrice(double value) {
-    return '${decimal(value, fractionDigits: 2)} ₺/L';
+  static String unitPrice(double value, {String unit = 'L'}) {
+    return '${_lira(value)}/$unit';
+  }
+
+  /// Kısa tüketim: "6,45 L/100". Birim satır sonunda bölünmez
+  /// (bölünmez boşluk + "/" sonrası word joiner).
+  static String per100(double value, {String unit = 'L'}) {
+    return '${decimal(value)}\u00A0$unit/\u2060100';
+  }
+
+  /// Arama için Türkçe duyarsız anahtar: "İ", "I" ve "ı" aynı sayılır.
+  /// (Dart'ta "İ".toLowerCase() iki karakter üretir ve eşleşmez.)
+  static String searchKey(String raw) {
+    return raw
+        .replaceAll('İ', 'i')
+        .replaceAll('I', 'i')
+        .replaceAll('ı', 'i')
+        .toLowerCase()
+        .trim();
+  }
+
+  /// Plakayı okunur aralıkla yazar: "34ABC123" -> "34 ABC 123".
+  /// Türk plaka düzenine uymayan metin olduğu gibi kalır.
+  static String plate(String raw) {
+    final RegExpMatch? m = RegExp(r'^(\d{2})\s*([A-Z]{1,3})\s*(\d{2,5})$')
+        .firstMatch(raw.trim().toUpperCase());
+    if (m == null) return raw.trim();
+    return '${m.group(1)} ${m.group(2)} ${m.group(3)}';
   }
 
   /// 100 km tüketim gösterimi: 6.45 -> "6,45 L/100 km"
@@ -105,13 +165,21 @@ class TrFormatters {
 
   /// KM başına maliyet gösterimi: 3.02 -> "3,02 ₺/km"
   static String costPerKm(double value, {bool showPlusSign = false}) {
-    return '${decimal(value, fractionDigits: 2, showPlusSign: showPlusSign)} ₺/km';
+    return '${_lira(value, showPlusSign: showPlusSign)}/km';
+  }
+
+  static String _lira(double value, {bool showPlusSign = false}) {
+    final String text = decimal(value, showPlusSign: showPlusSign);
+    if (!L10n.isEnglish) return '$text ₺';
+    return text.startsWith(RegExp('[+-]'))
+        ? '${text[0]}₺${text.substring(1)}'
+        : '₺$text';
   }
 
   /// Tarih gösterimi: "21 Aralık 2026 • 09:30"
   static String dateTime(DateTime dt, {bool includeTime = true}) {
     final String day = dt.day.toString().padLeft(2, '0');
-    final String month = _monthNames[dt.month - 1];
+    final String month = _monthName(dt.month);
     final String year = dt.year.toString();
     if (!includeTime) {
       return '$day $month $year';
@@ -124,9 +192,15 @@ class TrFormatters {
   /// Kısa tarih: "21 Ara 2026"
   static String shortDate(DateTime dt) {
     final String day = dt.day.toString().padLeft(2, '0');
-    final String month = _shortMonthNames[dt.month - 1];
+    final String month = _shortMonthName(dt.month);
     return '$day $month ${dt.year}';
   }
+
+  /// Ay başlığı: "Aralık 2026"
+  static String monthYear(DateTime dt) => '${_monthName(dt.month)} ${dt.year}';
+
+  /// Üç harfli ay: "Ara"
+  static String shortMonth(DateTime dt) => _shortMonthName(dt.month);
 
   /// Türkiye formatındaki tam sayı metnini ("1.245.680") int değerine çevirir.
   static int? parseInteger(String? raw) {
@@ -134,7 +208,7 @@ class TrFormatters {
     final String cleaned = raw
         .replaceAll('km', '')
         .replaceAll('KM', '')
-        .replaceAll('.', '')
+        .replaceAll(groupSeparator, '')
         .replaceAll(' ', '')
         .trim();
     if (cleaned.isEmpty) return null;
@@ -151,6 +225,10 @@ class TrFormatters {
         .replaceAll(' ', '')
         .trim();
     if (cleaned.isEmpty) return null;
+
+    if (L10n.isEnglish) {
+      return double.tryParse(cleaned.replaceAll(',', ''));
+    }
 
     if (cleaned.contains(',')) {
       // Türkiye standardı: noktalar binlik ayraç, virgül ondalık ayraçtır.
@@ -180,7 +258,7 @@ class TrFormatters {
       buffer.write(normalized[i]);
       final int remaining = len - 1 - i;
       if (remaining > 0 && remaining % 3 == 0) {
-        buffer.write('.');
+        buffer.write(groupSeparator);
       }
     }
     return buffer.toString();
@@ -280,25 +358,28 @@ class TrDecimalInputFormatter extends TextInputFormatter {
       return const TextEditingValue();
     }
 
-    // Kullanıcı sayısal klavyede ilk defa '.' tuşuna bastıysa ve metinde henüz ',' yoksa,
-    // yeni eklenen son karakter '.' ise bunu ondalık ',' olarak algıla.
+    final String decimalMark = TrFormatters.decimalSeparator;
+    final String groupMark = TrFormatters.groupSeparator;
+
+    // Bazı klavyelerde yalnızca diğer ayraç vardır: metinde henüz ondalık
+    // ayraç yokken binlik ayraç tuşuna basılırsa ondalık say.
     String normalized = raw;
-    if (!oldValue.text.contains(',') &&
-        !raw.contains(',') &&
+    if (!oldValue.text.contains(decimalMark) &&
+        !raw.contains(decimalMark) &&
         raw.length == oldValue.text.length + 1) {
       final int cursorIndex = (newValue.selection.end - 1).clamp(
         0,
         raw.length - 1,
       );
-      if (raw[cursorIndex] == '.') {
+      if (raw[cursorIndex] == groupMark) {
         normalized =
-            '${raw.substring(0, cursorIndex)},${raw.substring(cursorIndex + 1)}';
+            '${raw.substring(0, cursorIndex)}$decimalMark${raw.substring(cursorIndex + 1)}';
       }
     }
 
-    // Sadece rakamları ve ilk virgülü tut.
+    // Sadece rakamları ve ilk ondalık ayracı tut.
     final StringBuffer cleanBuffer = StringBuffer();
-    bool commaSeen = false;
+    bool decimalSeen = false;
     int logicalCharsBeforeCursor = 0;
     final int rawSelectionEnd = newValue.selection.end.clamp(
       0,
@@ -312,9 +393,9 @@ class TrDecimalInputFormatter extends TextInputFormatter {
       if (isDigit) {
         cleanBuffer.write(ch);
         if (i < rawSelectionEnd) logicalCharsBeforeCursor++;
-      } else if (ch == ',' && !commaSeen && maxFractionDigits > 0) {
-        commaSeen = true;
-        cleanBuffer.write(',');
+      } else if (ch == decimalMark && !decimalSeen && maxFractionDigits > 0) {
+        decimalSeen = true;
+        cleanBuffer.write(decimalMark);
         if (i < rawSelectionEnd) logicalCharsBeforeCursor++;
       }
     }
@@ -324,7 +405,7 @@ class TrDecimalInputFormatter extends TextInputFormatter {
       return const TextEditingValue();
     }
 
-    final List<String> parts = cleaned.split(',');
+    final List<String> parts = cleaned.split(decimalMark);
     String intDigits = parts[0];
     if (intDigits.isEmpty) {
       intDigits = '0';
@@ -348,7 +429,9 @@ class TrDecimalInputFormatter extends TextInputFormatter {
     }
 
     final String groupedInt = TrFormatters.integer(int.parse(intDigits));
-    final String formatted = commaSeen ? '$groupedInt,$fracDigits' : groupedInt;
+    final String formatted = decimalSeen
+        ? '$groupedInt$decimalMark$fracDigits'
+        : groupedInt;
 
     final int newCursor = _mapCursor(formatted, logicalCharsBeforeCursor);
     return TextEditingValue(
@@ -362,7 +445,7 @@ class TrDecimalInputFormatter extends TextInputFormatter {
     int seen = 0;
     for (int i = 0; i < formatted.length; i++) {
       final String ch = formatted[i];
-      if (ch != '.') {
+      if (ch != TrFormatters.groupSeparator) {
         seen++;
         if (seen == targetLogicalChars) {
           return i + 1;

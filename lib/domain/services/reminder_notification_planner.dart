@@ -1,3 +1,4 @@
+import '../../core/l10n/l10n.dart';
 import '../entities/expense_and_reminder.dart';
 
 /// V10 — Cihazda zamanlanacak tek bir yerel bildirim.
@@ -53,8 +54,11 @@ class ReminderNotificationPlanner {
           PlannedNotification(
             id: stableId(r.id, 'early'),
             when: early,
-            title: r.title,
-            body: 'Aracınız için: ${r.title} — $earlyWarningDays gün kaldı.',
+            title: r.displayTitle,
+            body: tr('Aracınız için: {0} — {1} gün kaldı.', <Object?>[
+              r.displayTitle,
+              earlyWarningDays,
+            ]),
           ),
         );
       }
@@ -63,8 +67,10 @@ class ReminderNotificationPlanner {
           PlannedNotification(
             id: stableId(r.id, 'due'),
             when: dueDay,
-            title: r.title,
-            body: 'Aracınız için: ${r.title} — bugün son gün.',
+            title: r.displayTitle,
+            body: tr('Aracınız için: {0} — bugün son gün.', <Object?>[
+              r.displayTitle,
+            ]),
           ),
         );
       }
@@ -97,8 +103,14 @@ class ReminderNotificationPlanner {
   static String kmBody(ServiceReminder r, int currentKm) {
     final int remaining = (r.targetKm ?? currentKm) - currentKm;
     return remaining < 0
-        ? 'Aracınız için: ${r.title} — ${-remaining} km gecikti.'
-        : 'Aracınız için: ${r.title} — $remaining km kaldı.';
+        ? tr('Aracınız için: {0} — {1} km gecikti.', <Object?>[
+            r.displayTitle,
+            -remaining,
+          ])
+        : tr('Aracınız için: {0} — {1} km kaldı.', <Object?>[
+            r.displayTitle,
+            remaining,
+          ]);
   }
 
   /// Platform bildirim kimliği: 31 bit pozitif, kararlı FNV-1a özeti.

@@ -1,9 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/theme/app_theme.dart';
+import '../../../core/l10n/l10n.dart';
 import '../../../core/validators/app_validators.dart';
 import '../../providers/auth_provider.dart';
+import '../../widgets/kontak_widgets.dart';
 import '../../widgets/password_policy_checklist.dart';
 
 class SignUpScreen extends ConsumerStatefulWidget {
@@ -51,163 +52,84 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
   @override
   Widget build(BuildContext context) {
     final AuthState authState = ref.watch(authControllerProvider);
-    final KontakTokens t = KontakTokens.of(context);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Yeni Hesap')),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 440),
-            child: Form(
-              key: _formKey,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[
-                  if (authState.errorMessage != null) ...<Widget>[
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: t.dangerBg,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Text(
-                        authState.errorMessage!,
-                        style: TextStyle(
-                          color: t.danger,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                  ],
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: <Widget>[
-                          TextFormField(
-                            controller: _nameCtrl,
-                            textInputAction: TextInputAction.next,
-                            textCapitalization: TextCapitalization.words,
-                            validator: AppValidators.validateFullName,
-                            decoration: const InputDecoration(
-                              labelText: 'Ad Soyad',
-                              prefixIcon: Icon(Icons.person_outline, size: 19),
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          TextFormField(
-                            controller: _emailCtrl,
-                            keyboardType: TextInputType.emailAddress,
-                            textInputAction: TextInputAction.next,
-                            autocorrect: false,
-                            onChanged: (_) => setState(() {}),
-                            validator: AppValidators.validateEmail,
-                            decoration: const InputDecoration(
-                              labelText: 'E-posta',
-                              prefixIcon: Icon(Icons.mail_outline, size: 19),
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          TextFormField(
-                            controller: _passwordCtrl,
-                            obscureText: _obscurePassword,
-                            textInputAction: TextInputAction.next,
-                            onChanged: (_) => setState(() {}),
-                            validator: (String? v) =>
-                                AppValidators.validatePassword(
-                                  v,
-                                  email: _emailCtrl.text,
-                                ),
-                            decoration: InputDecoration(
-                              labelText: 'Şifre',
-                              prefixIcon: const Icon(
-                                Icons.lock_outline,
-                                size: 19,
-                              ),
-                              suffixIcon: IconButton(
-                                tooltip: _obscurePassword
-                                    ? 'Şifreyi göster'
-                                    : 'Şifreyi gizle',
-                                onPressed: () {
-                                  setState(() {
-                                    _obscurePassword = !_obscurePassword;
-                                  });
-                                },
-                                icon: Icon(
-                                  _obscurePassword
-                                      ? Icons.visibility_outlined
-                                      : Icons.visibility_off_outlined,
-                                  size: 19,
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                          PasswordPolicyChecklist(
-                            password: _passwordCtrl.text,
-                            email: _emailCtrl.text,
-                          ),
-                          const SizedBox(height: 12),
-                          TextFormField(
-                            controller: _confirmCtrl,
-                            obscureText: _obscureConfirm,
-                            textInputAction: TextInputAction.done,
-                            onFieldSubmitted: (_) => _submit(),
-                            validator: (String? v) =>
-                                AppValidators.validatePasswordConfirmation(
-                                  v,
-                                  _passwordCtrl.text,
-                                ),
-                            decoration: InputDecoration(
-                              labelText: 'Şifre Tekrar',
-                              prefixIcon: const Icon(
-                                Icons.verified_user_outlined,
-                                size: 19,
-                              ),
-                              suffixIcon: IconButton(
-                                tooltip: _obscureConfirm
-                                    ? 'Şifreyi göster'
-                                    : 'Şifreyi gizle',
-                                onPressed: () {
-                                  setState(() {
-                                    _obscureConfirm = !_obscureConfirm;
-                                  });
-                                },
-                                icon: Icon(
-                                  _obscureConfirm
-                                      ? Icons.visibility_outlined
-                                      : Icons.visibility_off_outlined,
-                                  size: 19,
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 18),
-                          FilledButton(
-                            onPressed: authState.isSubmitting ? null : _submit,
-                            child: authState.isSubmitting
-                                ? const SizedBox(
-                                    width: 20,
-                                    height: 20,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      color: Colors.white,
-                                    ),
-                                  )
-                                : const Text('Hesap Oluştur'),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
+      appBar: AppBar(titleSpacing: 0, title: Text(tr('Hesap oluştur'))),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+        child: Form(
+          key: _formKey,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              if (authState.errorMessage != null) ...<Widget>[
+                NoticeBar(authState.errorMessage!),
+                const SizedBox(height: 14),
+              ],
+              TextFormField(
+                controller: _nameCtrl,
+                textInputAction: TextInputAction.next,
+                textCapitalization: TextCapitalization.words,
+                validator: AppValidators.validateFullName,
+                decoration: InputDecoration(labelText: tr('Ad soyad')),
               ),
-            ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _emailCtrl,
+                keyboardType: TextInputType.emailAddress,
+                textInputAction: TextInputAction.next,
+                autocorrect: false,
+                onChanged: (_) => setState(() {}),
+                validator: AppValidators.validateEmail,
+                decoration: InputDecoration(labelText: tr('E-posta')),
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _passwordCtrl,
+                obscureText: _obscurePassword,
+                textInputAction: TextInputAction.next,
+                onChanged: (_) => setState(() {}),
+                validator: (String? v) =>
+                    AppValidators.validatePassword(v, email: _emailCtrl.text),
+                decoration: InputDecoration(
+                  labelText: tr('Şifre'),
+                  suffixIcon: ObscureToggle(
+                    obscured: _obscurePassword,
+                    onChanged: (bool v) => setState(() => _obscurePassword = v),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              PasswordPolicyChecklist(
+                password: _passwordCtrl.text,
+                email: _emailCtrl.text,
+              ),
+              const SizedBox(height: 14),
+              TextFormField(
+                controller: _confirmCtrl,
+                obscureText: _obscureConfirm,
+                textInputAction: TextInputAction.done,
+                onFieldSubmitted: (_) => _submit(),
+                validator: (String? v) =>
+                    AppValidators.validatePasswordConfirmation(
+                      v,
+                      _passwordCtrl.text,
+                    ),
+                decoration: InputDecoration(
+                  labelText: tr('Şifre (tekrar)'),
+                  suffixIcon: ObscureToggle(
+                    obscured: _obscureConfirm,
+                    onChanged: (bool v) => setState(() => _obscureConfirm = v),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 20),
+              BusyButton(
+                label: tr('Hesap oluştur'),
+                busy: authState.isSubmitting,
+                onPressed: _submit,
+              ),
+            ],
           ),
         ),
       ),

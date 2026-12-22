@@ -1,5 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
+import 'dart:math' show Point, atan2;
 import 'dart:typed_data';
 
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
@@ -90,10 +92,13 @@ class OdometerOcrService {
         capturedAtOverride ?? await extractImageCaptureTime(sourceImagePath);
 
     // Görsel boyutunu başlıktan hızlıca öğren (blok koordinatlarını 0..1 normalize etmek için)
-    final (int imgW, int imgH) = _probeDimensions(rawBytes);
+    final (int imgW, int imgH) = await Isolate.run(
+      () => _probeDimensions(rawBytes),
+    );
 
     String recognizedRaw = '';
     final List<OcrTextBlockInfo> normalizedBlocks = <OcrTextBlockInfo>[];
+    final Set<OcrTextBlockInfo> hiddenBlocks = <OcrTextBlockInfo>{};
 
     final TextRecognizer recognizer = TextRecognizer(
       script: TextRecognitionScript.latin,
@@ -103,21 +108,27 @@ class OdometerOcrService {
       final RecognizedText recognized = await recognizer.processImage(
         inputImage,
       );
-      recognizedRaw = recognized.text;
+      final List<OcrLine> lines = <OcrLine>[
+        for (final TextBlock b in recognized.blocks)
+          for (final TextLine l in b.lines) _toOcrLine(l),
+      ];
+      recognizedRaw = OdometerOcrParser.joinRows(lines);
 
       if (imgW > 0 && imgH > 0) {
-        for (final TextBlock b in recognized.blocks) {
-          normalizedBlocks.add(
-            OcrTextBlockInfo(
-              text: b.text,
-              box: OcrNormalizedBox(
-                left: (b.boundingBox.left / imgW).clamp(0.0, 1.0),
-                top: (b.boundingBox.top / imgH).clamp(0.0, 1.0),
-                right: (b.boundingBox.right / imgW).clamp(0.0, 1.0),
-                bottom: (b.boundingBox.bottom / imgH).clamp(0.0, 1.0),
-              ),
+        // Satır satır gizlenir; tüm bloğu gizlemek yakıt satırlarını da siliyordu
+        final Set<OcrLine> hidden = OdometerOcrParser.sensitiveLines(lines);
+        for (final OcrLine l in lines) {
+          final OcrTextBlockInfo info = OcrTextBlockInfo(
+            text: l.text,
+            box: OcrNormalizedBox(
+              left: (l.left / imgW).clamp(0.0, 1.0),
+              top: (l.top / imgH).clamp(0.0, 1.0),
+              right: (l.right / imgW).clamp(0.0, 1.0),
+              bottom: (l.bottom / imgH).clamp(0.0, 1.0),
             ),
           );
+          normalizedBlocks.add(info);
+          if (hidden.contains(l)) hiddenBlocks.add(info);
         }
       }
     } catch (_) {
@@ -128,6 +139,7 @@ class OdometerOcrService {
 
     final ReceiptMaskPlan maskPlan = OdometerOcrParser.buildPrivacyMaskPlan(
       normalizedBlocks,
+      hidden: hiddenBlocks,
     );
 
     // Arka plan Isolate içinde fiş dışı alanları ve kart/VKN satırlarını blurla + EXIF temizle
@@ -164,6 +176,22 @@ class OdometerOcrService {
       imageCapturedAt: capturedAt,
       redactedSensitiveBlocks: redactedCount,
       isPrivacyMasked: masked,
+    );
+  }
+
+  static OcrLine _toOcrLine(TextLine line) {
+    // Köşeler yazının sol üstünden saat yönünde gelir
+    final List<Point<int>> c = line.cornerPoints;
+    final bool hasCorners = c.length == 4;
+    return OcrLine(
+      text: line.text,
+      left: line.boundingBox.left,
+      top: line.boundingBox.top,
+      right: line.boundingBox.right,
+      bottom: line.boundingBox.bottom,
+      angle: hasCorners ? atan2(c[1].y - c[0].y, c[1].x - c[0].x) : 0,
+      length: hasCorners ? c[0].distanceTo(c[1]) : null,
+      thickness: hasCorners ? c[1].distanceTo(c[2]) : null,
     );
   }
 

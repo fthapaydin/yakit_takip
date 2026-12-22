@@ -1,49 +1,24 @@
 import 'package:material_ui/material_ui.dart';
 
-/// "Kontak" — İsviçre/Alman otomotiv göstergelerinden ilham alan,
-/// yapay zeka klişelerinden (mor/mavi gradyanlar, parlak gölgeler, soluk M3 mavisi)
-/// arındırılmış gündüz & gece renk ve tipografi sistemi.
+/// Kontak renkleri (spec 15). Petrol mavisi zemin, yol işareti sarısı tek vurgu.
+/// Ekranlar bu sabitleri değil [KontakTokens]'ı kullanır; buradakiler yalnızca
+/// temadan bağımsız öğeler (plaka, sayaç, marka işareti) için açıktır.
 class AppColors {
   const AppColors._();
 
-  // Gündüz (Mat Kağıt & Koyu Arduvaz)
-  static const Color background = Color(0xFFF4F3EE);
-  static const Color surface = Color(0xFFFFFFFF);
-  static const Color surfaceMuted = Color(0xFFEAE8E0);
-  static const Color border = Color(0xFFDDD9CE);
+  static const Color petrol = Color(0xFF0B4450);
+  static const Color petrolDeep = Color(0xFF062E37);
+  static const Color signal = Color(0xFFFFC21A);
+  static const Color onSignal = Color(0xFF0C2429);
 
-  static const Color ink = Color(0xFF141C24);
-  static const Color inkSecondary = Color(0xFF5A646E);
-  static const Color inkMuted = Color(0xFF879099);
+  static const Color onPetrol = Color(0xFFF1F6F6);
+  static const Color onPetrolSub = Color(0xFFB4D0D5);
 
-  // Gece Sürüşü (Koyu Asfalt & Karbon)
-  static const Color darkBackground = Color(0xFF0F141A);
-  static const Color darkSurface = Color(0xFF171F27);
-  static const Color darkSurfaceMuted = Color(0xFF212B36);
-  static const Color darkBorder = Color(0xFF2B3744);
-  static const Color darkInk = Color(0xFFF2F4F7);
-  static const Color darkInkSecondary = Color(0xFF9BA7B4);
-
-  // Marka & Kadran Tonları
-  static const Color slateDark = Color(0xFF141C24);
-  static const Color slateMid = Color(0xFF202D3A);
-  static const Color fuelAmber = Color(0xFFD46A1E);
-  static const Color fuelAmberBright = Color(0xFFE37B30);
-  static const Color fuelAmberSoft = Color(0xFFF9EFE7);
-  static const Color darkAmberSoft = Color(0xFF332115);
-
-  static const Color positive = Color(0xFF1D6E44);
-  static const Color darkPositive = Color(0xFF57C98C);
-  static const Color positiveSoft = Color(0xFFE7F3EC);
-  static const Color darkPositiveSoft = Color(0xFF152D22);
-
-  static const Color danger = Color(0xFFB9382C);
-  static const Color darkDanger = Color(0xFFF0796E);
-  static const Color dangerSoft = Color(0xFFFAECEB);
-  static const Color darkDangerSoft = Color(0xFF331A19);
+  static const Color plateBlue = Color(0xFF123C9C);
+  static const Color plateInk = Color(0xFF14181A);
 }
 
-/// Aktif temaya (Açık / Koyu) göre kontrastı garantili yüzey ve vurgu renkleri döndürür.
+/// Aktif temaya göre kontrastı ölçülmüş renkler (metin çiftleri ≥ 4,5:1).
 class KontakTokens {
   const KontakTokens({
     required this.isDark,
@@ -51,6 +26,7 @@ class KontakTokens {
     required this.card,
     required this.muted,
     required this.border,
+    required this.hero,
     required this.ink,
     required this.subInk,
     required this.hintInk,
@@ -58,8 +34,13 @@ class KontakTokens {
     required this.accentBg,
     required this.positive,
     required this.positiveBg,
+    required this.warning,
+    required this.warningBg,
     required this.danger,
     required this.dangerBg,
+    required this.onDanger,
+    required this.chartFuel,
+    required this.chartExpense,
   });
 
   final bool isDark;
@@ -67,53 +48,74 @@ class KontakTokens {
   final Color card;
   final Color muted;
   final Color border;
+
+  /// Ekran üstündeki petrol panel.
+  final Color hero;
   final Color ink;
   final Color subInk;
   final Color hintInk;
+
+  /// Bağlantı ve seçim rengi. Sarı metin rengi olarak kullanılmaz.
   final Color accent;
   final Color accentBg;
   final Color positive;
   final Color positiveBg;
+  final Color warning;
+  final Color warningBg;
   final Color danger;
   final Color dangerBg;
+  final Color onDanger;
+  final Color chartFuel;
+  final Color chartExpense;
 
-  static KontakTokens of(BuildContext context) {
-    final bool dark = Theme.of(context).brightness == Brightness.dark;
-    if (dark) {
-      return const KontakTokens(
-        isDark: true,
-        bg: AppColors.darkBackground,
-        card: AppColors.darkSurface,
-        muted: AppColors.darkSurfaceMuted,
-        border: AppColors.darkBorder,
-        ink: AppColors.darkInk,
-        subInk: AppColors.darkInkSecondary,
-        hintInk: AppColors.inkMuted,
-        accent: AppColors.fuelAmberBright,
-        accentBg: AppColors.darkAmberSoft,
-        positive: AppColors.darkPositive,
-        positiveBg: AppColors.darkPositiveSoft,
-        danger: AppColors.darkDanger,
-        dangerBg: AppColors.darkDangerSoft,
-      );
-    }
-    return const KontakTokens(
-      isDark: false,
-      bg: AppColors.background,
-      card: AppColors.surface,
-      muted: AppColors.surfaceMuted,
-      border: AppColors.border,
-      ink: AppColors.ink,
-      subInk: AppColors.inkSecondary,
-      hintInk: AppColors.inkMuted,
-      accent: AppColors.fuelAmber,
-      accentBg: AppColors.fuelAmberSoft,
-      positive: AppColors.positive,
-      positiveBg: AppColors.positiveSoft,
-      danger: AppColors.danger,
-      dangerBg: AppColors.dangerSoft,
-    );
-  }
+  static const KontakTokens light = KontakTokens(
+    isDark: false,
+    bg: Color(0xFFE9EEEF),
+    card: Color(0xFFFFFFFF),
+    muted: Color(0xFFDCE4E6),
+    border: Color(0xFFCFD9DC),
+    hero: AppColors.petrol,
+    ink: Color(0xFF0C2429),
+    subInk: Color(0xFF47636A),
+    hintInk: Color(0xFF577077),
+    accent: Color(0xFF0B5563),
+    accentBg: Color(0xFFD3E4E7),
+    positive: Color(0xFF2F6B1F),
+    positiveBg: Color(0xFFDFEBD6),
+    warning: Color(0xFF7A5200),
+    warningBg: Color(0xFFFBEBC0),
+    danger: Color(0xFFAD3218),
+    dangerBg: Color(0xFFF6DED7),
+    onDanger: Color(0xFFFFFFFF),
+    chartFuel: Color(0xFF00809C),
+    chartExpense: Color(0xFFC98500),
+  );
+
+  static const KontakTokens dark = KontakTokens(
+    isDark: true,
+    bg: Color(0xFF07191D),
+    card: Color(0xFF0F272D),
+    muted: Color(0xFF17343B),
+    border: Color(0xFF1F3E46),
+    hero: Color(0xFF0B343D),
+    ink: Color(0xFFE6F0F1),
+    subInk: Color(0xFF9DB8BD),
+    hintInk: Color(0xFF7F9CA2),
+    accent: Color(0xFF7CC7D2),
+    accentBg: Color(0xFF143C45),
+    positive: Color(0xFFA5CF7E),
+    positiveBg: Color(0xFF1E3316),
+    warning: Color(0xFFFFCE56),
+    warningBg: Color(0xFF3A2E0C),
+    danger: Color(0xFFF59077),
+    dangerBg: Color(0xFF42201A),
+    onDanger: Color(0xFF2A0D07),
+    chartFuel: Color(0xFF1C9DB8),
+    chartExpense: Color(0xFFC98A00),
+  );
+
+  static KontakTokens of(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark ? dark : light;
 }
 
 class AppTheme {
@@ -128,326 +130,193 @@ class AppTheme {
   /// devralmadığı için ailesi burada da açıkça verilir.
   static const String fontFamily = 'Inter';
 
-  static ThemeData light() {
-    const ColorScheme scheme = ColorScheme.light(
-      primary: AppColors.slateDark,
-      onPrimary: Colors.white,
-      secondary: AppColors.fuelAmber,
-      onSecondary: Colors.white,
-      surface: AppColors.surface,
-      onSurface: AppColors.ink,
-      error: AppColors.danger,
-      onError: Colors.white,
-      secondaryContainer: AppColors.surfaceMuted,
-      onSecondaryContainer: AppColors.ink,
+  /// Düğme, alan ve küçük yüzeylerin ortak köşe yarıçapı.
+  static const double radius = 6;
+
+  static ThemeData light() => _build(KontakTokens.light, Brightness.light);
+  static ThemeData dark() => _build(KontakTokens.dark, Brightness.dark);
+
+  static TextStyle _text(
+    double size,
+    FontWeight weight,
+    Color color, {
+    double? spacing,
+  }) => TextStyle(
+    fontFamily: fontFamily,
+    fontSize: size,
+    fontWeight: weight,
+    color: color,
+    letterSpacing: spacing ?? 0,
+  );
+
+  static ThemeData _build(KontakTokens t, Brightness brightness) {
+    final ColorScheme scheme =
+        ColorScheme.fromSeed(
+          seedColor: AppColors.petrol,
+          brightness: brightness,
+        ).copyWith(
+          primary: t.accent,
+          onPrimary: t.isDark ? t.bg : t.card,
+          secondary: t.accent,
+          onSecondary: t.isDark ? t.bg : t.card,
+          surface: t.card,
+          onSurface: t.ink,
+          onSurfaceVariant: t.subInk,
+          surfaceContainerHighest: t.muted,
+          surfaceTint: Colors.transparent,
+          secondaryContainer: t.accentBg,
+          onSecondaryContainer: t.ink,
+          outline: t.border,
+          outlineVariant: t.border,
+          error: t.danger,
+          onError: t.onDanger,
+        );
+
+    final RoundedRectangleBorder shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(radius),
     );
 
-    return ThemeData(
+    OutlineInputBorder field(Color color, double width) => OutlineInputBorder(
+      borderRadius: BorderRadius.circular(radius),
+      borderSide: BorderSide(color: color, width: width),
+    );
+
+    final ThemeData base = ThemeData(
       useMaterial3: true,
+      brightness: brightness,
       fontFamily: fontFamily,
       colorScheme: scheme,
-      scaffoldBackgroundColor: AppColors.background,
-      appBarTheme: const AppBarTheme(
-        backgroundColor: AppColors.background,
-        foregroundColor: AppColors.ink,
+    );
+
+    return base.copyWith(
+      scaffoldBackgroundColor: t.bg,
+      // M3'ün varsayılan harf aralığı Inter'de gevşek duruyor.
+      textTheme: base.textTheme
+          .copyWith(
+            bodyLarge: base.textTheme.bodyLarge?.copyWith(letterSpacing: 0),
+            bodyMedium: base.textTheme.bodyMedium?.copyWith(letterSpacing: 0),
+            bodySmall: base.textTheme.bodySmall?.copyWith(letterSpacing: 0),
+            titleMedium: base.textTheme.titleMedium?.copyWith(letterSpacing: 0),
+            labelLarge: base.textTheme.labelLarge?.copyWith(letterSpacing: 0),
+          )
+          .apply(bodyColor: t.ink, displayColor: t.ink),
+      appBarTheme: AppBarTheme(
+        backgroundColor: t.bg,
+        foregroundColor: t.ink,
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
-        titleTextStyle: TextStyle(
-          fontFamily: fontFamily,
-          color: AppColors.ink,
-          fontSize: 18,
-          fontWeight: FontWeight.w800,
-          letterSpacing: -0.35,
+        titleSpacing: 20,
+        titleTextStyle: _text(22, FontWeight.w700, t.ink, spacing: -0.5),
+      ),
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: t.bg,
+        surfaceTintColor: Colors.transparent,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(12)),
         ),
       ),
-      navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: AppColors.surface,
-        indicatorColor: AppColors.fuelAmberSoft,
+      dialogTheme: DialogThemeData(
+        backgroundColor: t.card,
         surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        height: 66,
-        labelTextStyle: WidgetStateProperty.resolveWith<TextStyle>((
-          Set<WidgetState> states,
-        ) {
-          final bool selected = states.contains(WidgetState.selected);
-          return TextStyle(
-            fontFamily: fontFamily,
-            fontSize: 11.5,
-            fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
-            color: selected ? AppColors.ink : AppColors.inkSecondary,
-          );
-        }),
-        iconTheme: WidgetStateProperty.resolveWith<IconThemeData>((
-          Set<WidgetState> states,
-        ) {
-          final bool selected = states.contains(WidgetState.selected);
-          return IconThemeData(
-            size: 22,
-            color: selected ? AppColors.fuelAmber : AppColors.inkSecondary,
-          );
-        }),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        titleTextStyle: _text(18, FontWeight.w700, t.ink, spacing: -0.3),
+        contentTextStyle: _text(14.5, FontWeight.w400, t.ink),
       ),
-      bottomSheetTheme: const BottomSheetThemeData(
-        backgroundColor: AppColors.surface,
+      popupMenuTheme: PopupMenuThemeData(
+        color: t.card,
         surfaceTintColor: Colors.transparent,
+        shape: shape,
+        textStyle: _text(14.5, FontWeight.w500, t.ink),
       ),
-      cardTheme: CardThemeData(
-        color: AppColors.surface,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        margin: EdgeInsets.zero,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-          side: const BorderSide(color: AppColors.border, width: 1),
-        ),
-      ),
-      dividerTheme: const DividerThemeData(
-        color: AppColors.border,
-        thickness: 1,
-        space: 1,
-      ),
+      dividerTheme: DividerThemeData(color: t.border, thickness: 1, space: 1),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: AppColors.surface,
+        fillColor: t.card,
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 14,
-          vertical: 13,
+          vertical: 15,
         ),
-        labelStyle: const TextStyle(
-          fontFamily: fontFamily,
-          color: AppColors.inkSecondary,
-          fontSize: 13.5,
-          fontWeight: FontWeight.w500,
-        ),
-        hintStyle: const TextStyle(
-          fontFamily: fontFamily,
-          color: AppColors.inkMuted,
-          fontSize: 13.5,
-        ),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(color: AppColors.border),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(color: AppColors.border),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(color: AppColors.slateDark, width: 1.6),
-        ),
-        errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(color: AppColors.danger, width: 1.2),
-        ),
-        focusedErrorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(color: AppColors.danger, width: 1.6),
-        ),
+        labelStyle: _text(14.5, FontWeight.w400, t.subInk),
+        floatingLabelStyle: _text(14.5, FontWeight.w500, t.subInk),
+        hintStyle: _text(14.5, FontWeight.w400, t.hintInk),
+        suffixStyle: _text(14.5, FontWeight.w400, t.subInk),
+        errorStyle: _text(12.5, FontWeight.w500, t.danger),
+        errorMaxLines: 3,
+        border: field(t.border, 1),
+        enabledBorder: field(t.border, 1),
+        focusedBorder: field(t.accent, 2),
+        errorBorder: field(t.danger, 1.2),
+        focusedErrorBorder: field(t.danger, 2),
       ),
       filledButtonTheme: FilledButtonThemeData(
-        style: FilledButton.styleFrom(
-          backgroundColor: AppColors.slateDark,
-          foregroundColor: Colors.white,
-          minimumSize: const Size.fromHeight(48),
-          elevation: 0,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10),
-          ),
-          textStyle: const TextStyle(
-            fontFamily: fontFamily,
-            fontSize: 14.5,
-            fontWeight: FontWeight.w700,
-            letterSpacing: -0.1,
-          ),
-        ),
+        style:
+            FilledButton.styleFrom(
+              backgroundColor: AppColors.signal,
+              foregroundColor: AppColors.onSignal,
+              disabledBackgroundColor: t.muted,
+              disabledForegroundColor: t.hintInk,
+              minimumSize: const Size.fromHeight(50),
+              elevation: 0,
+              shape: shape,
+              textStyle: _text(15.5, FontWeight.w600, AppColors.onSignal),
+            ).copyWith(
+              // Koyu sarı basılı durumu; varsayılan beyaz katman soluk duruyor.
+              overlayColor: const WidgetStatePropertyAll<Color>(
+                Color(0x1F0C2429),
+              ),
+            ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          foregroundColor: AppColors.ink,
-          minimumSize: const Size.fromHeight(46),
-          side: const BorderSide(color: AppColors.border, width: 1.2),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10),
-          ),
-          textStyle: const TextStyle(
-            fontFamily: fontFamily,
-            fontSize: 13.5,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-      ),
-      snackBarTheme: SnackBarThemeData(
-        backgroundColor: AppColors.slateDark,
-        contentTextStyle: const TextStyle(
-          fontFamily: fontFamily,
-          color: Colors.white,
-          fontSize: 13.5,
-          fontWeight: FontWeight.w500,
-        ),
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-      ),
-    );
-  }
-
-  static ThemeData dark() {
-    const ColorScheme scheme = ColorScheme.dark(
-      primary: AppColors.fuelAmberBright,
-      onPrimary: Colors.white,
-      secondary: AppColors.fuelAmberBright,
-      onSecondary: Colors.white,
-      surface: AppColors.darkSurface,
-      onSurface: AppColors.darkInk,
-      error: AppColors.darkDanger,
-      onError: Colors.white,
-      secondaryContainer: AppColors.darkSurfaceMuted,
-      onSecondaryContainer: AppColors.darkInk,
-    );
-
-    return ThemeData(
-      useMaterial3: true,
-      fontFamily: fontFamily,
-      colorScheme: scheme,
-      scaffoldBackgroundColor: AppColors.darkBackground,
-      appBarTheme: const AppBarTheme(
-        backgroundColor: AppColors.darkBackground,
-        foregroundColor: AppColors.darkInk,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        centerTitle: false,
-        titleTextStyle: TextStyle(
-          fontFamily: fontFamily,
-          color: AppColors.darkInk,
-          fontSize: 18,
-          fontWeight: FontWeight.w800,
-          letterSpacing: -0.35,
-        ),
-      ),
-      navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: AppColors.darkSurface,
-        indicatorColor: AppColors.darkAmberSoft,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        height: 66,
-        labelTextStyle: WidgetStateProperty.resolveWith<TextStyle>((
-          Set<WidgetState> states,
-        ) {
-          final bool selected = states.contains(WidgetState.selected);
-          return TextStyle(
-            fontFamily: fontFamily,
-            fontSize: 11.5,
-            fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
-            color: selected ? AppColors.darkInk : AppColors.darkInkSecondary,
-          );
-        }),
-        iconTheme: WidgetStateProperty.resolveWith<IconThemeData>((
-          Set<WidgetState> states,
-        ) {
-          final bool selected = states.contains(WidgetState.selected);
-          return IconThemeData(
-            size: 22,
-            color: selected
-                ? AppColors.fuelAmberBright
-                : AppColors.darkInkSecondary,
-          );
-        }),
-      ),
-      bottomSheetTheme: const BottomSheetThemeData(
-        backgroundColor: AppColors.darkSurface,
-        surfaceTintColor: Colors.transparent,
-      ),
-      cardTheme: CardThemeData(
-        color: AppColors.darkSurface,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        margin: EdgeInsets.zero,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-          side: const BorderSide(color: AppColors.darkBorder, width: 1),
-        ),
-      ),
-      dividerTheme: const DividerThemeData(
-        color: AppColors.darkBorder,
-        thickness: 1,
-        space: 1,
-      ),
-      inputDecorationTheme: InputDecorationTheme(
-        filled: true,
-        fillColor: const Color(0xFF131920),
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 14,
-          vertical: 13,
-        ),
-        labelStyle: const TextStyle(
-          fontFamily: fontFamily,
-          color: AppColors.darkInkSecondary,
-          fontSize: 13.5,
-          fontWeight: FontWeight.w500,
-        ),
-        hintStyle: const TextStyle(
-          fontFamily: fontFamily,
-          color: AppColors.inkMuted,
-          fontSize: 13.5,
-        ),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(color: AppColors.darkBorder),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(color: AppColors.darkBorder),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(
-            color: AppColors.fuelAmberBright,
-            width: 1.6,
-          ),
-        ),
-      ),
-      filledButtonTheme: FilledButtonThemeData(
-        style: FilledButton.styleFrom(
-          backgroundColor: AppColors.fuelAmberBright,
-          foregroundColor: Colors.white,
+          foregroundColor: t.ink,
+          backgroundColor: t.card,
           minimumSize: const Size.fromHeight(48),
-          elevation: 0,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10),
-          ),
-          textStyle: const TextStyle(
-            fontFamily: fontFamily,
-            fontSize: 14.5,
-            fontWeight: FontWeight.w700,
-          ),
+          side: BorderSide(color: t.border),
+          shape: shape,
+          textStyle: _text(14.5, FontWeight.w600, t.ink),
         ),
       ),
-      outlinedButtonTheme: OutlinedButtonThemeData(
-        style: OutlinedButton.styleFrom(
-          foregroundColor: AppColors.darkInk,
-          minimumSize: const Size.fromHeight(46),
-          side: const BorderSide(color: AppColors.darkBorder, width: 1.2),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10),
-          ),
-          textStyle: const TextStyle(
-            fontFamily: fontFamily,
-            fontSize: 13.5,
-            fontWeight: FontWeight.w600,
-          ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: t.accent,
+          minimumSize: const Size(48, 48),
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          shape: shape,
+          textStyle: _text(14.5, FontWeight.w600, t.accent),
         ),
+      ),
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith<Color>(
+          (Set<WidgetState> s) =>
+              s.contains(WidgetState.selected) ? t.card : t.hintInk,
+        ),
+        trackColor: WidgetStateProperty.resolveWith<Color>(
+          (Set<WidgetState> s) =>
+              s.contains(WidgetState.selected) ? t.accent : t.muted,
+        ),
+        trackOutlineColor: WidgetStateProperty.resolveWith<Color>(
+          (Set<WidgetState> s) =>
+              s.contains(WidgetState.selected) ? t.accent : t.hintInk,
+        ),
+      ),
+      sliderTheme: SliderThemeData(
+        activeTrackColor: t.accent,
+        inactiveTrackColor: t.muted,
+        thumbColor: t.accent,
+        overlayColor: t.accent.withValues(alpha: 0.12),
+        inactiveTickMarkColor: Colors.transparent,
+        activeTickMarkColor: Colors.transparent,
+      ),
+      progressIndicatorTheme: ProgressIndicatorThemeData(
+        color: t.accent,
+        linearTrackColor: t.muted,
       ),
       snackBarTheme: SnackBarThemeData(
-        backgroundColor: AppColors.darkSurfaceMuted,
-        contentTextStyle: const TextStyle(
-          fontFamily: fontFamily,
-          color: AppColors.darkInk,
-          fontSize: 13.5,
-          fontWeight: FontWeight.w500,
-        ),
+        backgroundColor: t.isDark ? t.muted : AppColors.petrolDeep,
+        contentTextStyle: _text(14, FontWeight.w500, AppColors.onPetrol),
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        shape: shape,
       ),
     );
   }

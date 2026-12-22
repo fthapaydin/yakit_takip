@@ -1,9 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/theme/app_theme.dart';
+import '../../../core/l10n/l10n.dart';
 import '../../../core/validators/app_validators.dart';
 import '../../providers/auth_provider.dart';
+import '../../widgets/kontak_widgets.dart';
 import '../../widgets/password_policy_checklist.dart';
 
 class ForgotPasswordScreen extends ConsumerStatefulWidget {
@@ -50,15 +51,16 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
       context: context,
       barrierDismissible: false,
       builder: (BuildContext ctx) => AlertDialog(
-        title: const Text('Yeni Kurtarma Anahtarınız'),
+        title: Text(tr('Yeni kurtarma anahtarı')),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            const Text(
-              'Şifreniz güncellendi. Güvenlik için eski kurtarma anahtarınız '
-              'iptal edildi. Bu yeni anahtarı güvenli bir yere not ediniz; '
-              'bir daha gösterilmeyecek.',
+            Text(
+              tr(
+                'Eskisi artık geçersiz. Bunu bir yere yazın, '
+                'bir daha gösterilmez.',
+              ),
             ),
             const SizedBox(height: 12),
             SelectableText(
@@ -74,7 +76,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
         actions: <Widget>[
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Not Ettim'),
+            child: Text(tr('Not ettim')),
           ),
         ],
       ),
@@ -86,157 +88,86 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   @override
   Widget build(BuildContext context) {
     final AuthState authState = ref.watch(authControllerProvider);
-    final KontakTokens t = KontakTokens.of(context);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Şifre Sıfırla')),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 440),
-            child: Form(
-              key: _formKey,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[
-                  if (authState.errorMessage != null) ...<Widget>[
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: t.dangerBg,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Text(
-                        authState.errorMessage!,
-                        style: TextStyle(
-                          color: t.danger,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                  ],
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: <Widget>[
-                          TextFormField(
-                            controller: _emailCtrl,
-                            keyboardType: TextInputType.emailAddress,
-                            textInputAction: TextInputAction.next,
-                            autocorrect: false,
-                            onChanged: (_) => setState(() {}),
-                            validator: AppValidators.validateEmail,
-                            decoration: const InputDecoration(
-                              labelText: 'E-posta',
-                              prefixIcon: Icon(Icons.mail_outline, size: 19),
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          TextFormField(
-                            controller: _recoveryKeyCtrl,
-                            textCapitalization: TextCapitalization.characters,
-                            textInputAction: TextInputAction.next,
-                            validator: (String? v) {
-                              final String cleaned = (v ?? '')
-                                  .replaceAll('-', '')
-                                  .replaceAll(' ', '')
-                                  .trim();
-                              if (cleaned.length < 10) {
-                                return '12 haneli kurtarma anahtarını giriniz.';
-                              }
-                              return null;
-                            },
-                            decoration: const InputDecoration(
-                              labelText: 'Kurtarma Anahtarı',
-                              hintText: 'XXXX-XXXX-XXXX',
-                              prefixIcon: Icon(Icons.key_outlined, size: 19),
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          TextFormField(
-                            controller: _newPasswordCtrl,
-                            obscureText: _obscurePassword,
-                            textInputAction: TextInputAction.next,
-                            onChanged: (_) => setState(() {}),
-                            validator: (String? v) =>
-                                AppValidators.validatePassword(
-                                  v,
-                                  email: _emailCtrl.text,
-                                ),
-                            decoration: InputDecoration(
-                              labelText: 'Yeni Şifre',
-                              prefixIcon: const Icon(
-                                Icons.lock_reset,
-                                size: 19,
-                              ),
-                              suffixIcon: IconButton(
-                                tooltip: _obscurePassword
-                                    ? 'Şifreyi göster'
-                                    : 'Şifreyi gizle',
-                                onPressed: () {
-                                  setState(() {
-                                    _obscurePassword = !_obscurePassword;
-                                  });
-                                },
-                                icon: Icon(
-                                  _obscurePassword
-                                      ? Icons.visibility_outlined
-                                      : Icons.visibility_off_outlined,
-                                  size: 19,
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                          PasswordPolicyChecklist(
-                            password: _newPasswordCtrl.text,
-                            email: _emailCtrl.text,
-                          ),
-                          const SizedBox(height: 12),
-                          TextFormField(
-                            controller: _confirmCtrl,
-                            obscureText: _obscurePassword,
-                            textInputAction: TextInputAction.done,
-                            onFieldSubmitted: (_) => _submit(),
-                            validator: (String? v) =>
-                                AppValidators.validatePasswordConfirmation(
-                                  v,
-                                  _newPasswordCtrl.text,
-                                ),
-                            decoration: const InputDecoration(
-                              labelText: 'Yeni Şifre Tekrar',
-                              prefixIcon: Icon(
-                                Icons.verified_user_outlined,
-                                size: 19,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 18),
-                          FilledButton(
-                            onPressed: authState.isSubmitting ? null : _submit,
-                            child: authState.isSubmitting
-                                ? const SizedBox(
-                                    width: 20,
-                                    height: 20,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      color: Colors.white,
-                                    ),
-                                  )
-                                : const Text('Şifreyi Güncelle'),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
+      appBar: AppBar(titleSpacing: 0, title: Text(tr('Şifre sıfırla'))),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+        child: Form(
+          key: _formKey,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              if (authState.errorMessage != null) ...<Widget>[
+                NoticeBar(authState.errorMessage!),
+                const SizedBox(height: 14),
+              ],
+              TextFormField(
+                controller: _emailCtrl,
+                keyboardType: TextInputType.emailAddress,
+                textInputAction: TextInputAction.next,
+                autocorrect: false,
+                onChanged: (_) => setState(() {}),
+                validator: AppValidators.validateEmail,
+                decoration: InputDecoration(labelText: tr('E-posta')),
               ),
-            ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _recoveryKeyCtrl,
+                textCapitalization: TextCapitalization.characters,
+                textInputAction: TextInputAction.next,
+                validator: (String? v) =>
+                    (v ?? '').replaceAll(RegExp(r'[-\s]'), '').length < 10
+                    ? tr('12 haneli kurtarma anahtarını girin.')
+                    : null,
+                decoration: InputDecoration(
+                  labelText: tr('Kurtarma anahtarı'),
+                  hintText: 'XXXX-XXXX-XXXX',
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _newPasswordCtrl,
+                obscureText: _obscurePassword,
+                textInputAction: TextInputAction.next,
+                onChanged: (_) => setState(() {}),
+                validator: (String? v) =>
+                    AppValidators.validatePassword(v, email: _emailCtrl.text),
+                decoration: InputDecoration(
+                  labelText: tr('Yeni şifre'),
+                  suffixIcon: ObscureToggle(
+                    obscured: _obscurePassword,
+                    onChanged: (bool v) => setState(() => _obscurePassword = v),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              PasswordPolicyChecklist(
+                password: _newPasswordCtrl.text,
+                email: _emailCtrl.text,
+              ),
+              const SizedBox(height: 14),
+              TextFormField(
+                controller: _confirmCtrl,
+                obscureText: _obscurePassword,
+                textInputAction: TextInputAction.done,
+                onFieldSubmitted: (_) => _submit(),
+                validator: (String? v) =>
+                    AppValidators.validatePasswordConfirmation(
+                      v,
+                      _newPasswordCtrl.text,
+                    ),
+                decoration: InputDecoration(
+                  labelText: tr('Yeni şifre (tekrar)'),
+                ),
+              ),
+              const SizedBox(height: 20),
+              BusyButton(
+                label: tr('Şifreyi değiştir'),
+                busy: authState.isSubmitting,
+                onPressed: _submit,
+              ),
+            ],
           ),
         ),
       ),

@@ -1,3 +1,4 @@
+import '../../core/l10n/l10n.dart';
 import '../../core/formatters/tr_formatters.dart';
 import '../entities/expense_and_reminder.dart';
 import '../entities/fuel_entry.dart';
@@ -121,77 +122,123 @@ class VerifiedVehiclePassportService {
 
     final StringBuffer sb = StringBuffer();
     sb.writeln('============================================');
-    sb.writeln('DOĞRULANMIŞ ARAÇ KM & BAKIM SİCİL KARNESİ');
+    sb.writeln(tr('DOĞRULANMIŞ ARAÇ KM & BAKIM SİCİL KARNESİ'));
     sb.writeln('============================================');
-    sb.writeln('Araç          : ${vehicle.name}');
-    sb.writeln('Plaka         : $plateDisplay');
-    sb.writeln('Yakıt Tipi    : ${vehicle.fuelType.label}');
-    sb.writeln('Rapor Tarihi  : ${TrFormatters.dateTime(DateTime.now())}');
-    sb.writeln('--------------------------------------------');
-    sb.writeln('1. KİLOMETRE TUTARLILIK & KANIT ÖZETİ');
+    sb.writeln(tr('Araç          : {0}', <Object?>[vehicle.name]));
+    sb.writeln(tr('Plaka         : {0}', <Object?>[plateDisplay]));
+    sb.writeln(tr('Yakıt Tipi    : {0}', <Object?>[vehicle.fuelType.label]));
     sb.writeln(
-      '• Kronolojik KM Bütünlüğü : ${m.isChronologyIntact ? "DOĞRULANDI (Geri düşüş yok)" : "İnceleme Gerekli"}',
+      tr('Rapor Tarihi  : {0}', <Object?>[
+        TrFormatters.dateTime(DateTime.now()),
+      ]),
+    );
+    sb.writeln('--------------------------------------------');
+    sb.writeln(tr('1. KİLOMETRE TUTARLILIK & KANIT ÖZETİ'));
+    sb.writeln(
+      tr('• Kronolojik KM Bütünlüğü : {0}', <Object?>[
+        m.isChronologyIntact
+            ? tr("DOĞRULANDI (Geri düşüş yok)")
+            : tr("İnceleme Gerekli"),
+      ]),
     );
     sb.writeln(
-      '• Güncel Kadran           : ${TrFormatters.km(m.latestRecordedKm ?? vehicle.initialKm)}',
+      tr('• Güncel Kadran           : {0}', <Object?>[
+        TrFormatters.km(m.latestRecordedKm ?? vehicle.initialKm),
+      ]),
     );
     if (m.firstRecordedKm != null && m.latestRecordedKm != null) {
       sb.writeln(
-        '• Kayıtlı Takip Aralığı   : ${TrFormatters.km(m.firstRecordedKm!)} -> ${TrFormatters.km(m.latestRecordedKm!)} (+${TrFormatters.km(m.verifiedDistanceSpanKm)})',
+        tr('• Kayıtlı Takip Aralığı   : {0} -> {1} (+{2})', <Object?>[
+          TrFormatters.km(m.firstRecordedKm!),
+          TrFormatters.km(m.latestRecordedKm!),
+          TrFormatters.km(m.verifiedDistanceSpanKm),
+        ]),
       );
     }
     sb.writeln(
-      '• Toplam Yakıt/KM Kaydı   : ${m.totalFuelLogs} kayıt (%${m.photoCoveragePercent} kadran/fiş görselli)',
+      tr(
+        '• Toplam Yakıt/KM Kaydı   : {0} kayıt (%{1} kadran/fiş görselli)',
+        <Object?>[m.totalFuelLogs, m.photoCoveragePercent],
+      ),
     );
     sb.writeln(
-      '• Denetim Temizlik Oranı  : %${m.cleanAnomalyFreeRatioPercent}',
+      tr('• Denetim Temizlik Oranı  : %{0}', <Object?>[
+        m.cleanAnomalyFreeRatioPercent,
+      ]),
     );
 
     sb.writeln('--------------------------------------------');
-    sb.writeln('2. GERÇEK UZUN DÖNEM YAKIT TÜKETİMİ');
+    sb.writeln(tr('2. GERÇEK UZUN DÖNEM YAKIT TÜKETİMİ'));
     sb.writeln(
-      '• Genel Ortalama Tüketim  : ${summary.averageConsumptionPer100Km != null ? "${TrFormatters.decimal(summary.averageConsumptionPer100Km!)} $unit/100 km" : "Veri bekleniyor"}',
+      tr('• Genel Ortalama Tüketim  : {0}', <Object?>[
+        summary.averageConsumptionPer100Km != null
+            ? "${TrFormatters.decimal(summary.averageConsumptionPer100Km!)} $unit/100 km"
+            : tr("Veri bekleniyor"),
+      ]),
     );
     if (summary.cityConsumptionPer100Km != null) {
       sb.writeln(
-        '• Şehir İçi Ortalama      : ${TrFormatters.decimal(summary.cityConsumptionPer100Km!)} $unit/100 km',
+        tr('• Şehir İçi Ortalama      : {0} {1}/100 km', <Object?>[
+          TrFormatters.decimal(summary.cityConsumptionPer100Km!),
+          unit,
+        ]),
       );
     }
     if (summary.highwayConsumptionPer100Km != null) {
       sb.writeln(
-        '• Uzun Yol Ortalama       : ${TrFormatters.decimal(summary.highwayConsumptionPer100Km!)} $unit/100 km',
+        tr('• Uzun Yol Ortalama       : {0} {1}/100 km', <Object?>[
+          TrFormatters.decimal(summary.highwayConsumptionPer100Km!),
+          unit,
+        ]),
       );
     }
     if (!hideFinancialAmounts) {
       sb.writeln(
-        '• Toplam Yakıt Harcaması  : ${TrFormatters.currency(summary.totalCost)}',
+        tr('• Toplam Yakıt Harcaması  : {0}', <Object?>[
+          TrFormatters.currency(summary.totalCost),
+        ]),
       );
       if (summary.totalOwnershipCostPerKm != null) {
         sb.writeln(
-          '• KM Başına Toplam Maliyet: ${TrFormatters.costPerKm(summary.totalOwnershipCostPerKm!)}',
+          tr('• KM Başına Toplam Maliyet: {0}', <Object?>[
+            TrFormatters.costPerKm(summary.totalOwnershipCostPerKm!),
+          ]),
         );
       }
     }
 
     if (glovebox != null) {
       sb.writeln('--------------------------------------------');
-      sb.writeln('3. TEKNİK TORPİDO & LASTİK BİLGİLERİ');
+      sb.writeln(tr('3. TEKNİK TORPİDO & LASTİK BİLGİLERİ'));
       if (glovebox.engineOilSpec != null) {
-        sb.writeln('• Kullanılan Motor Yağı   : ${glovebox.engineOilSpec}');
+        sb.writeln(
+          tr('• Kullanılan Motor Yağı   : {0}', <Object?>[
+            glovebox.engineOilSpec,
+          ]),
+        );
       }
       if (glovebox.tireSizeAndPressure != null) {
         sb.writeln(
-          '• Lastik (${glovebox.activeTireSeason.label}) : ${glovebox.tireSizeAndPressure}',
+          tr('• Lastik ({0}) : {1}', <Object?>[
+            glovebox.activeTireSeason.label,
+            glovebox.tireSizeAndPressure,
+          ]),
         );
       }
       final int currentKm = m.latestRecordedKm ?? vehicle.initialKm;
       final int? tireKm = glovebox.drivenKmOnCurrentTires(currentKm);
       if (tireKm != null) {
-        sb.writeln('• Mevcut Lastik Kullanımı : ${TrFormatters.km(tireKm)}');
+        sb.writeln(
+          tr('• Mevcut Lastik Kullanımı : {0}', <Object?>[
+            TrFormatters.km(tireKm),
+          ]),
+        );
       }
       if (glovebox.batteryInstallDate != null) {
         sb.writeln(
-          '• Akü Bilgisi             : ${glovebox.batteryInstallDate}',
+          tr('• Akü Bilgisi             : {0}', <Object?>[
+            glovebox.batteryInstallDate,
+          ]),
         );
       }
     }
@@ -208,7 +255,7 @@ class VerifiedVehiclePassportService {
 
     if (serviceLogs.isNotEmpty) {
       sb.writeln('--------------------------------------------');
-      sb.writeln('4. KAYITLI BAKIM, MUAYENE VE SERVİS GEÇMİŞİ');
+      sb.writeln(tr('4. KAYITLI BAKIM, MUAYENE VE SERVİS GEÇMİŞİ'));
       for (final VehicleExpense s in serviceLogs.take(12)) {
         final String kmPart = s.odometerKm != null
             ? ' • ${TrFormatters.km(s.odometerKm!)}'
@@ -217,23 +264,23 @@ class VerifiedVehiclePassportService {
             ? ''
             : ' • ${TrFormatters.currency(s.amount)}';
         sb.writeln(
-          '• ${TrFormatters.shortDate(s.recordedAt)}$kmPart — ${s.title}$costPart',
+          '• ${TrFormatters.shortDate(s.recordedAt)}$kmPart — ${s.displayTitle}$costPart',
         );
       }
     }
 
     if (analyzedEntries.isNotEmpty) {
       sb.writeln('--------------------------------------------');
-      sb.writeln('5. SON KRONOLOJİK KADRAN KAYITLARI');
+      sb.writeln(tr('5. SON KRONOLOJİK KADRAN KAYITLARI'));
       for (final AnalyzedFuelEntry a in analyzedEntries.reversed.take(8)) {
         final String photoBadge =
             (a.entry.odometerImagePath != null &&
                 a.entry.odometerImagePath!.isNotEmpty)
-            ? ' [Fotoğraflı]'
+            ? tr(' [Fotoğraflı]')
             : '';
         final String deltaPart = a.distanceDeltaKm != null
             ? ' (+${TrFormatters.km(a.distanceDeltaKm!)})'
-            : ' (Başlangıç)';
+            : tr(' (Başlangıç)');
         sb.writeln(
           '• ${TrFormatters.shortDate(a.entry.recordedAt)} : ${TrFormatters.km(a.entry.odometerKm)}$deltaPart$photoBadge',
         );

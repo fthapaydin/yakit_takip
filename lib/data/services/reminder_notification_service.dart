@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:timezone/data/latest_all.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
 
+import '../../core/l10n/l10n.dart';
 import '../../domain/services/reminder_notification_planner.dart';
 
 /// V10 — Hatırlatıcılar için yalnızca cihaz içi (yerel) bildirimler.
@@ -18,17 +19,18 @@ class ReminderNotificationService {
   Future<bool>? _ready;
 
   static const String _channelId = 'kontak_reminders';
-  static const NotificationDetails _details = NotificationDetails(
+  static NotificationDetails get _details => NotificationDetails(
     android: AndroidNotificationDetails(
       _channelId,
-      'Bakım ve yasal hatırlatıcılar',
-      channelDescription:
-          'Muayene, sigorta, MTV ve periyodik bakım tarihleri yaklaşınca',
+      tr('Bakım ve yasal hatırlatıcılar'),
+      channelDescription: tr(
+        'Muayene, sigorta, MTV ve periyodik bakım tarihleri yaklaşınca',
+      ),
       importance: Importance.defaultImportance,
       priority: Priority.defaultPriority,
       visibility: NotificationVisibility.private,
     ),
-    iOS: DarwinNotificationDetails(),
+    iOS: const DarwinNotificationDetails(),
   );
 
   bool get _supported => Platform.isAndroid || Platform.isIOS;

@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
+import '../../core/l10n/l10n.dart';
 import '../../core/formatters/tr_formatters.dart';
 import '../../domain/services/fleet_report_builder.dart';
 import '../../domain/services/verified_vehicle_passport_service.dart';
@@ -22,11 +23,11 @@ class PdfReportService {
   /// Testlerde font baytlarını doğrudan vermek için.
   final Future<(ByteData, ByteData)> Function()? fontLoader;
 
-  static const PdfColor _ink = PdfColor.fromInt(0xFF17191C);
-  static const PdfColor _sub = PdfColor.fromInt(0xFF5B6168);
-  static const PdfColor _line = PdfColor.fromInt(0xFFD9D6CF);
-  static const PdfColor _band = PdfColor.fromInt(0xFFF6F5F2);
-  static const PdfColor _accent = PdfColor.fromInt(0xFFC86D1F);
+  static const PdfColor _ink = PdfColor.fromInt(0xFF0C2429);
+  static const PdfColor _sub = PdfColor.fromInt(0xFF47636A);
+  static const PdfColor _line = PdfColor.fromInt(0xFFCFD9DC);
+  static const PdfColor _band = PdfColor.fromInt(0xFFEFF3F4);
+  static const PdfColor _accent = PdfColor.fromInt(0xFF0B4450);
 
   static String tl(double v) => '${TrFormatters.decimal(v)} TL';
 
@@ -53,7 +54,7 @@ class PdfReportService {
 
     final pw.Document doc = pw.Document(
       theme: theme,
-      title: 'Kontak Yakıt ve Masraf Raporu',
+      title: tr('Kontak Yakıt ve Masraf Raporu'),
       author: 'Kontak',
       creator: 'Kontak',
     );
@@ -81,7 +82,7 @@ class PdfReportService {
                 crossAxisAlignment: pw.CrossAxisAlignment.start,
                 children: <pw.Widget>[
                   pw.Text(
-                    'Yakıt ve Masraf Raporu',
+                    tr('Yakıt ve Masraf Raporu'),
                     style: pw.TextStyle(
                       fontSize: 16,
                       fontWeight: pw.FontWeight.bold,
@@ -89,7 +90,10 @@ class PdfReportService {
                     ),
                   ),
                   pw.Text(
-                    '${data.ownerName} • Dönem: $periodText',
+                    tr('{0} • Dönem: {1}', <Object?>[
+                      data.ownerName,
+                      periodText,
+                    ]),
                     style: const pw.TextStyle(fontSize: 9.5, color: _sub),
                   ),
                 ],
@@ -105,13 +109,15 @@ class PdfReportService {
           mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
           children: <pw.Widget>[
             pw.Text(
-              'KDV ayrıştırması yalnızca UTTS işaretli fişler içindir; '
-              'akaryakıt KDV oranı %20 varsayılmıştır. Bilgi amaçlıdır, '
-              'resmi muhasebe kaydı yerine geçmez.',
+              tr(
+                'KDV ayrıştırması yalnızca UTTS işaretli fişler içindir; '
+                'akaryakıt KDV oranı %20 varsayılmıştır. Bilgi amaçlıdır, '
+                'resmi muhasebe kaydı yerine geçmez.',
+              ),
               style: const pw.TextStyle(fontSize: 7, color: _sub),
             ),
             pw.Text(
-              'Sayfa ${ctx.pageNumber}/${ctx.pagesCount}',
+              tr('Sayfa {0}/{1}', <Object?>[ctx.pageNumber, ctx.pagesCount]),
               style: const pw.TextStyle(fontSize: 8, color: _sub),
             ),
           ],
@@ -119,14 +125,16 @@ class PdfReportService {
         build: (pw.Context ctx) => <pw.Widget>[
           _kpiRow(data),
           pw.SizedBox(height: 14),
-          _sectionTitle('Plaka Bazlı Özet'),
+          _sectionTitle(tr('Plaka Bazlı Özet')),
           _summaryTable(data, plate),
           pw.SizedBox(height: 14),
-          _sectionTitle('UTTS %20 KDV Ayrıştırması'),
+          _sectionTitle(tr('UTTS %20 KDV Ayrıştırması')),
           _vatTable(data, plate),
           if (includeEntryLines && data.lines.isNotEmpty) ...<pw.Widget>[
             pw.SizedBox(height: 14),
-            _sectionTitle('Yakıt Alım Dökümü (${data.lines.length} kayıt)'),
+            _sectionTitle(
+              tr('Yakıt Alım Dökümü ({0} kayıt)', <Object?>[data.lines.length]),
+            ),
             _linesTable(data, plate),
           ],
         ],
@@ -173,14 +181,14 @@ class PdfReportService {
     );
     return pw.Row(
       children: <pw.Widget>[
-        kpi('Araç', '${d.rows.length}'),
-        kpi('Toplam Mesafe', TrFormatters.km(d.totalDistanceKm)),
-        kpi('Toplam Yakıt', TrFormatters.liters(d.totalLiters)),
-        kpi('Yakıt Gideri', tl(d.totalFuelCost)),
-        kpi('Diğer Masraf', tl(d.totalExpenseCost)),
-        kpi('Genel Toplam', tl(d.grandTotal)),
+        kpi(tr('Araç'), '${d.rows.length}'),
+        kpi(tr('Toplam Mesafe'), TrFormatters.km(d.totalDistanceKm)),
+        kpi(tr('Toplam Yakıt'), TrFormatters.liters(d.totalLiters)),
+        kpi(tr('Yakıt Gideri'), tl(d.totalFuelCost)),
+        kpi(tr('Diğer Masraf'), tl(d.totalExpenseCost)),
+        kpi(tr('Genel Toplam'), tl(d.grandTotal)),
         kpi(
-          'Maliyet / km',
+          tr('Maliyet / km'),
           d.costPerKm == null
               ? '—'
               : '${TrFormatters.decimal(d.costPerKm!)} TL',
@@ -225,16 +233,16 @@ class PdfReportService {
 
   pw.Widget _summaryTable(FleetReportData d, String Function(String) plate) {
     return _table(
-      headers: const <String>[
-        'Plaka',
-        'Araç',
-        'Dolum',
-        'Mesafe',
-        'Litre',
+      headers: <String>[
+        tr('Plaka'),
+        tr('Araç'),
+        tr('Dolum'),
+        tr('Mesafe'),
+        tr('Litre'),
         'L/100 km',
-        'Yakıt Gideri',
-        'Diğer Masraf',
-        'Toplam',
+        tr('Yakıt Gideri'),
+        tr('Diğer Masraf'),
+        tr('Toplam'),
         'TL / km',
       ],
       leftAligned: const <int>{0, 1},
@@ -277,16 +285,16 @@ class PdfReportService {
         .toList();
     if (withUtts.isEmpty) {
       return pw.Text(
-        'Bu dönemde UTTS işaretli fiş bulunmuyor.',
+        tr('Bu dönemde UTTS işaretli fiş bulunmuyor.'),
         style: const pw.TextStyle(fontSize: 9, color: _sub),
       );
     }
     return _table(
-      headers: const <String>[
-        'Plaka',
-        'UTTS Fiş Tutarı (KDV dahil)',
-        'KDV Hariç Matrah',
-        'İndirilebilir KDV (%20)',
+      headers: <String>[
+        tr('Plaka'),
+        tr('UTTS Fiş Tutarı (KDV dahil)'),
+        tr('KDV Hariç Matrah'),
+        tr('İndirilebilir KDV (%20)'),
       ],
       rows: withUtts
           .map(
@@ -309,15 +317,15 @@ class PdfReportService {
 
   pw.Widget _linesTable(FleetReportData d, String Function(String) plate) {
     return _table(
-      headers: const <String>[
-        'Tarih',
-        'Plaka',
-        'Kadran',
-        'Mesafe',
-        'Litre',
-        'Birim',
-        'Tutar',
-        'İstasyon',
+      headers: <String>[
+        tr('Tarih'),
+        tr('Plaka'),
+        tr('Kadran'),
+        tr('Mesafe'),
+        tr('Litre'),
+        tr('Birim'),
+        tr('Tutar'),
+        tr('İstasyon'),
         'UTTS',
       ],
       leftAligned: const <int>{0, 1, 7},
@@ -334,7 +342,7 @@ class PdfReportService {
           TrFormatters.decimal(e.pricePerLiter),
           tl(e.totalCost),
           (e.stationName ?? '').trim().isEmpty ? '—' : e.stationName!.trim(),
-          e.isUttsVerified ? 'Evet' : '',
+          e.isUttsVerified ? tr('Evet') : '',
         ];
       }).toList(),
     );

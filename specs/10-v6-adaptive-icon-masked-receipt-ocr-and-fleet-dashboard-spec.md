@@ -32,7 +32,7 @@ Bu şartname; mobil işletim sistemi ikon uyumluluğu, bozuk fiş/fatura kurtarm
 
 ### 2.2 Bozuk / Silik Fiş & Fatura Otomatik Hesaplama Kuralı
 - Fiş veya e-Arşiv faturada alt toplam satırı yıpranmış, silik, katlanmış veya yanlış okunmuş olsa bile:
-  - **`Alınan Miktar (Litre)`** ve **`Litre Birim Fiyatı (₺/L)`** okunduğunda (veya girildiğinde), sistem bozuk toplam satırına güvenmez; **`Toplam Tutar = Litre × Birim Fiyat`** çarpımını otomatik hesaplayıp kilitli/doğrulanmış olarak yazar.
+  - **`Alınan Miktar (Litre)`** ve **`Litre Birim Fiyatı (₺/L)`** okunduğunda (veya girildiğinde), sistem bozuk toplam satırına güvenmez; **`Toplam Tutar = Litre × Birim Fiyat`** çarpımını otomatik hesaplayıp kilitli/doğrulanmış olarak yazar. *(V12: fişte okunan tutar korunur, çarpım yalnızca tutar okunamadığında kullanılır; bkz. spec 16.)*
   - Faturada `%20 KDV` hariç birim fiyat yer alıyorsa KDV dahil pompa karşılığını veya miktar × birim fiyat çarpımını tutarlı biçimde tamamlar.
 - **Aradaki Mesafe (`Yapılan Yol`) Otomatik Hesabı:**
   - Yeni kadran kilometresi okunduğu veya girildiği anda bir önceki kayıttan farkı (`Yeni KM - Önceki KM`) anında hesaplanır.

@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart' show kReleaseMode;
 
+import '../l10n/l10n.dart';
+
 enum DataBackendMode {
   /// Cihaz içi donanım destekli güvenli kasa (Keychain/Keystore) + SQLite.
   /// Kullanıcıdan hiçbir sunucu kurulumu istemeden anında çalışır.
@@ -33,7 +35,9 @@ class AppConfig {
   }) {
     final Uri? uri = Uri.tryParse(raw.trim());
     if (uri == null || !uri.hasScheme || uri.host.isEmpty) {
-      return 'Geçerli bir API adresi giriniz (ör. https://api.ornek.com/api/v1).';
+      return tr(
+        'Geçerli bir API adresi giriniz (ör. https://api.ornek.com/api/v1).',
+      );
     }
     const Set<String> localHosts = <String>{
       'localhost',
@@ -47,7 +51,7 @@ class AppConfig {
     if (!releaseMode && uri.scheme == 'http' && localHosts.contains(uri.host)) {
       return null;
     }
-    return 'Güvenlik için sunucu adresi https:// ile başlamalıdır.';
+    return tr('Güvenlik için sunucu adresi https:// ile başlamalıdır.');
   }
 
   AppConfig copyWith({DataBackendMode? mode, String? apiBaseUrl}) {

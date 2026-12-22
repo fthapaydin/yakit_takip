@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:sqflite/sqflite.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../core/l10n/l10n.dart';
 import '../../core/config/app_config.dart';
 import '../../core/security/password_hasher.dart';
 import '../../core/validators/app_validators.dart';
@@ -143,8 +144,8 @@ class HybridAuthRepository implements AuthRepository {
       limit: 1,
     );
     if (existing.isNotEmpty) {
-      throw const AppException(
-        'Bu e-posta adresi ile kayıtlı bir hesap zaten bulunuyor.',
+      throw AppException(
+        tr('Bu e-posta adresi ile kayıtlı bir hesap zaten bulunuyor.'),
       );
     }
 
@@ -193,7 +194,7 @@ class HybridAuthRepository implements AuthRepository {
     final String? emailErr = AppValidators.validateEmail(cleanEmail);
     if (emailErr != null) throw AppException(emailErr);
     if (password.isEmpty) {
-      throw const AppException('Şifrenizi giriniz.');
+      throw AppException(tr('Şifrenizi giriniz.'));
     }
 
     if (config.mode == DataBackendMode.remoteApi) {
@@ -217,7 +218,7 @@ class HybridAuthRepository implements AuthRepository {
     );
 
     if (rows.isEmpty) {
-      throw const AppException('E-posta adresi veya şifre hatalı.');
+      throw AppException(tr('E-posta adresi veya şifre hatalı.'));
     }
 
     final Map<String, Object?> row = rows.first;
@@ -230,7 +231,10 @@ class HybridAuthRepository implements AuthRepository {
             .inSeconds;
         final int mins = (remainingSec / 60).ceil();
         throw AppException(
-          'Çok sayıda hatalı giriş denemesi yapıldı. Lütfen $mins dakika sonra tekrar deneyiniz.',
+          tr(
+            'Çok sayıda hatalı giriş denemesi yapıldı. Lütfen {0} dakika sonra tekrar deneyiniz.',
+            <Object?>[mins],
+          ),
         );
       }
     }
@@ -254,7 +258,7 @@ class HybridAuthRepository implements AuthRepository {
         where: 'id = ?',
         whereArgs: <Object?>[row['id']],
       );
-      throw const AppException('E-posta adresi veya şifre hatalı.');
+      throw AppException(tr('E-posta adresi veya şifre hatalı.'));
     }
 
     await db.update(
@@ -283,8 +287,10 @@ class HybridAuthRepository implements AuthRepository {
       recoveryKey,
     );
     if (normalizedKey.length < 10) {
-      throw const AppException(
-        'Kayıt sırasında verilen 12 haneli kurtarma anahtarını eksiksiz giriniz.',
+      throw AppException(
+        tr(
+          'Kayıt sırasında verilen 12 haneli kurtarma anahtarını eksiksiz giriniz.',
+        ),
       );
     }
 
@@ -305,8 +311,10 @@ class HybridAuthRepository implements AuthRepository {
       );
       final String? nextKey = res['recoveryKey'] as String?;
       if (nextKey == null || nextKey.isEmpty) {
-        throw const AppException(
-          'Sunucu yeni kurtarma anahtarı döndürmedi. Lütfen yöneticinize başvurunuz.',
+        throw AppException(
+          tr(
+            'Sunucu yeni kurtarma anahtarı döndürmedi. Lütfen yöneticinize başvurunuz.',
+          ),
         );
       }
       return nextKey;
@@ -320,16 +328,16 @@ class HybridAuthRepository implements AuthRepository {
       limit: 1,
     );
     if (rows.isEmpty) {
-      throw const AppException(
-        'E-posta adresi veya kurtarma anahtarı doğrulanamadı.',
+      throw AppException(
+        tr('E-posta adresi veya kurtarma anahtarı doğrulanamadı.'),
       );
     }
 
     final Map<String, Object?> row = rows.first;
     final String storedRecoveryHash = row['recovery_hash']! as String;
     if (!PasswordHasher.verifySecret(normalizedKey, storedRecoveryHash)) {
-      throw const AppException(
-        'E-posta adresi veya kurtarma anahtarı doğrulanamadı.',
+      throw AppException(
+        tr('E-posta adresi veya kurtarma anahtarı doğrulanamadı.'),
       );
     }
 
@@ -368,7 +376,7 @@ class HybridAuthRepository implements AuthRepository {
   }) async {
     if (config.mode == DataBackendMode.remoteApi) {
       final String? token = await sessionVault.read(_keyRemoteJwt);
-      await _remote.postJson(
+      final Map<String, Object?> res = await _remote.postJson(
         '/auth/change-password',
         token: token,
         body: <String, Object?>{
@@ -376,6 +384,11 @@ class HybridAuthRepository implements AuthRepository {
           'newPassword': newPassword,
         },
       );
+      // Sunucu eski jetonları iptal eder; yenisi saklanmazsa oturum düşer
+      final Object? nextToken = res['token'];
+      if (nextToken is String && nextToken.isNotEmpty) {
+        await sessionVault.write(_keyRemoteJwt, nextToken);
+      }
       return;
     }
 
@@ -387,7 +400,7 @@ class HybridAuthRepository implements AuthRepository {
       limit: 1,
     );
     if (rows.isEmpty) {
-      throw const AppException('Kullanıcı hesabı bulunamadı.');
+      throw AppException(tr('Kullanıcı hesabı bulunamadı.'));
     }
 
     final Map<String, Object?> row = rows.first;
@@ -395,7 +408,7 @@ class HybridAuthRepository implements AuthRepository {
     final String storedHash = row['password_hash']! as String;
 
     if (!PasswordHasher.verifySecret(currentPassword, storedHash)) {
-      throw const AppException('Mevcut şifreniz hatalı.');
+      throw AppException(tr('Mevcut şifreniz hatalı.'));
     }
 
     final String? pwErr = AppValidators.validatePassword(
@@ -405,7 +418,7 @@ class HybridAuthRepository implements AuthRepository {
     if (pwErr != null) throw AppException(pwErr);
 
     if (currentPassword == newPassword) {
-      throw const AppException('Yeni şifreniz mevcut şifrenizle aynı olamaz.');
+      throw AppException(tr('Yeni şifreniz mevcut şifrenizle aynı olamaz.'));
     }
 
     final String nextHash = PasswordHasher.hashSecret(

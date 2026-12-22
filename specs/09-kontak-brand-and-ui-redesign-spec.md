@@ -1,5 +1,7 @@
 # 09 — "Kontak" Marka Kimliği ve Arayüz Yeniden Tasarım Şartnamesi (Brand & UI Overhaul Spec)
 
+> **Not:** Buradaki renk, bileşen ve yerleşim kuralları [şartname 15](./15-v11-interface-redesign-spec.md) ile değişti. Belge geçmiş için duruyor.
+
 ## 1. Marka Kimliği: **Kontak**
 Google Play Store'daki rakip incelemesinde mevcut uygulamaların tamamının jenerik isimler (*Yakıt Takip, Yakıt Hesapla, Fulldepo, Yakıt360, Yakıt Ofisi*) kullandığı görülmüştür.
 - **Uygulama Adı:** **Kontak**

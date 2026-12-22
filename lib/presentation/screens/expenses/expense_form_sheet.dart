@@ -1,13 +1,16 @@
+import 'dart:io';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/l10n/l10n.dart';
 import '../../../core/formatters/tr_formatters.dart';
-import '../../../core/theme/app_theme.dart';
 import '../../../domain/entities/app_user.dart';
 import '../../../domain/entities/expense_and_reminder.dart';
 import '../../../domain/entities/vehicle.dart';
 import '../../providers/fleet_provider.dart';
+import '../../widgets/kontak_widgets.dart';
 
 /// V10 — Gider ekleme ve düzenleme formu (geçmiş tarihli kayıt destekli).
 Future<void> showExpenseFormSheet(
@@ -16,13 +19,9 @@ Future<void> showExpenseFormSheet(
   required int currentKm,
   VehicleExpense? existing,
 }) {
-  return showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-    ),
-    builder: (_) => _ExpenseFormSheet(
+  return showKontakSheet<void>(
+    context,
+    (_) => _ExpenseFormSheet(
       vehicle: vehicle,
       currentKm: currentKm,
       existing: existing,
@@ -54,6 +53,8 @@ class _ExpenseFormSheetState extends ConsumerState<_ExpenseFormSheet> {
   late DateTime _recordedAt;
   String? _receiptPath;
   bool _saving = false;
+  bool _saved = false;
+  String? _error;
 
   bool get _isEdit => widget.existing != null;
 
@@ -62,7 +63,9 @@ class _ExpenseFormSheetState extends ConsumerState<_ExpenseFormSheet> {
     super.initState();
     final VehicleExpense? e = widget.existing;
     _category = e?.category ?? ExpenseCategory.maintenance;
-    _titleCtrl = TextEditingController(text: e?.title ?? _category.label);
+    _titleCtrl = TextEditingController(
+      text: e?.displayTitle ?? _category.label,
+    );
     _amountCtrl = TextEditingController(
       text: e == null ? '' : TrFormatters.decimal(e.amount),
     );
@@ -75,8 +78,40 @@ class _ExpenseFormSheetState extends ConsumerState<_ExpenseFormSheet> {
     _receiptPath = e?.receiptImagePath;
   }
 
+  /// Seçilip kaydedilmeyen fiş fotoğrafı cihazda bırakılmaz.
+  void _discardUnsavedReceipt() {
+    final String? path = _receiptPath;
+    if (_saved || path == null || path == widget.existing?.receiptImagePath) {
+      return;
+    }
+    try {
+      final File f = File(path);
+      if (f.existsSync()) f.deleteSync();
+    } catch (_) {
+      // Silinemeyen geçici dosya akışı bozmaz
+    }
+  }
+
+  Future<void> _pickReceipt() async {
+    try {
+      final String? picked = await ref
+          .read(odometerOcrServiceProvider)
+          .pickOnlyReceiptImage(source: ImageSource.gallery);
+      if (picked == null) return;
+      if (!mounted) {
+        File(picked).deleteSync();
+        return;
+      }
+      _discardUnsavedReceipt();
+      setState(() => _receiptPath = picked);
+    } catch (_) {
+      if (mounted) setState(() => _error = tr('Fotoğraf eklenemedi.'));
+    }
+  }
+
   @override
   void dispose() {
+    _discardUnsavedReceipt();
     _titleCtrl.dispose();
     _amountCtrl.dispose();
     _kmCtrl.dispose();
@@ -91,7 +126,6 @@ class _ExpenseFormSheetState extends ConsumerState<_ExpenseFormSheet> {
       initialDate: _recordedAt.isAfter(now) ? now : _recordedAt,
       firstDate: DateTime(now.year - 10, now.month, now.day),
       lastDate: now,
-      helpText: 'Masraf Tarihi',
     );
     if (picked == null || !mounted) return;
     setState(() {
@@ -110,13 +144,14 @@ class _ExpenseFormSheetState extends ConsumerState<_ExpenseFormSheet> {
     if (_saving) return;
     final double? amount = TrFormatters.parseDecimal(_amountCtrl.text);
     if (amount == null || amount < 1) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Geçerli bir tutar giriniz.')),
-      );
+      setState(() => _error = tr('Tutar en az 1,00 ₺ olmalı.'));
       return;
     }
     final int? km = TrFormatters.parseInteger(_kmCtrl.text);
-    setState(() => _saving = true);
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
     try {
       final FleetController fleet = ref.read(fleetControllerProvider.notifier);
       if (_isEdit) {
@@ -142,16 +177,14 @@ class _ExpenseFormSheetState extends ConsumerState<_ExpenseFormSheet> {
           recordedAt: _recordedAt,
         );
       }
+      _saved = true;
       if (mounted) Navigator.of(context).pop();
     } on AppException catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(e.message)));
+      if (mounted) setState(() => _error = e.message);
     } catch (_) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Masraf kaydedilemedi. Tekrar deneyin.')),
-      );
+      if (mounted) {
+        setState(() => _error = tr('Kaydedilemedi, tekrar deneyin.'));
+      }
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -159,159 +192,88 @@ class _ExpenseFormSheetState extends ConsumerState<_ExpenseFormSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final KontakTokens t = KontakTokens.of(context);
-    return Padding(
-      padding: EdgeInsets.only(
-        left: 20,
-        right: 20,
-        top: 20,
-        bottom: MediaQuery.of(context).viewInsets.bottom + 24,
-      ),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+    return SheetBody(
+      title: _isEdit ? tr('Gideri düzenle') : tr('Gider ekle'),
+      error: _error,
+      submitLabel: _isEdit ? tr('Güncelle') : tr('Kaydet'),
+      busy: _saving,
+      onSubmit: _save,
+      children: <Widget>[
+        DropdownButtonFormField<ExpenseCategory>(
+          initialValue: _category,
+          isExpanded: true,
+          decoration: InputDecoration(labelText: tr('Kategori')),
+          items: <DropdownMenuItem<ExpenseCategory>>[
+            for (final ExpenseCategory c in ExpenseCategory.values)
+              DropdownMenuItem<ExpenseCategory>(
+                value: c,
+                child: Text(c.label, overflow: TextOverflow.ellipsis),
+              ),
+          ],
+          onChanged: (ExpenseCategory? val) {
+            if (val == null) return;
+            setState(() {
+              // Kullanıcı başlığı değiştirmediyse kategori adıyla eşitle
+              if (_titleCtrl.text.trim() == _category.label ||
+                  _titleCtrl.text.trim().isEmpty) {
+                _titleCtrl.text = val.label;
+              }
+              _category = val;
+            });
+          },
+        ),
+        TextField(
+          controller: _titleCtrl,
+          maxLength: 80,
+          decoration: InputDecoration(labelText: tr('Başlık'), counterText: ''),
+        ),
+        Row(
           children: <Widget>[
-            Text(
-              _isEdit ? 'Gideri Düzenle' : 'Gider Ekle',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w800,
-                color: t.ink,
-              ),
-            ),
-            const SizedBox(height: 12),
-            DropdownButtonFormField<ExpenseCategory>(
-              initialValue: _category,
-              isExpanded: true,
-              decoration: const InputDecoration(labelText: 'Kategori'),
-              items: ExpenseCategory.values
-                  .map(
-                    (ExpenseCategory c) => DropdownMenuItem<ExpenseCategory>(
-                      value: c,
-                      child: Text(c.label, overflow: TextOverflow.ellipsis),
-                    ),
-                  )
-                  .toList(growable: false),
-              onChanged: (ExpenseCategory? val) {
-                if (val == null) return;
-                setState(() {
-                  // Kullanıcı başlığı değiştirmediyse kategori adıyla eşitle
-                  if (_titleCtrl.text.trim() == _category.label ||
-                      _titleCtrl.text.trim().isEmpty) {
-                    _titleCtrl.text = val.label;
-                  }
-                  _category = val;
-                });
-              },
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: _titleCtrl,
-              maxLength: 80,
-              decoration: const InputDecoration(
-                labelText: 'Başlık',
-                counterText: '',
-              ),
-            ),
-            const SizedBox(height: 10),
-            Row(
-              children: <Widget>[
-                Expanded(
-                  child: TextField(
-                    controller: _amountCtrl,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    inputFormatters: [
-                      TrDecimalInputFormatter(maxIntegerDigits: 8),
-                    ],
-                    decoration: const InputDecoration(
-                      labelText: 'Tutar',
-                      hintText: '4.500,00',
-                      suffixText: '₺',
-                    ),
-                  ),
+            Expanded(
+              child: TextField(
+                controller: _amountCtrl,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: TextField(
-                    controller: _kmCtrl,
-                    keyboardType: TextInputType.number,
-                    inputFormatters: [TrIntegerInputFormatter()],
-                    decoration: const InputDecoration(
-                      labelText: 'Kadran',
-                      suffixText: 'km',
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            InkWell(
-              borderRadius: BorderRadius.circular(10),
-              onTap: _pickDate,
-              child: InputDecorator(
-                decoration: const InputDecoration(
-                  labelText: 'Tarih',
-                  suffixIcon: Icon(Icons.calendar_today_outlined, size: 18),
-                ),
-                child: Text(
-                  TrFormatters.shortDate(_recordedAt),
-                  style: const TextStyle(fontFeatures: AppTheme.tabularNums),
+                inputFormatters: [TrDecimalInputFormatter(maxIntegerDigits: 8)],
+                decoration: InputDecoration(
+                  labelText: tr('Tutar'),
+                  suffixText: '₺',
                 ),
               ),
             ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: _notesCtrl,
-              maxLength: 500,
-              decoration: const InputDecoration(
-                labelText: 'Not',
-                counterText: '',
-              ),
-            ),
-            if (!_isEdit) ...<Widget>[
-              const SizedBox(height: 10),
-              OutlinedButton.icon(
-                onPressed: _saving
-                    ? null
-                    : () async {
-                        final String? saved = await ref
-                            .read(odometerOcrServiceProvider)
-                            .pickOnlyReceiptImage(source: ImageSource.gallery);
-                        if (saved != null && mounted) {
-                          setState(() => _receiptPath = saved);
-                        }
-                      },
-                icon: Icon(
-                  _receiptPath != null
-                      ? Icons.check_circle_outline
-                      : Icons.receipt_long_outlined,
-                  size: 18,
-                ),
-                label: Text(
-                  _receiptPath != null ? 'Fiş Eklendi' : 'Fiş / Fatura Ekle',
+            const SizedBox(width: 10),
+            Expanded(
+              child: TextField(
+                controller: _kmCtrl,
+                keyboardType: TextInputType.number,
+                inputFormatters: [TrIntegerInputFormatter()],
+                decoration: InputDecoration(
+                  labelText: tr('Sayaç'),
+                  suffixText: 'km',
                 ),
               ),
-            ],
-            const SizedBox(height: 14),
-            FilledButton(
-              onPressed: _saving ? null : _save,
-              child: _saving
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.white,
-                      ),
-                    )
-                  : Text(_isEdit ? 'Güncelle' : 'Kaydet'),
             ),
           ],
         ),
-      ),
+        PickerField(
+          label: tr('Tarih'),
+          value: TrFormatters.dateTime(_recordedAt, includeTime: false),
+          onTap: _pickDate,
+        ),
+        TextField(
+          controller: _notesCtrl,
+          maxLength: 500,
+          decoration: InputDecoration(labelText: tr('Not'), counterText: ''),
+        ),
+        if (!_isEdit)
+          OutlinedButton(
+            onPressed: _saving ? null : _pickReceipt,
+            child: Text(
+              _receiptPath == null ? tr('Fiş ekle') : tr('Fişi değiştir'),
+            ),
+          ),
+      ],
     );
   }
 }

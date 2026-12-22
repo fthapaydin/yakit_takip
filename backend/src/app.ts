@@ -1,6 +1,9 @@
 import crypto from 'node:crypto';
 import http from 'node:http';
+import net from 'node:net';
 import type { DatabaseSync } from 'node:sqlite';
+import { AuthGuard } from './auth_guard.ts';
+import { decodeJpeg } from './jpeg.ts';
 import {
   DUMMY_HASH,
   generateRecoveryKey,
@@ -22,8 +25,13 @@ export interface ApiServerOptions {
   jwtSecret: string;
   /** Virgülle ayrılmış izinli origin listesi; boşsa CORS başlığı gönderilmez (mobil istemci için gerekmez). */
   allowedOrigins?: string;
-  /** Yalnızca güvenilir bir ters proxy arkasında `true` yapın (X-Forwarded-For okunur). */
-  trustProxy?: boolean;
+  /**
+   * Sunucunun önündeki güvenilir ters proxy sayısı (yoksa 0). X-Forwarded-For
+   * sağdan bu kadar adım okunur; soldaki değerleri istemci uydurabilir.
+   */
+  trustedProxies?: number;
+  /** Hesap başına toplam görsel alanı (bayt). */
+  imageQuotaBytes?: number;
 }
 
 /** Beklenen (istemciye gösterilebilir) hatalar. Diğer her şey 500 + sunucu logu. */
@@ -36,7 +44,13 @@ class HttpError extends Error {
 }
 
 const EMAIL_RE = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
-const MAX_BODY_BYTES = 5 * 1024 * 1024; // 5 MB kadran görseli dahil üst sınır
+const MAX_IMAGE_BYTES = 1024 * 1024;
+const DEFAULT_IMAGE_QUOTA_BYTES = 500 * 1024 * 1024;
+const MAX_BODY_BYTES = 64 * 1024;
+/** Base64 görsel (4/3 oranında büyür) + kayıt alanları. */
+const MAX_IMAGE_BODY_BYTES = Math.ceil((MAX_IMAGE_BYTES * 4) / 3) + MAX_BODY_BYTES;
+/** Sınırı aşan gövde bu boyuta kadar saklanmadan okunur, sonra bağlantı kesilir. */
+const MAX_DRAIN_BYTES = 8 * 1024 * 1024;
 const MAX_LIST_LIMIT = 500;
 const FUEL_TYPES = ['diesel', 'gasoline', 'lpg', 'lpg_gasoline', 'hybrid', 'electric'];
 // Mobil istemcideki ExpenseCategory / ReminderType kodlarıyla birebir aynı olmalıdır
@@ -210,6 +224,18 @@ function drivingCondition(value: unknown): string {
   return v;
 }
 
+/** TRUST_PROXY: boş/false → 0, true → 1, sayı → o kadar proxy. */
+export function parseTrustedProxies(raw: string | undefined): number {
+  const value = raw?.trim().toLowerCase() ?? '';
+  if (value === '' || value === 'false') return 0;
+  if (value === 'true') return 1;
+  const hops = Number(value);
+  if (!Number.isInteger(hops) || hops < 0 || hops > 5) {
+    throw new Error('TRUST_PROXY true, false veya 0-5 arasında bir sayı olmalıdır.');
+  }
+  return hops;
+}
+
 function listLimit(url: URL): { limit: number; offset: number } {
   const limit = Math.min(Math.max(Number(url.searchParams.get('limit') ?? 200) || 200, 1), MAX_LIST_LIMIT);
   const offset = Math.max(Number(url.searchParams.get('offset') ?? 0) || 0, 0);
@@ -226,17 +252,17 @@ export function createApiServer(options: ApiServerOptions): http.Server {
       .map((o) => o.trim())
       .filter((o) => o && o !== '*'),
   );
-  const trustProxy = options.trustProxy ?? process.env.TRUST_PROXY === 'true';
+  const trustedProxies = options.trustedProxies ?? parseTrustedProxies(process.env.TRUST_PROXY);
+  const imageQuotaBytes = options.imageQuotaBytes ?? DEFAULT_IMAGE_QUOTA_BYTES;
 
   const generalBuckets = new Map<string, RateWindow>();
-  const authBuckets = new Map<string, RateWindow>();
+  const authGuard = new AuthGuard();
 
   // Süresi dolmuş limit pencerelerini ve iptal edilmiş jetonları periyodik temizle
   const janitor = setInterval(() => {
     const now = Date.now();
-    for (const map of [generalBuckets, authBuckets]) {
-      for (const [k, v] of map) if (v.resetAt <= now) map.delete(k);
-    }
+    for (const [k, v] of generalBuckets) if (v.resetAt <= now) generalBuckets.delete(k);
+    authGuard.sweep(now);
     db.prepare('DELETE FROM revoked_tokens WHERE expires_at < ?').run(Math.floor(now / 1000));
   }, 5 * 60_000);
   janitor.unref();
@@ -276,38 +302,43 @@ export function createApiServer(options: ApiServerOptions): http.Server {
     return current.count <= max;
   }
 
-  /** Spec 03: IP ve hesap bazlı, 15 dakikada en fazla 10 kimlik doğrulama denemesi. */
-  function enforceAuthLimit(ip: string, email: string): void {
-    const okIp = hit(authBuckets, `ip:${ip}`, 30, 15 * 60_000);
-    const okAccount = hit(authBuckets, `acct:${email}`, 10, 15 * 60_000);
-    if (!okIp || !okAccount) {
+  function assertAllowed(allowed: boolean): void {
+    if (!allowed) {
       throw new HttpError(429, 'Çok fazla deneme yapıldı. Lütfen 15 dakika sonra tekrar deneyiniz.');
     }
   }
 
   function clientIp(req: http.IncomingMessage): string {
-    if (trustProxy) {
-      const fwd = req.headers['x-forwarded-for'];
-      const first = (Array.isArray(fwd) ? fwd[0] : fwd)?.split(',')[0]?.trim();
-      if (first) return first;
-    }
-    return req.socket.remoteAddress ?? 'unknown';
+    const socketIp = req.socket.remoteAddress ?? 'unknown';
+    if (trustedProxies === 0) return socketIp;
+    const header = req.headers['x-forwarded-for'];
+    const chain = (Array.isArray(header) ? header.join(',') : (header ?? '')).split(',');
+    const candidate = chain.at(-trustedProxies)?.trim() ?? '';
+    return net.isIP(candidate) ? candidate : socketIp;
   }
 
-  async function readJsonBody(req: http.IncomingMessage): Promise<Record<string, unknown>> {
+  async function readJsonBody(
+    req: http.IncomingMessage,
+    maxBytes = MAX_BODY_BYTES,
+  ): Promise<Record<string, unknown>> {
     return new Promise((resolve, reject) => {
       const chunks: Buffer[] = [];
       let total = 0;
       req.on('data', (chunk: Buffer) => {
         total += chunk.length;
-        if (total > MAX_BODY_BYTES) {
-          reject(new HttpError(413, 'İstek boyutu 5 MB sınırını aşıyor.'));
-          req.destroy();
+        if (total > maxBytes) {
+          // Saklamadan okumaya devam et: hemen kapatılırsa istemci 413'ü göremez
+          chunks.length = 0;
+          if (total > MAX_DRAIN_BYTES) req.destroy();
           return;
         }
         chunks.push(chunk);
       });
       req.on('end', () => {
+        if (total > maxBytes) {
+          reject(new HttpError(413, 'İstek çok büyük.'));
+          return;
+        }
         if (chunks.length === 0) {
           resolve({});
           return;
@@ -324,6 +355,7 @@ export function createApiServer(options: ApiServerOptions): http.Server {
         }
       });
       req.on('error', reject);
+      req.on('close', () => reject(new HttpError(400, 'İstek yarıda kesildi.')));
     });
   }
 
@@ -357,6 +389,25 @@ export function createApiServer(options: ApiServerOptions): http.Server {
   function assertOwnedDriver(driverId: string | null, userId: string): void {
     if (driverId && !db.prepare('SELECT 1 FROM drivers WHERE id = ? AND owner_id = ?').get(driverId, userId)) {
       throw new HttpError(404, 'Şoför bulunamadı.');
+    }
+  }
+
+  /** Görseli doğrular; boyut sınırını ve hesabın kalan alanını denetler. */
+  function parseImage(value: unknown): { base64: string; bytes: number } | null {
+    if (value == null || value === '') return null;
+    const decoded = typeof value === 'string' ? decodeJpeg(value) : null;
+    if (!decoded) throw new HttpError(400, 'Fotoğraf geçerli bir JPEG olmalıdır.');
+    if (decoded.length > MAX_IMAGE_BYTES) throw new HttpError(413, 'Fotoğraf en fazla 1 MB olabilir.');
+    return { base64: String(value), bytes: decoded.length };
+  }
+
+  /** Yazma işlemiyle aynı transaction içinde çağrılır ki paralel istekler kotayı aşamasın. */
+  function assertImageQuota(userId: string, addedBytes: number): void {
+    const row = db
+      .prepare('SELECT COALESCE(SUM(image_bytes), 0) AS used FROM fuel_entries WHERE owner_id = ?')
+      .get(userId) as { used: number };
+    if (Number(row.used) + addedBytes > imageQuotaBytes) {
+      throw new HttpError(413, 'Fotoğraf alanınız doldu. Eski fotoğraflı kayıtları silip tekrar deneyin.');
     }
   }
 
@@ -427,11 +478,15 @@ export function createApiServer(options: ApiServerOptions): http.Server {
       return;
     }
 
-    const parsedUrl = new URL(req.url ?? '/', 'http://localhost');
-    const pathname = parsedUrl.pathname;
     const method = req.method ?? 'GET';
+    let pathname = '';
 
     try {
+      // `//` gibi bozuk adreslerde URL hata fırlatır; try dışında süreci çökertiyordu
+      const parsedUrl = URL.parse(req.url ?? '/', 'http://localhost');
+      if (!parsedUrl) throw new HttpError(400, 'Geçersiz istek adresi.');
+      pathname = parsedUrl.pathname;
+
       if (method === 'GET' && pathname === '/api/v1/health') {
         sendJson(res, 200, { status: 'ok', service: 'yakit-takip-api' });
         return;
@@ -443,7 +498,7 @@ export function createApiServer(options: ApiServerOptions): http.Server {
         const fullName = String(body.fullName ?? '').trim();
         const email = String(body.email ?? '').trim().toLowerCase();
         const password = String(body.password ?? '');
-        enforceAuthLimit(ip, email);
+        assertAllowed(authGuard.allowRegistration(ip));
 
         if (fullName.length < 3 || fullName.length > 80) {
           throw new HttpError(400, 'Ad Soyad 3 ile 80 karakter arasında olmalıdır.');
@@ -473,6 +528,7 @@ export function createApiServer(options: ApiServerOptions): http.Server {
           throw new HttpError(409, 'Bu e-posta adresi ile kayıtlı bir hesap zaten mevcut.');
         }
 
+        authGuard.succeed(ip, email);
         const signed = signJwt(id, email, jwtSecret, 0);
         sendJson(res, 201, { user: { id, fullName, email, createdAt }, token: signed.token, recoveryKey });
         return;
@@ -483,13 +539,14 @@ export function createApiServer(options: ApiServerOptions): http.Server {
         const body = await readJsonBody(req);
         const email = String(body.email ?? '').trim().toLowerCase();
         const password = String(body.password ?? '');
-        enforceAuthLimit(ip, email);
+        assertAllowed(await authGuard.allow(ip, email));
 
         const row = db.prepare('SELECT * FROM users WHERE email = ?').get(email) as
           | Record<string, unknown>
           | undefined;
         const ok = await verifySecret(password, row ? String(row.password_hash) : DUMMY_HASH);
         if (!row || !ok) throw new HttpError(401, 'E-posta adresi veya şifre hatalı.');
+        authGuard.succeed(ip, email);
 
         const signed = signJwt(String(row.id), String(row.email), jwtSecret, Number(row.token_version ?? 0));
         sendJson(res, 200, {
@@ -505,7 +562,7 @@ export function createApiServer(options: ApiServerOptions): http.Server {
         const email = String(body.email ?? '').trim().toLowerCase();
         const recoveryKey = normalizeRecoveryKey(String(body.recoveryKey ?? ''));
         const newPassword = String(body.newPassword ?? '');
-        enforceAuthLimit(ip, email);
+        assertAllowed(await authGuard.allow(ip, email));
 
         const pwErr = validatePasswordPolicy(newPassword, email);
         if (pwErr) throw new HttpError(400, pwErr);
@@ -515,6 +572,7 @@ export function createApiServer(options: ApiServerOptions): http.Server {
           | undefined;
         const ok = await verifySecret(recoveryKey, row ? String(row.recovery_hash) : DUMMY_HASH);
         if (!row || !ok) throw new HttpError(401, 'E-posta veya kurtarma anahtarı doğrulanamadı.');
+        authGuard.succeed(ip, email);
 
         // Kurtarma anahtarı tek kullanımlıktır: yenisi üretilir; tüm eski oturumlar kapanır
         const nextRecoveryKey = generateRecoveryKey();
@@ -554,7 +612,7 @@ export function createApiServer(options: ApiServerOptions): http.Server {
         const body = await readJsonBody(req);
         const currentPassword = String(body.currentPassword ?? '');
         const newPassword = String(body.newPassword ?? '');
-        enforceAuthLimit(ip, auth.email);
+        assertAllowed(authGuard.allowReauth(ip, auth.userId));
 
         const row = db.prepare('SELECT * FROM users WHERE id = ?').get(auth.userId) as
           | Record<string, unknown>
@@ -694,13 +752,10 @@ export function createApiServer(options: ApiServerOptions): http.Server {
       }
 
       if (method === 'POST' && pathname === '/api/v1/fuel-entries') {
-        const body = await readJsonBody(req);
+        const body = await readJsonBody(req, MAX_IMAGE_BODY_BYTES);
         const vehicleId = String(body.vehicleId ?? '');
         const input = validateFuelEntry(body);
-        const image = body.odometerImageBase64 ? String(body.odometerImageBase64) : null;
-        if (image && !/^[A-Za-z0-9+/=_-]+$/.test(image)) {
-          throw new HttpError(400, 'Kadran görseli geçerli base64 olmalıdır.');
-        }
+        const image = parseImage(body.odometerImageBase64);
         assertOwnedVehicle(vehicleId, auth.userId);
         assertOwnedDriver(input.driverId, auth.userId);
 
@@ -708,19 +763,21 @@ export function createApiServer(options: ApiServerOptions): http.Server {
         const createdAt = new Date().toISOString();
         inTransaction(() => {
           assertChronology(vehicleId, auth.userId, input, id);
+          if (image) assertImageQuota(auth.userId, image.bytes);
           db.prepare(
             `INSERT INTO fuel_entries (
               id, vehicle_id, owner_id, driver_id, odometer_km, liters,
               price_per_liter, total_cost, is_full_tank, fuel_sub_type,
               station_name, notes, is_reserve_light, is_utts_verified,
-              driving_condition, image_captured_at, odometer_image_base64,
+              driving_condition, image_captured_at, odometer_image_base64, image_bytes,
               recorded_at, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           ).run(
             id, vehicleId, auth.userId, input.driverId, input.odometerKm, input.liters,
             input.pricePerLiter, input.totalCost, input.isFullTank, input.fuelSubType,
             input.stationName, input.notes, input.isReserveLight, input.isUttsVerified,
-            input.drivingCondition, input.imageCapturedAt, image, input.recordedAt, createdAt,
+            input.drivingCondition, input.imageCapturedAt, image?.base64 ?? null, image?.bytes ?? 0,
+            input.recordedAt, createdAt,
           );
         });
         sendJson(res, 201, { id, recordedAt: input.recordedAt });
@@ -893,7 +950,7 @@ export function createApiServer(options: ApiServerOptions): http.Server {
       // KVKK: hesabı ve tüm verileri kalıcı silme (şifre teyidi zorunlu)
       if (method === 'DELETE' && pathname === '/api/v1/account') {
         // Şifre denemesi: çalınmış JWT ile kaba kuvvete ve PBKDF2 CPU yüküne karşı limit
-        enforceAuthLimit(ip, auth.email);
+        assertAllowed(authGuard.allowReauth(ip, auth.userId));
         const body = await readJsonBody(req);
         const row = db.prepare('SELECT password_hash FROM users WHERE id = ?').get(auth.userId) as
           | { password_hash: string }
@@ -908,6 +965,7 @@ export function createApiServer(options: ApiServerOptions): http.Server {
 
       sendJson(res, 404, { error: 'Uç nokta bulunamadı.' });
     } catch (err) {
+      if (res.headersSent || res.destroyed) return;
       if (err instanceof HttpError) {
         sendJson(res, err.status, { error: err.message });
         return;

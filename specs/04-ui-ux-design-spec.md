@@ -1,5 +1,7 @@
 # 04 — Arayüz ve Kullanıcı Deneyimi Şartnamesi (UI/UX Design Spec)
 
+> **Not:** Buradaki renk, bileşen ve yerleşim kuralları [şartname 15](./15-v11-interface-redesign-spec.md) ile değişti. Belge geçmiş için duruyor.
+
 ## 1. Tasarım Felsefesi: "Yol Defteri" (Editorial Automotive Utility)
 Arayüz, yapay zeka şablonlarında sık görülen parlak mor/mavi gradyanlardan, gereksiz gölgelerden ve süslü ikon yığınlarından bilinçli olarak uzak durur. İlhamını klasik araç yol bilgisayarlarının okunaklılığından ve düzenli bir muhasebe defterinin netliğinden alır.
 

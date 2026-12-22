@@ -134,14 +134,14 @@ class SecureReceiptImageProcessor {
       redactedCount++;
     }
 
-    // Fiş odak penceresi çevresine ince kehribar çerçeve
+    // Fişin çevresine ince petrol mavisi çerçeve
     img.drawRect(
       blurredBg,
       x1: fx1,
       y1: fy1,
       x2: fx2 - 1,
       y2: fy2 - 1,
-      color: img.ColorRgb8(234, 115, 34),
+      color: img.ColorRgb8(11, 68, 80),
       thickness: 2,
     );
 

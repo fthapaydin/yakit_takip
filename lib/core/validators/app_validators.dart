@@ -1,3 +1,4 @@
+import '../l10n/l10n.dart';
 import '../config/app_config.dart';
 import '../formatters/tr_formatters.dart';
 
@@ -38,16 +39,16 @@ class PasswordCheckResult {
   ].where((bool v) => v).length;
 
   String? get firstErrorMessage {
-    if (!hasMinLength) return 'Şifre en az 8 karakter olmalıdır.';
-    if (!hasMaxLength) return 'Şifre en fazla 64 karakter olabilir.';
-    if (!hasUppercase) return 'Şifre en az 1 büyük harf içermelidir.';
-    if (!hasLowercase) return 'Şifre en az 1 küçük harf içermelidir.';
-    if (!hasDigit) return 'Şifre en az 1 rakam içermelidir.';
+    if (!hasMinLength) return tr('Şifre en az 8 karakter olmalıdır.');
+    if (!hasMaxLength) return tr('Şifre en fazla 64 karakter olabilir.');
+    if (!hasUppercase) return tr('Şifre en az 1 büyük harf içermelidir.');
+    if (!hasLowercase) return tr('Şifre en az 1 küçük harf içermelidir.');
+    if (!hasDigit) return tr('Şifre en az 1 rakam içermelidir.');
     if (!hasSpecialChar) {
-      return 'Şifre en az 1 özel karakter (!@#\$%^&* vb.) içermelidir.';
+      return tr('Şifre en az 1 özel karakter (!@#\$%^&* vb.) içermelidir.');
     }
     if (!isNotWeakPattern) {
-      return 'Şifre çok yaygın bir kalıp veya e-posta adresinizi içeremez.';
+      return tr('Şifre çok yaygın bir kalıp veya e-posta adresinizi içeremez.');
     }
     return null;
   }
@@ -94,13 +95,13 @@ class AppValidators {
   static String? validateFullName(String? value) {
     final String trimmed = (value ?? '').trim();
     if (trimmed.isEmpty) {
-      return 'Ad Soyad alanı boş bırakılamaz.';
+      return tr('Ad Soyad alanı boş bırakılamaz.');
     }
     if (trimmed.length < 3) {
-      return 'Ad Soyad en az 3 karakter olmalıdır.';
+      return tr('Ad Soyad en az 3 karakter olmalıdır.');
     }
     if (trimmed.length > 80) {
-      return 'Ad Soyad 80 karakteri aşamaz.';
+      return tr('Ad Soyad 80 karakteri aşamaz.');
     }
     return null;
   }
@@ -108,10 +109,10 @@ class AppValidators {
   static String? validateEmail(String? value) {
     final String trimmed = (value ?? '').trim();
     if (trimmed.isEmpty) {
-      return 'E-posta adresi zorunludur.';
+      return tr('E-posta adresi zorunludur.');
     }
     if (!_emailRegex.hasMatch(trimmed)) {
-      return 'Geçerli bir e-posta adresi giriniz (örn. ad@ornek.com).';
+      return tr('Geçerli bir e-posta adresi giriniz (örn. ad@ornek.com).');
     }
     return null;
   }
@@ -144,7 +145,7 @@ class AppValidators {
   static String? validatePassword(String? value, {String? email}) {
     final String raw = value ?? '';
     if (raw.isEmpty) {
-      return 'Şifre alanı boş bırakılamaz.';
+      return tr('Şifre alanı boş bırakılamaz.');
     }
     return evaluatePassword(raw, email: email).firstErrorMessage;
   }
@@ -154,10 +155,10 @@ class AppValidators {
     String originalPassword,
   ) {
     if ((confirmation ?? '').isEmpty) {
-      return 'Şifre tekrarını giriniz.';
+      return tr('Şifre tekrarını giriniz.');
     }
     if (confirmation != originalPassword) {
-      return 'Girilen şifreler birbiriyle eşleşmiyor.';
+      return tr('Girilen şifreler birbiriyle eşleşmiyor.');
     }
     return null;
   }
@@ -169,16 +170,22 @@ class AppValidators {
   }) {
     final int? km = TrFormatters.parseInteger(raw);
     if (km == null) {
-      return 'Geçerli bir kadran kilometresi giriniz.';
+      return tr('Geçerli bir kadran kilometresi giriniz.');
     }
     if (km < 0 || km > 9999999) {
-      return 'Kilometre 0 ile 9.999.999 km arasında olmalıdır.';
+      return tr('Kilometre 0 ile 9.999.999 km arasında olmalıdır.');
     }
     if (previousKm != null && km <= previousKm) {
-      return 'Girilen kilometre (${TrFormatters.km(km)}), bir önceki kayıttan (${TrFormatters.km(previousKm)}) düşük veya eşit olamaz.';
+      return tr(
+        'Girilen kilometre ({0}), bir önceki kayıttan ({1}) düşük veya eşit olamaz.',
+        <Object?>[TrFormatters.km(km), TrFormatters.km(previousKm)],
+      );
     }
     if (nextKm != null && km >= nextKm) {
-      return 'Girilen kilometre (${TrFormatters.km(km)}), sonraki tarihli kayıttan (${TrFormatters.km(nextKm)}) büyük veya eşit olamaz.';
+      return tr(
+        'Girilen kilometre ({0}), sonraki tarihli kayıttan ({1}) büyük veya eşit olamaz.',
+        <Object?>[TrFormatters.km(km), TrFormatters.km(nextKm)],
+      );
     }
     return null;
   }
@@ -186,10 +193,10 @@ class AppValidators {
   static String? validateLitersInput(String? raw) {
     final double? liters = TrFormatters.parseDecimal(raw);
     if (liters == null) {
-      return 'Alınan yakıt miktarını (litre) giriniz.';
+      return tr('Alınan yakıt miktarını (litre) giriniz.');
     }
     if (liters < 0.5 || liters > 1500.0) {
-      return 'Yakıt miktarı 0,50 L ile 1.500,00 L arasında olmalıdır.';
+      return tr('Miktar 0,50 ile 1.500,00 arasında olmalıdır.');
     }
     return null;
   }
@@ -197,10 +204,10 @@ class AppValidators {
   static String? validateUnitPriceInput(String? raw) {
     final double? price = TrFormatters.parseDecimal(raw);
     if (price == null) {
-      return 'Litre birim fiyatını giriniz.';
+      return tr('Litre birim fiyatını giriniz.');
     }
     if (price < 1.0 || price > 500.0) {
-      return 'Birim fiyat 1,00 ₺ ile 500,00 ₺ arasında olmalıdır.';
+      return tr('Birim fiyat 1,00 ₺ ile 500,00 ₺ arasında olmalıdır.');
     }
     return null;
   }
@@ -208,10 +215,10 @@ class AppValidators {
   static String? validateTotalCostInput(String? raw) {
     final double? total = TrFormatters.parseDecimal(raw);
     if (total == null) {
-      return 'Toplam ödenen tutarı giriniz.';
+      return tr('Toplam ödenen tutarı giriniz.');
     }
     if (total < 1.0 || total > 10000000.0) {
-      return 'Toplam tutar 1,00 ₺ ile 10.000.000,00 ₺ arasında olmalıdır.';
+      return tr('Toplam tutar 1,00 ₺ ile 10.000.000,00 ₺ arasında olmalıdır.');
     }
     return null;
   }
@@ -231,47 +238,64 @@ class AppValidators {
     final List<String> warnings = <String>[];
 
     if (odometerKm == null) {
-      errors.add('Kadran kilometresi zorunludur.');
+      errors.add(tr('Kadran kilometresi zorunludur.'));
     } else {
       if (odometerKm < 0 || odometerKm > 9999999) {
-        errors.add('Kilometre 0 ile 9.999.999 km arasında olmalıdır.');
+        errors.add(tr('Kilometre 0 ile 9.999.999 km arasında olmalıdır.'));
       }
       if (previousKm != null && odometerKm <= previousKm) {
         errors.add(
-          'Girilen kilometre (${TrFormatters.km(odometerKm)}), önceki kayıttan (${TrFormatters.km(previousKm)}) büyük olmalıdır.',
+          tr(
+            'Girilen kilometre ({0}), önceki kayıttan ({1}) büyük olmalıdır.',
+            <Object?>[TrFormatters.km(odometerKm), TrFormatters.km(previousKm)],
+          ),
         );
       }
       if (nextKm != null && odometerKm >= nextKm) {
         errors.add(
-          'Girilen kilometre (${TrFormatters.km(odometerKm)}), sonraki kayıttan (${TrFormatters.km(nextKm)}) küçük olmalıdır.',
+          tr(
+            'Girilen kilometre ({0}), sonraki kayıttan ({1}) küçük olmalıdır.',
+            <Object?>[TrFormatters.km(odometerKm), TrFormatters.km(nextKm)],
+          ),
         );
       }
       if (previousKm != null && odometerKm > previousKm) {
         final int deltaKm = odometerKm - previousKm;
         if (deltaKm > AppConfig.highDistanceWarningThresholdKm) {
           warnings.add(
-            'Son yakıt alımından bu yana ${TrFormatters.km(deltaKm)} gibi yüksek bir fark görünüyor.',
+            tr(
+              'Son yakıt alımından bu yana {0} gibi yüksek bir fark görünüyor.',
+              <Object?>[TrFormatters.km(deltaKm)],
+            ),
           );
         }
       }
     }
 
     if (liters == null || liters < 0.5 || liters > 1500.0) {
-      errors.add('Yakıt miktarı 0,50 L ile 1.500,00 L arasında olmalıdır.');
+      errors.add(tr('Miktar 0,50 ile 1.500,00 arasında olmalıdır.'));
     } else if (vehicleTankCapacityLiters != null &&
         vehicleTankCapacityLiters > 0 &&
         liters > vehicleTankCapacityLiters * 1.15) {
       warnings.add(
-        'Girilen miktar (${TrFormatters.liters(liters)}), aracın tanımlı depo kapasitesini (${TrFormatters.liters(vehicleTankCapacityLiters)}) aşıyor.',
+        tr(
+          'Girilen miktar ({0}), aracın tanımlı depo kapasitesini ({1}) aşıyor.',
+          <Object?>[
+            TrFormatters.liters(liters),
+            TrFormatters.liters(vehicleTankCapacityLiters),
+          ],
+        ),
       );
     }
 
     if (pricePerLiter == null || pricePerLiter < 1.0 || pricePerLiter > 500.0) {
-      errors.add('Birim fiyat 1,00 ₺ ile 500,00 ₺ arasında olmalıdır.');
+      errors.add(tr('Birim fiyat 1,00 ₺ ile 500,00 ₺ arasında olmalıdır.'));
     }
 
     if (totalCost == null || totalCost < 1.0 || totalCost > 10000000.0) {
-      errors.add('Toplam tutar 1,00 ₺ ile 10.000.000,00 ₺ arasında olmalıdır.');
+      errors.add(
+        tr('Toplam tutar 1,00 ₺ ile 10.000.000,00 ₺ arasında olmalıdır.'),
+      );
     }
 
     if (liters != null && pricePerLiter != null && totalCost != null) {
@@ -282,7 +306,13 @@ class AppValidators {
           : 2.0;
       if (diff > tolerance) {
         warnings.add(
-          'Litre × Birim Fiyat çarpımı (${TrFormatters.currency(expectedTotal)}) ile girilen toplam tutar (${TrFormatters.currency(totalCost)}) arasında fark var.',
+          tr(
+            'Litre × Birim Fiyat çarpımı ({0}) ile girilen toplam tutar ({1}) arasında fark var.',
+            <Object?>[
+              TrFormatters.currency(expectedTotal),
+              TrFormatters.currency(totalCost),
+            ],
+          ),
         );
       }
     }

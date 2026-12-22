@@ -1,3 +1,4 @@
+import '../../core/l10n/l10n.dart';
 import '../../core/formatters/tr_formatters.dart';
 import '../entities/expense_and_reminder.dart';
 import '../entities/fuel_entry.dart';
@@ -290,9 +291,11 @@ class FuelAnalysisEngine {
         flags.add(
           FuelAnomalyFlag(
             code: 'stale_photo',
-            title: 'Eski Tarihli Kadran Görüntüsü',
-            detail:
-                'Yüklenen fotoğraf, beyan edilen yakıt tarihinden $days gün önce çekilmiş görünüyor.',
+            title: tr('Eski Tarihli Kadran Görüntüsü'),
+            detail: tr(
+              'Yüklenen fotoğraf, beyan edilen yakıt tarihinden {0} gün önce çekilmiş görünüyor.',
+              <Object?>[days],
+            ),
             severity: AnomalySeverity.critical,
           ),
         );
@@ -306,9 +309,14 @@ class FuelAnalysisEngine {
       flags.add(
         FuelAnomalyFlag(
           code: 'tank_overflow',
-          title: 'Depo Kapasitesi Üzerinde Dolum',
-          detail:
-              'Girilen miktar (${TrFormatters.liters(entry.liters)}), aracın depo kapasitesini (${TrFormatters.liters(vehicleTankCapacityLiters)}) aşıyor.',
+          title: tr('Depo Kapasitesi Üzerinde Dolum'),
+          detail: tr(
+            'Girilen miktar ({0}), aracın depo kapasitesini ({1}) aşıyor.',
+            <Object?>[
+              TrFormatters.liters(entry.liters),
+              TrFormatters.liters(vehicleTankCapacityLiters),
+            ],
+          ),
           severity: AnomalySeverity.critical,
         ),
       );
@@ -322,9 +330,14 @@ class FuelAnalysisEngine {
       flags.add(
         FuelAnomalyFlag(
           code: 'short_distance_high_fill',
-          title: 'Kısa Mesafede Yüksek Dolum',
-          detail:
-              'Önceki alımdan bu yana yalnızca ${TrFormatters.km(distanceDeltaKm)} yapılmasına rağmen ${TrFormatters.liters(entry.liters)} yakıt girildi.',
+          title: tr('Kısa Mesafede Yüksek Dolum'),
+          detail: tr(
+            'Önceki alımdan bu yana yalnızca {0} yapılmasına rağmen {1} yakıt girildi.',
+            <Object?>[
+              TrFormatters.km(distanceDeltaKm),
+              TrFormatters.liters(entry.liters),
+            ],
+          ),
           severity: AnomalySeverity.warning,
         ),
       );
@@ -343,10 +356,16 @@ class FuelAnalysisEngine {
       flags.add(
         FuelAnomalyFlag(
           code: 'consumption_spike',
-          title:
-              'Anormal Yakıt Tüketim Artışı (+%${TrFormatters.decimal(pct, fractionDigits: 0)})',
-          detail:
-              'Normal tüketim (${TrFormatters.consumption(referenceConsumption)}) iken bu periyotta ${TrFormatters.consumption(consumptionPer100Km)} ölçüldü. Uzun rölanti, yakıt kaybı veya motor/sensör bakımı kontrol edilmeli.',
+          title: tr('Anormal Yakıt Tüketim Artışı (+%{0})', <Object?>[
+            TrFormatters.decimal(pct, fractionDigits: 0),
+          ]),
+          detail: tr(
+            'Normal tüketim ({0}) iken bu periyotta {1} ölçüldü. Uzun rölanti, yakıt kaybı veya motor/sensör bakımı kontrol edilmeli.',
+            <Object?>[
+              TrFormatters.consumption(referenceConsumption),
+              TrFormatters.consumption(consumptionPer100Km),
+            ],
+          ),
           severity: pct >= 50
               ? AnomalySeverity.critical
               : AnomalySeverity.warning,

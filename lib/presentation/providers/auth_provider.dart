@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/l10n/l10n.dart';
 import '../../core/config/app_config.dart';
 import '../../data/datasources/local/app_database.dart';
 import '../../data/datasources/local/secure_session_vault.dart';
@@ -123,7 +124,7 @@ class AuthController extends Notifier<AuthState> {
     } catch (_) {
       state = state.copyWith(
         isSubmitting: false,
-        errorMessage: 'Giriş sırasında beklenmeyen bir hata oluştu.',
+        errorMessage: tr('Giriş sırasında beklenmeyen bir hata oluştu.'),
       );
       return false;
     }
@@ -151,7 +152,7 @@ class AuthController extends Notifier<AuthState> {
     } catch (_) {
       state = state.copyWith(
         isSubmitting: false,
-        errorMessage: 'Kayıt işlemi sırasında bir hata oluştu.',
+        errorMessage: tr('Kayıt işlemi sırasında bir hata oluştu.'),
       );
       return null;
     }
@@ -180,7 +181,7 @@ class AuthController extends Notifier<AuthState> {
     } catch (_) {
       state = state.copyWith(
         isSubmitting: false,
-        errorMessage: 'Şifre sıfırlama işlemi tamamlanamadı.',
+        errorMessage: tr('Şifre sıfırlama işlemi tamamlanamadı.'),
       );
       return null;
     }
@@ -209,7 +210,7 @@ class AuthController extends Notifier<AuthState> {
     } catch (_) {
       state = state.copyWith(
         isSubmitting: false,
-        errorMessage: 'Şifre güncellenirken bir hata oluştu.',
+        errorMessage: tr('Şifre güncellenirken bir hata oluştu.'),
       );
       return false;
     }
@@ -237,21 +238,28 @@ final NotifierProvider<AuthController, AuthState> authControllerProvider =
 class ThemeModeNotifier extends Notifier<ThemeMode> {
   static const String _themeKey = 'preferred_theme_mode';
 
+  /// Kayıt okunurken kullanıcı seçim yaptıysa eski değer üzerine yazmaz.
+  bool _userPicked = false;
+
   @override
   ThemeMode build() {
     final SessionVault vault = ref.watch(sessionVaultProvider);
     Future<void>.microtask(() async {
       final String? saved = await vault.read(_themeKey);
+      if (!ref.mounted || _userPicked) return;
       if (saved == 'dark') {
         state = ThemeMode.dark;
       } else if (saved == 'light') {
         state = ThemeMode.light;
+      } else if (saved == 'system') {
+        state = ThemeMode.system;
       }
     });
     return ThemeMode.light;
   }
 
   Future<void> setThemeMode(ThemeMode mode) async {
+    _userPicked = true;
     state = mode;
     final String code = switch (mode) {
       ThemeMode.dark => 'dark',
@@ -260,13 +268,49 @@ class ThemeModeNotifier extends Notifier<ThemeMode> {
     };
     await ref.read(sessionVaultProvider).write(_themeKey, code);
   }
-
-  Future<void> toggleLightDark() async {
-    await setThemeMode(
-      state == ThemeMode.dark ? ThemeMode.light : ThemeMode.dark,
-    );
-  }
 }
 
 final NotifierProvider<ThemeModeNotifier, ThemeMode> themeModeProvider =
     NotifierProvider<ThemeModeNotifier, ThemeMode>(ThemeModeNotifier.new);
+
+/// Kayıtlı dil; yoksa telefonun dili (Türkçe değilse İngilizce).
+class LanguageNotifier extends Notifier<AppLanguage> {
+  static const String _languageKey = 'preferred_language';
+
+  bool _userPicked = false;
+  late Future<void> _loaded;
+
+  /// Kayıtlı seçim okununca tamamlanır; açılış ekranı bunu bekler.
+  Future<void> get loaded => _loaded;
+
+  @override
+  AppLanguage build() {
+    final SessionVault vault = ref.watch(sessionVaultProvider);
+    _loaded = Future<void>.microtask(() => _restore(vault));
+    final Locale device = WidgetsBinding.instance.platformDispatcher.locale;
+    return L10n.current = device.languageCode == 'tr'
+        ? AppLanguage.turkish
+        : AppLanguage.english;
+  }
+
+  Future<void> _restore(SessionVault vault) async {
+    try {
+      final AppLanguage? saved = AppLanguage.fromCode(
+        await vault.read(_languageKey),
+      );
+      if (saved == null || !ref.mounted || _userPicked) return;
+      state = L10n.current = saved;
+    } catch (_) {
+      // Okunamazsa telefonun dili kalır
+    }
+  }
+
+  Future<void> setLanguage(AppLanguage language) async {
+    _userPicked = true;
+    state = L10n.current = language;
+    await ref.read(sessionVaultProvider).write(_languageKey, language.code);
+  }
+}
+
+final NotifierProvider<LanguageNotifier, AppLanguage> languageProvider =
+    NotifierProvider<LanguageNotifier, AppLanguage>(LanguageNotifier.new);

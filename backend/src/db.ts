@@ -129,7 +129,18 @@ export function openDatabase(dbFilePath: string): DatabaseSync {
       db.exec(`ALTER TABLE fuel_entries ADD COLUMN ${name} ${type};`);
     }
   }
+  // V12 göçü: hesap kotası için görsel boyutu (toplam, görselleri okumadan alınır)
+  if (!fuelColumns.some((c) => c.name === 'image_bytes')) {
+    db.exec(`
+      BEGIN;
+      ALTER TABLE fuel_entries ADD COLUMN image_bytes INTEGER NOT NULL DEFAULT 0;
+      UPDATE fuel_entries SET image_bytes = LENGTH(odometer_image_base64) * 3 / 4
+        WHERE odometer_image_base64 IS NOT NULL;
+      COMMIT;
+    `);
+  }
   db.exec(`
+    CREATE INDEX IF NOT EXISTS idx_fuel_entries_owner_image ON fuel_entries(owner_id, image_bytes);
     CREATE INDEX IF NOT EXISTS idx_revoked_tokens_expiry ON revoked_tokens(expires_at);
     CREATE INDEX IF NOT EXISTS idx_service_reminders_vehicle ON service_reminders(vehicle_id);
   `);

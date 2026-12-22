@@ -1,3 +1,4 @@
+import '../../core/l10n/l10n.dart';
 import '../../core/formatters/tr_formatters.dart';
 
 enum ExpenseCategory {
@@ -12,10 +13,19 @@ enum ExpenseCategory {
   washParking('wash_parking', 'Otopark & Yıkama'),
   other('other', 'Diğer Masraf');
 
-  const ExpenseCategory(this.code, this.label);
+  const ExpenseCategory(this.code, this._label);
 
   final String code;
-  final String label;
+  final String _label;
+  String get label => tr(_label);
+
+  /// Hazır başlık her zaman Türkçe saklanır, ekranda seçili dile çevrilir.
+  String storedTitle(String title) {
+    final String clean = title.trim();
+    return clean.isEmpty || clean == label ? _label : clean;
+  }
+
+  String displayTitle(String stored) => stored == _label ? label : stored;
 
   static ExpenseCategory fromCode(String? raw) {
     for (final ExpenseCategory c in ExpenseCategory.values) {
@@ -45,6 +55,7 @@ class VehicleExpense {
   final String ownerId;
   final ExpenseCategory category;
   final String title;
+  String get displayTitle => category.displayTitle(title);
   final double amount;
   final int? odometerKm;
   final String? notes;
@@ -118,13 +129,22 @@ enum ReminderType {
 
   const ReminderType(
     this.code,
-    this.label, {
+    this._label, {
     this.defaultIntervalKm,
     this.defaultIntervalMonths,
   });
 
   final String code;
-  final String label;
+  final String _label;
+  String get label => tr(_label);
+
+  /// Hazır başlık her zaman Türkçe saklanır, ekranda seçili dile çevrilir.
+  String storedTitle(String title) {
+    final String clean = title.trim();
+    return clean.isEmpty || clean == label ? _label : clean;
+  }
+
+  String displayTitle(String stored) => stored == _label ? label : stored;
   final int? defaultIntervalKm;
   final int? defaultIntervalMonths;
 
@@ -150,6 +170,16 @@ class ReminderStatus {
   final String summaryLabel;
   final int? remainingKm;
   final int? remainingDays;
+
+  /// Yalnızca sıralama içindir: km hedefini günle karşılaştırabilmek için
+  /// günde ortalama 40 km varsayılır (yılda ~15.000 km). Ekranda gösterilmez.
+  double get urgencyDays {
+    final double byDate = remainingDays?.toDouble() ?? double.infinity;
+    final double byKm = remainingKm == null
+        ? double.infinity
+        : remainingKm! / 40;
+    return byDate < byKm ? byDate : byKm;
+  }
 }
 
 class ServiceReminder {
@@ -173,6 +203,7 @@ class ServiceReminder {
   final String ownerId;
   final ReminderType type;
   final String title;
+  String get displayTitle => type.displayTitle(title);
   final int? targetKm;
   final DateTime? targetDate;
   final int? intervalKm;
@@ -239,27 +270,27 @@ class ServiceReminder {
     final List<String> parts = <String>[];
     if (remKm != null) {
       if (remKm < 0) {
-        parts.add('${TrFormatters.km(remKm.abs())} gecikti');
+        parts.add(tr('{0} gecikti', <Object?>[TrFormatters.km(remKm.abs())]));
       } else if (remKm == 0) {
-        parts.add('Hedef KM doldu');
+        parts.add(tr('Hedef KM doldu'));
       } else {
-        parts.add('${TrFormatters.km(remKm)} kaldı');
+        parts.add(tr('{0} kaldı', <Object?>[TrFormatters.km(remKm)]));
       }
     }
     if (remDays != null) {
       if (remDays < 0) {
-        parts.add('${remDays.abs()} gün gecikti');
+        parts.add(tr('{0} gün gecikti', <Object?>[remDays.abs()]));
       } else if (remDays == 0) {
-        parts.add('Bugün son gün');
+        parts.add(tr('Bugün son gün'));
       } else {
-        parts.add('$remDays gün kaldı');
+        parts.add(tr('{0} gün kaldı', <Object?>[remDays]));
       }
     }
 
     return ReminderStatus(
       isOverdue: isOverdue,
       isDueSoon: isDueSoon,
-      summaryLabel: parts.isEmpty ? 'Planlandı' : parts.join(' • '),
+      summaryLabel: parts.isEmpty ? tr('Planlandı') : parts.join(' • '),
       remainingKm: remKm,
       remainingDays: remDays,
     );

@@ -42,6 +42,9 @@ Tüm teknik şartnameler [`specs/`](./specs) klasöründedir:
 - [`12-v8-pdf-accounting-and-fleet-report-spec.md`](./specs/12-v8-pdf-accounting-and-fleet-report-spec.md) — Tek Tuşla PDF Muhasebe & Filo Raporu Şartnamesi
 - [`13-v9-driver-mode-and-offline-sync-spec.md`](./specs/13-v9-driver-mode-and-offline-sync-spec.md) — Rol Bazlı Şoför Modu ve Çevrimdışı Senkronizasyon Şartnamesi (taslak)
 - [`14-v10-competitor-parity-edit-notify-migrate-spec.md`](./specs/14-v10-competitor-parity-edit-notify-migrate-spec.md) — Rakip Paritesi: Düzenleme, Hatırlatıcı Bildirimleri, Uygulamalar Arası Geçiş ve V10 Güvenlik Denetimi
+- [`15-v11-interface-redesign-spec.md`](./specs/15-v11-interface-redesign-spec.md) — V11 Arayüz Yenileme: Petrol ve İşaret Sarısı Palet, Sade Metinler
+- [`16-v12-abuse-limits-and-receipt-reading-spec.md`](./specs/16-v12-abuse-limits-and-receipt-reading-spec.md) — V12 Kötüye Kullanım Sınırları ve Fiş Okuma
+- [`17-v13-languages-and-start-screens-spec.md`](./specs/17-v13-languages-and-start-screens-spec.md) — V13 Dil Desteği, Açılış ve Karşılama
 
 ## Çalıştırma ve Testler
 

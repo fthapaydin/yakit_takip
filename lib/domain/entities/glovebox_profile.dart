@@ -1,12 +1,15 @@
+import '../../core/l10n/l10n.dart';
+
 enum TireSeasonType {
   summer('summer', 'Yazlık Lastik'),
   winter('winter', 'Kışlık Lastik'),
   allSeason('all_season', '4 Mevsim Lastik');
 
-  const TireSeasonType(this.code, this.label);
+  const TireSeasonType(this.code, this._label);
 
   final String code;
-  final String label;
+  final String _label;
+  String get label => tr(_label);
 
   static TireSeasonType fromCode(String? raw) {
     for (final TireSeasonType t in TireSeasonType.values) {

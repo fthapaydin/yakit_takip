@@ -1,3 +1,5 @@
+import '../../core/l10n/l10n.dart';
+
 enum FuelType {
   diesel('diesel', 'Motorin', 'L'),
   gasoline('gasoline', 'Benzin', 'L'),
@@ -6,10 +8,11 @@ enum FuelType {
   hybrid('hybrid', 'Hibrit', 'L'),
   electric('electric', 'Elektrik', 'kWh');
 
-  const FuelType(this.code, this.label, this.unitSymbol);
+  const FuelType(this.code, this._label, this.unitSymbol);
 
   final String code;
-  final String label;
+  final String _label;
+  String get label => tr(_label);
   final String unitSymbol;
 
   bool get isDualFuel => this == FuelType.lpgGasoline;

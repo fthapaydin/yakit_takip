@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import '../../core/l10n/l10n.dart';
 import '../../core/formatters/tr_formatters.dart';
 import '../entities/expense_and_reminder.dart';
 import '../entities/fuel_entry.dart';
@@ -115,21 +116,6 @@ class CsvImportParseResult {
 class AnalyticsAndExportService {
   const AnalyticsAndExportService._();
 
-  static const List<String> _shortMonths = <String>[
-    'Oca',
-    'Şub',
-    'Mar',
-    'Nis',
-    'May',
-    'Haz',
-    'Tem',
-    'Ağu',
-    'Eyl',
-    'Eki',
-    'Kas',
-    'Ara',
-  ];
-
   static List<MonthlyCostBucket> buildLast6MonthsBuckets({
     required List<FuelEntry> entries,
     required List<VehicleExpense> expenses,
@@ -163,7 +149,7 @@ class AnalyticsAndExportService {
         MonthlyCostBucket(
           year: y,
           month: m,
-          label: '${_shortMonths[m - 1]} ${y % 100}',
+          label: '${TrFormatters.shortMonth(target)} ${y % 100}',
           fuelCost: fuelSum,
           expenseCost: expSum,
           liters: litersSum,
@@ -182,7 +168,7 @@ class AnalyticsAndExportService {
         points.add(
           ConsumptionTrendPoint(
             dateLabel:
-                '${a.entry.recordedAt.day.toString().padLeft(2, '0')} ${_shortMonths[a.entry.recordedAt.month - 1]}',
+                '${a.entry.recordedAt.day.toString().padLeft(2, '0')} ${TrFormatters.shortMonth(a.entry.recordedAt)}',
             odometerKm: a.entry.odometerKm,
             consumptionPer100Km: a.consumptionPer100Km!,
             unitPrice: a.entry.pricePerLiter,
@@ -258,7 +244,7 @@ class AnalyticsAndExportService {
       final String label =
           (a.entry.driverName != null && a.entry.driverName!.trim().isNotEmpty)
           ? a.entry.driverName!.trim()
-          : 'Şahsi (Kendim)';
+          : tr('Şahsi (Kendim)');
       grouped.putIfAbsent(label, () => <AnalyzedFuelEntry>[]).add(a);
     }
 
@@ -301,7 +287,7 @@ class AnalyticsAndExportService {
   }
 
   /// Türkiye Excel standardına uygun (UTF-8 ve ';' noktalı virgül ayraçlı) CSV raporu üretir.
-  static String buildTurkishCsv({
+  static String buildCsv({
     required Vehicle vehicle,
     required List<AnalyzedFuelEntry> analyzedEntries,
     required List<VehicleExpense> expenses,
@@ -309,8 +295,10 @@ class AnalyticsAndExportService {
     final StringBuffer sb = StringBuffer();
     sb.writeln(
       _csvRow(
-        'Kayıt Türü;Tarih;Plaka;Sürücü;Kadran (km);Yapılan Yol (km);Sürüş Koşulu;UTTS Fişi;Yakıt Alt Türü;Miktar (${vehicle.fuelType.unitSymbol});Birim Fiyat (TL);Toplam Tutar (TL);KDV Hariç Matrah (TL);%20 KDV (TL);Ort. Tüketim (${vehicle.fuelType.unitSymbol}/100km);KM Maliyeti (TL/km);Anomali / Denetim;İstasyon / Kategori;Not'
-            .split(';'),
+        tr(
+          'Kayıt Türü;Tarih;Plaka;Sürücü;Kadran (km);Yapılan Yol (km);Sürüş Koşulu;UTTS Fişi;Yakıt Alt Türü;Miktar ({0});Birim Fiyat (TL);Toplam Tutar (TL);KDV Hariç Matrah (TL);%20 KDV (TL);Ort. Tüketim ({1}/100km);KM Maliyeti (TL/km);Anomali / Denetim;İstasyon / Kategori;Not',
+          <Object?>[vehicle.fuelType.unitSymbol, vehicle.fuelType.unitSymbol],
+        ).split(';'),
       ),
     );
 
@@ -319,30 +307,28 @@ class AnalyticsAndExportService {
       final double netBase = e.totalCost / 1.20;
       final double vat20 = e.totalCost - netBase;
       final String anomalySummary = a.anomalies.isEmpty
-          ? 'Temiz'
+          ? tr('Temiz')
           : a.anomalies.map((FuelAnomalyFlag f) => f.title).join(' | ');
       sb.writeln(
         <String>[
-          'Yakıt Alımı',
-          TrFormatters.dateTime(e.recordedAt),
+          tr('Yakıt Alımı'),
+          _csvDate(e.recordedAt),
           _csvSafe(vehicle.plate),
-          _csvSafe(e.driverName ?? 'Şahsi'),
-          TrFormatters.integer(e.odometerKm),
-          a.distanceDeltaKm != null
-              ? TrFormatters.integer(a.distanceDeltaKm!)
-              : '-',
+          _csvSafe(e.driverName ?? tr('Şahsi')),
+          _csvInteger(e.odometerKm),
+          a.distanceDeltaKm != null ? _csvInteger(a.distanceDeltaKm!) : '-',
           e.drivingCondition.label,
-          e.isUttsVerified ? 'Evet (UTTS)' : 'Hayır',
+          e.isUttsVerified ? tr('Evet (UTTS)') : tr('Hayır'),
           _csvSafe(e.fuelSubTypeLabel ?? vehicle.fuelType.label),
-          TrFormatters.decimal(e.liters),
-          TrFormatters.decimal(e.pricePerLiter),
-          TrFormatters.decimal(e.totalCost),
-          TrFormatters.decimal(netBase),
-          TrFormatters.decimal(vat20),
+          _csvNumber(e.liters),
+          _csvNumber(e.pricePerLiter),
+          _csvNumber(e.totalCost),
+          _csvNumber(netBase),
+          _csvNumber(vat20),
           a.consumptionPer100Km != null
-              ? TrFormatters.decimal(a.consumptionPer100Km!)
+              ? _csvNumber(a.consumptionPer100Km!)
               : '-',
-          a.costPerKm != null ? TrFormatters.decimal(a.costPerKm!) : '-',
+          a.costPerKm != null ? _csvNumber(a.costPerKm!) : '-',
           _csvSafe(anomalySummary),
           _csvSafe(e.stationName ?? ''),
           _csvSafe(e.notes ?? ''),
@@ -354,24 +340,24 @@ class AnalyticsAndExportService {
       // Başlıktaki 19 sütunla hizalı: tutar "Toplam Tutar" (11), kategori 17, not 18
       sb.writeln(
         <String>[
-          'Masraf / Bakım',
-          TrFormatters.dateTime(ex.recordedAt),
+          tr('Masraf / Bakım'),
+          _csvDate(ex.recordedAt),
           _csvSafe(vehicle.plate),
           '-',
-          ex.odometerKm != null ? TrFormatters.integer(ex.odometerKm!) : '-',
+          ex.odometerKm != null ? _csvInteger(ex.odometerKm!) : '-',
           '-',
           '-',
           '-',
           '-',
           '-',
           '-',
-          TrFormatters.decimal(ex.amount),
+          _csvNumber(ex.amount),
           '-',
           '-',
           '-',
           '-',
           '-',
-          _csvSafe('${ex.category.label} - ${ex.title}'),
+          _csvSafe('${ex.category.label} - ${ex.displayTitle}'),
           _csvSafe(ex.notes ?? ''),
         ]._asCsvRow,
       );
@@ -379,6 +365,24 @@ class AnalyticsAndExportService {
 
     return sb.toString();
   }
+
+  // Dosya aynı uygulamaya geri alınabilsin ve tabloda sayı olarak açılsın diye:
+  // Türkçede "01.12.2026", "1.800,00" ve ";"; İngilizcede "2026-12-01",
+  // "1800.00" ve ",".
+  static bool get _english => L10n.current == AppLanguage.english;
+
+  static String _csvDate(DateTime d) {
+    String two(int v) => v.toString().padLeft(2, '0');
+    final String time = '${two(d.hour)}:${two(d.minute)}';
+    return _english
+        ? '${d.year}-${two(d.month)}-${two(d.day)} $time'
+        : '${two(d.day)}.${two(d.month)}.${d.year} $time';
+  }
+
+  static String _csvNumber(double v) =>
+      _english ? v.toStringAsFixed(2) : TrFormatters.decimal(v);
+
+  static String _csvInteger(int v) => _english ? '$v' : TrFormatters.integer(v);
 
   static Future<String> saveExportFile({
     required String fileName,
@@ -653,8 +657,9 @@ class AnalyticsAndExportService {
     return flat;
   }
 
-  static String _csvRow(List<String> cells) =>
-      cells.map((String c) => '"${c.replaceAll('"', '""')}"').join(';');
+  static String _csvRow(List<String> cells) => cells
+      .map((String c) => '"${c.replaceAll('"', '""')}"')
+      .join(_english ? ',' : ';');
 }
 
 extension on List<String> {

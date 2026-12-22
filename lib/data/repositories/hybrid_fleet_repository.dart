@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:sqflite/sqflite.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../core/l10n/l10n.dart';
 import '../../core/config/app_config.dart';
 import '../../core/validators/app_validators.dart';
 import '../../domain/entities/app_user.dart';
@@ -316,20 +317,20 @@ class HybridFleetRepository implements FleetRepository {
     final String cleanPlate = plate.trim().toUpperCase();
 
     if (cleanName.length < 2) {
-      throw const AppException('Araç adı en az 2 karakter olmalıdır.');
+      throw AppException(tr('Araç adı en az 2 karakter olmalıdır.'));
     }
     if (cleanPlate.length < 4) {
-      throw const AppException('Geçerli bir plaka giriniz (örn. 34 ABC 123).');
+      throw AppException(tr('Geçerli bir plaka giriniz (örn. 34 ABC 123).'));
     }
     if (initialKm < 0 || initialKm > 9999999) {
-      throw const AppException(
-        'Başlangıç kilometresi 0 ile 9.999.999 km arasında olmalıdır.',
+      throw AppException(
+        tr('Başlangıç kilometresi 0 ile 9.999.999 km arasında olmalıdır.'),
       );
     }
     if (tankCapacityLiters != null &&
         (tankCapacityLiters < 5 || tankCapacityLiters > 2000)) {
-      throw const AppException(
-        'Depo kapasitesi 5,00 ile 2.000,00 arasında olmalıdır.',
+      throw AppException(
+        tr('Depo kapasitesi 5,00 ile 2.000,00 arasında olmalıdır.'),
       );
     }
 
@@ -388,7 +389,7 @@ class HybridFleetRepository implements FleetRepository {
     final String cleanName = name.trim();
     final String cleanPlate = plate.trim().toUpperCase();
     if (cleanName.length < 2 || cleanPlate.length < 4) {
-      throw const AppException('Araç adı ve plaka bilgisi geçerli olmalıdır.');
+      throw AppException(tr('Araç adı ve plaka bilgisi geçerli olmalıdır.'));
     }
 
     if (config.mode == DataBackendMode.remoteApi) {
@@ -413,8 +414,10 @@ class HybridFleetRepository implements FleetRepository {
     );
     final Object? firstKm = first.isEmpty ? null : first.first['km'];
     if (firstKm is num && initialKm > firstKm) {
-      throw const AppException(
-        'Başlangıç kilometresi ilk yakıt kaydının kilometresinden büyük olamaz.',
+      throw AppException(
+        tr(
+          'Başlangıç kilometresi ilk yakıt kaydının kilometresinden büyük olamaz.',
+        ),
       );
     }
     final int changed = await db.update(
@@ -429,7 +432,7 @@ class HybridFleetRepository implements FleetRepository {
       where: 'id = ? AND owner_id = ?',
       whereArgs: <Object?>[vehicleId, ownerId],
     );
-    if (changed == 0) throw const AppException('Araç bulunamadı.');
+    if (changed == 0) throw AppException(tr('Araç bulunamadı.'));
   }
 
   @override
@@ -499,9 +502,7 @@ class HybridFleetRepository implements FleetRepository {
   }) async {
     final String cleanName = fullName.trim();
     if (cleanName.length < 2 || cleanName.length > 80) {
-      throw const AppException(
-        'Şoför adı 2 ile 80 karakter arasında olmalıdır.',
-      );
+      throw AppException(tr('Şoför adı 2 ile 80 karakter arasında olmalıdır.'));
     }
     final String? cleanPhone = (phone != null && phone.trim().isNotEmpty)
         ? phone.trim()
@@ -991,12 +992,10 @@ class HybridFleetRepository implements FleetRepository {
     String? notes,
     String? receiptImagePath,
   }) async {
-    final String cleanTitle = title.trim().isEmpty
-        ? category.label
-        : title.trim();
+    final String cleanTitle = category.storedTitle(title);
     if (amount < 1.0 || amount > 10000000.0) {
-      throw const AppException(
-        'Masraf tutarı 1,00 ₺ ile 10.000.000,00 ₺ arasında olmalıdır.',
+      throw AppException(
+        tr('Masraf tutarı 1,00 ₺ ile 10.000.000,00 ₺ arasında olmalıdır.'),
       );
     }
     final String? cleanNotes = (notes != null && notes.trim().isNotEmpty)
@@ -1076,16 +1075,14 @@ class HybridFleetRepository implements FleetRepository {
     int? odometerKm,
     String? notes,
   }) async {
-    final String cleanTitle = title.trim().isEmpty
-        ? category.label
-        : title.trim();
+    final String cleanTitle = category.storedTitle(title);
     if (amount < 1.0 || amount > 10000000.0) {
-      throw const AppException(
-        'Masraf tutarı 1,00 ₺ ile 10.000.000,00 ₺ arasında olmalıdır.',
+      throw AppException(
+        tr('Masraf tutarı 1,00 ₺ ile 10.000.000,00 ₺ arasında olmalıdır.'),
       );
     }
     if (recordedAt.isAfter(DateTime.now().add(const Duration(hours: 24)))) {
-      throw const AppException('Masraf tarihi gelecekte olamaz.');
+      throw AppException(tr('Masraf tarihi gelecekte olamaz.'));
     }
     final String? cleanNotes = (notes != null && notes.trim().isNotEmpty)
         ? notes.trim()
@@ -1121,7 +1118,7 @@ class HybridFleetRepository implements FleetRepository {
       where: 'id = ? AND owner_id = ?',
       whereArgs: <Object?>[expenseId, ownerId],
     );
-    if (changed == 0) throw const AppException('Masraf bulunamadı.');
+    if (changed == 0) throw AppException(tr('Masraf bulunamadı.'));
   }
 
   @override
@@ -1192,10 +1189,10 @@ class HybridFleetRepository implements FleetRepository {
     int? intervalMonths,
     String? notes,
   }) async {
-    final String cleanTitle = title.trim().isEmpty ? type.label : title.trim();
+    final String cleanTitle = type.storedTitle(title);
     if (targetKm == null && targetDate == null) {
-      throw const AppException(
-        'En az bir hedef kilometre veya hedef tarih belirlemelisiniz.',
+      throw AppException(
+        tr('En az bir hedef kilometre veya hedef tarih belirlemelisiniz.'),
       );
     }
     final String? cleanNotes = (notes != null && notes.trim().isNotEmpty)

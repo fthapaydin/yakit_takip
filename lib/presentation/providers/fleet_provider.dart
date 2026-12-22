@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/l10n/l10n.dart';
 import '../../data/repositories/hybrid_fleet_repository.dart';
 import '../../data/services/odometer_ocr_service.dart';
 import '../../data/services/reminder_notification_service.dart';
@@ -99,8 +100,21 @@ class FleetState {
         .toList(growable: false);
   }
 
-  List<ServiceReminder> get activeReminders => reminders
-      .where((ServiceReminder r) => !r.isCompleted)
+  /// En acil olan başta. Depo sırası eklenme tarihine göredir; ana ekran ve
+  /// Bakım listesi bunun yerine kalan km/güne bakar.
+  List<ServiceReminder> get activeReminders {
+    final int km = currentVehicleKm;
+    return reminders.where((ServiceReminder r) => !r.isCompleted).toList()
+      ..sort(
+        (ServiceReminder a, ServiceReminder b) => a
+            .evaluate(currentOdometerKm: km)
+            .urgencyDays
+            .compareTo(b.evaluate(currentOdometerKm: km).urgencyDays),
+      );
+  }
+
+  List<ServiceReminder> get completedReminders => reminders
+      .where((ServiceReminder r) => r.isCompleted)
       .toList(growable: false);
 
   FleetState copyWith({
@@ -153,6 +167,12 @@ class FleetController extends Notifier<FleetState> {
     final String? userId = ref.watch(
       authControllerProvider.select((AuthState s) => s.user?.id),
     );
+    // Uyarı metinleri ve kurulu bildirimler dile bağlıdır
+    ref.listen<AppLanguage>(languageProvider, (_, _) async {
+      if (_currentUser == null) return;
+      await refreshAll();
+      unawaited(_syncReminderNotifications());
+    });
     _generation++;
     if (userId == null) {
       return const FleetState();
@@ -280,7 +300,7 @@ class FleetController extends Notifier<FleetState> {
       if (stale()) return;
       state = state.copyWith(
         isLoading: false,
-        errorMessage: 'Veriler yüklenirken bir sorun oluştu.',
+        errorMessage: tr('Veriler yüklenirken bir sorun oluştu.'),
       );
     }
   }
@@ -324,7 +344,7 @@ class FleetController extends Notifier<FleetState> {
     double? tankCapacityLiters,
   }) async {
     final AppUser? user = _currentUser;
-    if (user == null) throw const AppException('Oturum açık değil.');
+    if (user == null) throw AppException(tr('Oturum açık değil.'));
     final Vehicle created = await ref
         .read(fleetRepositoryProvider)
         .createVehicle(
@@ -348,7 +368,7 @@ class FleetController extends Notifier<FleetState> {
     double? tankCapacityLiters,
   }) async {
     final AppUser? user = _currentUser;
-    if (user == null) throw const AppException('Oturum açık değil.');
+    if (user == null) throw AppException(tr('Oturum açık değil.'));
     await ref
         .read(fleetRepositoryProvider)
         .updateVehicle(
@@ -379,7 +399,7 @@ class FleetController extends Notifier<FleetState> {
     String? note,
   }) async {
     final AppUser? user = _currentUser;
-    if (user == null) throw const AppException('Oturum açık değil.');
+    if (user == null) throw AppException(tr('Oturum açık değil.'));
     final Driver created = await ref
         .read(fleetRepositoryProvider)
         .createDriver(
@@ -423,7 +443,7 @@ class FleetController extends Notifier<FleetState> {
     String? odometerImagePath,
   }) async {
     final AppUser? user = _currentUser;
-    if (user == null) throw const AppException('Oturum açık değil.');
+    if (user == null) throw AppException(tr('Oturum açık değil.'));
     await ref
         .read(fleetRepositoryProvider)
         .addFuelEntry(
@@ -468,7 +488,7 @@ class FleetController extends Notifier<FleetState> {
         )) {
       await notifier.showNow(
         id: ReminderNotificationPlanner.stableId(r.id, 'km'),
-        title: r.title,
+        title: r.displayTitle,
         body: ReminderNotificationPlanner.kmBody(r, currentKm),
       );
     }
@@ -494,7 +514,7 @@ class FleetController extends Notifier<FleetState> {
     String? odometerImagePath,
   }) async {
     final AppUser? user = _currentUser;
-    if (user == null) throw const AppException('Oturum açık değil.');
+    if (user == null) throw AppException(tr('Oturum açık değil.'));
     await ref
         .read(fleetRepositoryProvider)
         .updateFuelEntry(
@@ -540,7 +560,7 @@ class FleetController extends Notifier<FleetState> {
     String? receiptImagePath,
   }) async {
     final AppUser? user = _currentUser;
-    if (user == null) throw const AppException('Oturum açık değil.');
+    if (user == null) throw AppException(tr('Oturum açık değil.'));
     await ref
         .read(fleetRepositoryProvider)
         .addExpense(
@@ -568,7 +588,7 @@ class FleetController extends Notifier<FleetState> {
     String? notes,
   }) async {
     final AppUser? user = _currentUser;
-    if (user == null) throw const AppException('Oturum açık değil.');
+    if (user == null) throw AppException(tr('Oturum açık değil.'));
     await ref
         .read(fleetRepositoryProvider)
         .updateExpense(
@@ -604,7 +624,7 @@ class FleetController extends Notifier<FleetState> {
     String? notes,
   }) async {
     final AppUser? user = _currentUser;
-    if (user == null) throw const AppException('Oturum açık değil.');
+    if (user == null) throw AppException(tr('Oturum açık değil.'));
     await ref
         .read(fleetRepositoryProvider)
         .addReminder(
@@ -666,7 +686,7 @@ class FleetController extends Notifier<FleetState> {
     String? partCodesAndNotes,
   }) async {
     final AppUser? user = _currentUser;
-    if (user == null) throw const AppException('Oturum açık değil.');
+    if (user == null) throw AppException(tr('Oturum açık değil.'));
 
     final VehicleGloveboxProfile profile = VehicleGloveboxProfile(
       vehicleId: vehicleId,
@@ -694,12 +714,12 @@ class FleetController extends Notifier<FleetState> {
     required bool allVehicles,
   }) async {
     final AppUser? user = _currentUser;
-    if (user == null) throw const AppException('Oturum açık değil.');
+    if (user == null) throw AppException(tr('Oturum açık değil.'));
     final List<Vehicle> targets = allVehicles
         ? state.vehicles
         : <Vehicle>[if (state.selectedVehicle != null) state.selectedVehicle!];
     if (targets.isEmpty) {
-      throw const AppException('Rapor için önce bir araç ekleyiniz.');
+      throw AppException(tr('Rapor için önce bir araç ekleyiniz.'));
     }
     final FleetRepository repo = ref.read(fleetRepositoryProvider);
     final List<VehicleReportInput> inputs = <VehicleReportInput>[];
@@ -728,15 +748,17 @@ class FleetController extends Notifier<FleetState> {
     final AppUser? user = _currentUser;
     final Vehicle? vehicle = state.selectedVehicle;
     if (user == null || vehicle == null) {
-      throw const AppException('Önce bir araç seçmelisiniz.');
+      throw AppException(tr('Önce bir araç seçmelisiniz.'));
     }
 
     final CsvImportParseResult parsed =
         AnalyticsAndExportService.parseExternalCsvDetailed(rawCsv);
     if (parsed.rows.isEmpty) {
-      throw const AppException(
-        'Geçerli yakıt satırı bulunamadı. Fuelio/Drivvo CSV dosyası veya '
-        'Tarih;KM;Litre;Birim Fiyat;Tutar;İstasyon biçimi desteklenir.',
+      throw AppException(
+        tr(
+          'Geçerli yakıt satırı bulunamadı. Fuelio/Drivvo CSV dosyası veya '
+          'Tarih;KM;Litre;Birim Fiyat;Tutar;İstasyon biçimi desteklenir.',
+        ),
       );
     }
 
@@ -788,7 +810,7 @@ class FleetController extends Notifier<FleetState> {
   /// Kimlikler yeniden üretilir; dosyadaki sahip/fotoğraf alanları yok sayılır.
   Future<ImportReport> restoreBackupJson(String rawJson) async {
     final AppUser? user = _currentUser;
-    if (user == null) throw const AppException('Oturum açık değil.');
+    if (user == null) throw AppException(tr('Oturum açık değil.'));
 
     final BackupPayload backup = BackupPayload.parse(rawJson);
     final FleetRepository repo = ref.read(fleetRepositoryProvider);

@@ -1,12 +1,15 @@
+import '../../core/l10n/l10n.dart';
+
 enum DrivingCondition {
   mixed('mixed', 'Karma'),
   city('city', 'Şehir İçi'),
   highway('highway', 'Uzun Yol');
 
-  const DrivingCondition(this.code, this.label);
+  const DrivingCondition(this.code, this._label);
 
   final String code;
-  final String label;
+  final String _label;
+  String get label => tr(_label);
 
   static DrivingCondition fromCode(String? raw) {
     for (final DrivingCondition c in DrivingCondition.values) {
@@ -88,8 +91,8 @@ class FuelEntry {
 
   String? get fuelSubTypeLabel => switch (fuelSubType) {
     'lpg' => 'LPG',
-    'gasoline' => 'Benzin',
-    'electric' => 'Elektrik',
+    'gasoline' => tr('Benzin'),
+    'electric' => tr('Elektrik'),
     _ => null,
   };
 

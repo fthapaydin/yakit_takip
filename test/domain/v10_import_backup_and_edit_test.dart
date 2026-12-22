@@ -101,7 +101,7 @@ bozuk satır;;;
     );
 
     test('Masraf satırı başlıkla hizalı ve formül enjeksiyonu etkisiz', () {
-      final String csv = AnalyticsAndExportService.buildTurkishCsv(
+      final String csv = AnalyticsAndExportService.buildCsv(
         vehicle: vehicle,
         analyzedEntries: const <AnalyzedFuelEntry>[],
         expenses: <VehicleExpense>[

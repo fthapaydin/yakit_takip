@@ -168,7 +168,7 @@ void main() {
     final List<AnalyzedFuelEntry> analyzed = FuelAnalysisEngine.analyzeEntries(
       entries,
     );
-    final String csv = AnalyticsAndExportService.buildTurkishCsv(
+    final String csv = AnalyticsAndExportService.buildCsv(
       vehicle: vehicle,
       analyzedEntries: analyzed,
       expenses: expenses,

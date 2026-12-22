@@ -1,8 +1,13 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:yakit_takip/core/config/app_config.dart';
 import 'package:yakit_takip/data/datasources/local/app_database.dart';
 import 'package:yakit_takip/data/datasources/local/secure_session_vault.dart';
+import 'package:yakit_takip/data/datasources/remote/remote_api_client.dart';
 import 'package:yakit_takip/data/repositories/hybrid_auth_repository.dart';
 import 'package:yakit_takip/domain/entities/app_user.dart';
 
@@ -71,5 +76,38 @@ void main() {
     expect(signedIn.fullName, 'Fatih Apaydın');
 
     await db.close();
+  });
+
+  test('sunucu modunda şifre değişince yeni jeton saklanır', () async {
+    final InMemorySessionVault vault = InMemorySessionVault();
+    await vault.write('remote_jwt_token', 'eski');
+    String? sentAuth;
+    const AppConfig config = AppConfig(
+      mode: DataBackendMode.remoteApi,
+      apiBaseUrl: 'https://api.test/api/v1',
+    );
+    final HybridAuthRepository repo = HybridAuthRepository(
+      database: AppDatabase(
+        factory: databaseFactoryFfi,
+        customPath: inMemoryDatabasePath,
+      ),
+      sessionVault: vault,
+      config: config,
+      remoteClient: RemoteApiClient(
+        baseUrl: config.apiBaseUrl,
+        httpClient: MockClient((http.Request r) async {
+          sentAuth = r.headers['Authorization'];
+          return http.Response(jsonEncode({'token': 'yeni'}), 200);
+        }),
+      ),
+    );
+
+    await repo.changePassword(
+      userId: 'u',
+      currentPassword: 'Guclu#Sifre94',
+      newPassword: 'Yeni#Sifre88',
+    );
+    expect(sentAuth, 'Bearer eski');
+    expect(await vault.read('remote_jwt_token'), 'yeni');
   });
 }

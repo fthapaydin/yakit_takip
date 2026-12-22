@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Kapalı konumdaki kontak. LoadingScreen aynı boyda başlayıp anahtarı çevirir. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="288dp"
+    android:height="288dp"
+    android:viewportWidth="288"
+    android:viewportHeight="288">
+    <path
+        android:fillColor="#FFC21A"
+        android:pathData="M144,89.55a54.45,54.45 0,1 1,0 108.9a54.45,54.45 0,1 1,0 -108.9z" />
+    <path
+        android:pathData="M144,78L144,63.15M190.67,97.33L201.17,86.83M210,144L224.85,144"
+        android:strokeWidth="9.08"
+        android:strokeColor="#B4D0D5" />
+    <path
+        android:fillColor="#062E37"
+        android:pathData="M139.46,109.35h9.08a4.95,4.95 0,0 1,4.95 4.95v59.4a4.95,4.95 0,0 1,-4.95 4.95h-9.08a4.95,4.95 0,0 1,-4.95 -4.95v-59.4a4.95,4.95 0,0 1,4.95 -4.95z" />
+</vector>

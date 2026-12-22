@@ -26,10 +26,15 @@
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>tr</string>
+		<string>en</string>
+	</array>
 	<key>NSCameraUsageDescription</key>
-	<string>Kadran fotoğrafı çekerek kilometreyi otomatik okumak için kamera erişimi gereklidir.</string>
+	<string>Fişi ve sayacı okumak için. / To read receipts and the odometer.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Paylaşılan kadran ekran görüntülerini seçip yakıt kaydına eklemek için galeri erişimi gereklidir.</string>
+	<string>Fiş veya sayaç fotoğrafı seçmek için. / To choose a receipt or odometer photo.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

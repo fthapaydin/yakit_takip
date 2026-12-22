@@ -3,13 +3,14 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:http/http.dart' as http;
 
+import '../../../core/l10n/l10n.dart';
 import '../../../domain/entities/app_user.dart';
 
 /// Sunucu jetonu reddettiğinde (süresi dolmuş / şifre değişimiyle iptal
 /// edilmiş) fırlatılır; uygulama kullanıcıyı giriş ekranına döndürür.
 class SessionExpiredException extends AppException {
-  const SessionExpiredException()
-    : super('Oturumunuzun süresi doldu. Lütfen tekrar giriş yapın.');
+  SessionExpiredException()
+    : super(tr('Oturumunuzun süresi doldu. Lütfen tekrar giriş yapın.'));
 }
 
 class RemoteApiClient {
@@ -88,7 +89,7 @@ class RemoteApiClient {
       } on FormatException {
         // Vekil sunucu HTML hata sayfası vb. döndürdü
         if (res.statusCode >= 200 && res.statusCode < 300) {
-          throw const AppException('Sunucudan beklenmeyen yanıt alındı.');
+          throw AppException(tr('Sunucudan beklenmeyen yanıt alındı.'));
         }
       }
     }
@@ -97,11 +98,13 @@ class RemoteApiClient {
     }
     if (res.statusCode == 401 && payload['code'] == 'session_expired') {
       sessionExpiredSignal.value++;
-      throw const SessionExpiredException();
+      throw SessionExpiredException();
     }
-    final String err =
-        (payload['error'] as String?) ??
-        'Sunucu isteği başarısız oldu (${res.statusCode}).';
+    final String err = switch (payload['error']) {
+      // Sunucu Türkçe yazar; bilinen iletiler çevrilir
+      final String message => tr(message),
+      _ => tr('Sunucu isteği başarısız oldu ({0}).', <Object?>[res.statusCode]),
+    };
     throw AppException(err);
   }
 }

@@ -1,6 +1,8 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/l10n/l10n.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/validators/app_validators.dart';
@@ -38,299 +40,219 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
         .signIn(email: _emailCtrl.text, password: _passwordCtrl.text);
   }
 
-  void _openBackendModeSheet() {
-    final AppConfig current = ref.read(appConfigProvider);
-    final TextEditingController urlCtrl = TextEditingController(
-      text: current.apiBaseUrl,
-    );
-    DataBackendMode selectedMode = current.mode;
-
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
-      builder: (BuildContext ctx) {
-        return StatefulBuilder(
-          builder: (BuildContext ctx, StateSetter setModalState) {
-            final KontakTokens t = KontakTokens.of(ctx);
-            return Padding(
-              padding: EdgeInsets.only(
-                left: 20,
-                right: 20,
-                top: 20,
-                bottom: MediaQuery.of(ctx).viewInsets.bottom + 24,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[
-                  Text(
-                    'Veri Kaynağı',
-                    style: TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w800,
-                      color: t.ink,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  KontakTrackTabs<DataBackendMode>(
-                    selected: selectedMode,
-                    onChanged: (DataBackendMode m) =>
-                        setModalState(() => selectedMode = m),
-                    options: const <KontakTabOption<DataBackendMode>>[
-                      KontakTabOption<DataBackendMode>(
-                        value: DataBackendMode.localSecure,
-                        label: 'Cihaz Kasası',
-                      ),
-                      KontakTabOption<DataBackendMode>(
-                        value: DataBackendMode.remoteApi,
-                        label: 'Merkezi Sunucu',
-                      ),
-                    ],
-                  ),
-                  if (selectedMode == DataBackendMode.remoteApi) ...<Widget>[
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: urlCtrl,
-                      keyboardType: TextInputType.url,
-                      decoration: const InputDecoration(
-                        labelText: 'API Adresi',
-                        hintText: 'https://api.ornek.com/api/v1',
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 16),
-                  FilledButton(
-                    onPressed: () {
-                      final String url = urlCtrl.text.trim();
-                      if (selectedMode == DataBackendMode.remoteApi) {
-                        final String? err = AppConfig.validateApiBaseUrl(url);
-                        if (err != null) {
-                          ScaffoldMessenger.of(context)
-                              .showSnackBar(SnackBar(content: Text(err)));
-                          return;
-                        }
-                      }
-                      ref
-                          .read(appConfigProvider.notifier)
-                          .updateMode(selectedMode, apiBaseUrl: url);
-                      Navigator.of(ctx).pop();
-                    },
-                    child: const Text('Uygula'),
-                  ),
-                ],
-              ),
-            );
-          },
-        );
-      },
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final AuthState authState = ref.watch(authControllerProvider);
     final AppConfig cfg = ref.watch(appConfigProvider);
     final KontakTokens t = KontakTokens.of(context);
 
-    return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: <Widget>[
-                    Wrap(
-                      alignment: WrapAlignment.spaceBetween,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: <Widget>[
-                        const KontakBrandMark(size: 38, showWordmark: true),
-                        TextButton.icon(
-                          onPressed: _openBackendModeSheet,
-                          icon: const Icon(Icons.shield_outlined, size: 15),
-                          label: Text(
-                            cfg.mode == DataBackendMode.localSecure
-                                ? 'Yerel Kasa'
-                                : 'Bulut API',
-                            style: const TextStyle(fontSize: 12.5),
+    void openAuthPage(Widget page) {
+      ref.read(authControllerProvider.notifier).clearError();
+      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
+    }
+
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        body: Column(
+          children: <Widget>[
+            Container(
+              width: double.infinity,
+              color: t.hero,
+              padding: EdgeInsets.fromLTRB(
+                20,
+                MediaQuery.paddingOf(context).top + 10,
+                20,
+                30,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  if (Navigator.of(context).canPop())
+                    Transform.translate(
+                      offset: const Offset(-12, 0),
+                      child: const BackButton(color: AppColors.onPetrol),
+                    )
+                  else
+                    const SizedBox(height: 34),
+                  const SizedBox(height: 6),
+                  Row(
+                    children: <Widget>[
+                      const KontakBrandMark(size: 58),
+                      const SizedBox(width: 14),
+                      Semantics(
+                        header: true,
+                        child: const Text(
+                          'Kontak',
+                          style: TextStyle(
+                            fontSize: 38,
+                            height: 1.1,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: -1.4,
+                            color: AppColors.onPetrol,
                           ),
                         ),
-                      ],
-                    ),
-                    const SizedBox(height: 28),
-                    Text(
-                      'Hesabınıza Giriş Yapın',
-                      style: TextStyle(
-                        fontSize: 25,
-                        fontWeight: FontWeight.w800,
-                        color: t.ink,
-                        letterSpacing: -0.5,
                       ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      'Yakıt, kadran ve araç gider defteri.',
-                      style: TextStyle(fontSize: 14, color: t.subInk),
-                    ),
-                    const SizedBox(height: 22),
-                    if (authState.errorMessage != null) ...<Widget>[
-                      Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: t.dangerBg,
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Row(
-                          children: <Widget>[
-                            Icon(
-                              Icons.error_outline,
-                              color: t.danger,
-                              size: 18,
-                            ),
-                            const SizedBox(width: 9),
-                            Expanded(
-                              child: Text(
-                                authState.errorMessage!,
-                                style: TextStyle(
-                                  color: t.danger,
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 14),
                     ],
-                    Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: <Widget>[
-                            TextFormField(
-                              controller: _emailCtrl,
-                              keyboardType: TextInputType.emailAddress,
-                              textInputAction: TextInputAction.next,
-                              autocorrect: false,
-                              validator: AppValidators.validateEmail,
-                              decoration: const InputDecoration(
-                                labelText: 'E-posta',
-                                hintText: 'ad@eposta.com',
-                                prefixIcon: Icon(Icons.mail_outline, size: 19),
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            TextFormField(
-                              controller: _passwordCtrl,
-                              obscureText: _obscurePassword,
-                              textInputAction: TextInputAction.done,
-                              onFieldSubmitted: (_) => _submit(),
-                              validator: (String? v) => (v == null || v.isEmpty)
-                                  ? 'Şifrenizi giriniz.'
-                                  : null,
-                              decoration: InputDecoration(
-                                labelText: 'Şifre',
-                                prefixIcon: const Icon(
-                                  Icons.lock_outline,
-                                  size: 19,
-                                ),
-                                suffixIcon: IconButton(
-                                  tooltip: _obscurePassword
-                                      ? 'Şifreyi göster'
-                                      : 'Şifreyi gizle',
-                                  onPressed: () {
-                                    setState(() {
-                                      _obscurePassword = !_obscurePassword;
-                                    });
-                                  },
-                                  icon: Icon(
-                                    _obscurePassword
-                                        ? Icons.visibility_outlined
-                                        : Icons.visibility_off_outlined,
-                                    size: 19,
-                                  ),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Align(
-                              alignment: Alignment.centerRight,
-                              child: TextButton(
-                                onPressed: () {
-                                  ref
-                                      .read(authControllerProvider.notifier)
-                                      .clearError();
-                                  Navigator.of(context).push(
-                                    MaterialPageRoute<void>(
-                                      builder: (_) =>
-                                          const ForgotPasswordScreen(),
-                                    ),
-                                  );
-                                },
-                                child: Text(
-                                  'Şifremi Unuttum',
-                                  style: TextStyle(
-                                    color: t.accent,
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: 13,
-                                  ),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            FilledButton(
-                              onPressed: authState.isSubmitting
-                                  ? null
-                                  : _submit,
-                              child: authState.isSubmitting
-                                  ? const SizedBox(
-                                      width: 20,
-                                      height: 20,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                        color: Colors.white,
-                                      ),
-                                    )
-                                  : const Text('Giriş Yap'),
-                            ),
-                          ],
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 26, 20, 24),
+                child: Form(
+                  key: _formKey,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      if (authState.errorMessage != null) ...<Widget>[
+                        NoticeBar(authState.errorMessage!),
+                        const SizedBox(height: 14),
+                      ],
+                      TextFormField(
+                        controller: _emailCtrl,
+                        keyboardType: TextInputType.emailAddress,
+                        textInputAction: TextInputAction.next,
+                        autocorrect: false,
+                        validator: AppValidators.validateEmail,
+                        decoration: InputDecoration(labelText: tr('E-posta')),
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: _passwordCtrl,
+                        obscureText: _obscurePassword,
+                        textInputAction: TextInputAction.done,
+                        onFieldSubmitted: (_) => _submit(),
+                        validator: (String? v) => (v == null || v.isEmpty)
+                            ? tr('Şifre girin.')
+                            : null,
+                        decoration: InputDecoration(
+                          labelText: tr('Şifre'),
+                          suffixIcon: ObscureToggle(
+                            obscured: _obscurePassword,
+                            onChanged: (bool v) =>
+                                setState(() => _obscurePassword = v),
+                          ),
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 14),
-                    OutlinedButton(
-                      onPressed: authState.isSubmitting
-                          ? null
-                          : () {
-                              ref
-                                  .read(authControllerProvider.notifier)
-                                  .clearError();
-                              Navigator.of(context).push(
-                                MaterialPageRoute<void>(
-                                  builder: (_) => const SignUpScreen(),
-                                ),
-                              );
-                            },
-                      child: const Text('Yeni Hesap Oluştur'),
-                    ),
-                  ],
+                      const SizedBox(height: 18),
+                      BusyButton(
+                        label: tr('Giriş yap'),
+                        busy: authState.isSubmitting,
+                        onPressed: _submit,
+                      ),
+                      const SizedBox(height: 10),
+                      OutlinedButton(
+                        onPressed: authState.isSubmitting
+                            ? null
+                            : () => openAuthPage(const SignUpScreen()),
+                        child: Text(tr('Hesap oluştur')),
+                      ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        children: <Widget>[
+                          TextButton(
+                            onPressed: () =>
+                                openAuthPage(const ForgotPasswordScreen()),
+                            child: Text(tr('Şifremi unuttum')),
+                          ),
+                          TextButton(
+                            onPressed: () => showKontakSheet<void>(
+                              context,
+                              (_) => const _DataSourceSheet(),
+                            ),
+                            child: Text(
+                              cfg.mode == DataBackendMode.localSecure
+                                  ? tr('Kayıtlar: bu cihaz')
+                                  : tr('Kayıtlar: sunucu'),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
-          ),
+          ],
         ),
       ),
     );
   }
+}
+
+class _DataSourceSheet extends ConsumerStatefulWidget {
+  const _DataSourceSheet();
+
+  @override
+  ConsumerState<_DataSourceSheet> createState() => _DataSourceSheetState();
+}
+
+class _DataSourceSheetState extends ConsumerState<_DataSourceSheet> {
+  late final TextEditingController _url;
+  late DataBackendMode _mode;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    final AppConfig cfg = ref.read(appConfigProvider);
+    _mode = cfg.mode;
+    _url = TextEditingController(text: cfg.apiBaseUrl);
+  }
+
+  @override
+  void dispose() {
+    _url.dispose();
+    super.dispose();
+  }
+
+  void _apply() {
+    final String url = _url.text.trim();
+    if (_mode == DataBackendMode.remoteApi) {
+      final String? err = AppConfig.validateApiBaseUrl(url);
+      if (err != null) {
+        setState(() => _error = err);
+        return;
+      }
+    }
+    ref.read(appConfigProvider.notifier).updateMode(_mode, apiBaseUrl: url);
+    Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) => SheetBody(
+    title: tr('Kayıtlar nerede dursun?'),
+    error: _error,
+    submitLabel: tr('Tamam'),
+    onSubmit: _apply,
+    children: <Widget>[
+      KontakTrackTabs<DataBackendMode>(
+        selected: _mode,
+        onChanged: (DataBackendMode m) => setState(() {
+          _mode = m;
+          _error = null;
+        }),
+        options: <KontakTabOption<DataBackendMode>>[
+          KontakTabOption<DataBackendMode>(
+            value: DataBackendMode.localSecure,
+            label: tr('Bu cihaz'),
+          ),
+          KontakTabOption<DataBackendMode>(
+            value: DataBackendMode.remoteApi,
+            label: tr('Sunucu'),
+          ),
+        ],
+      ),
+      if (_mode == DataBackendMode.remoteApi)
+        TextField(
+          controller: _url,
+          keyboardType: TextInputType.url,
+          autocorrect: false,
+          decoration: InputDecoration(labelText: tr('Sunucu adresi')),
+        ),
+    ],
+  );
 }

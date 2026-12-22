@@ -1,10 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/l10n/l10n.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/formatters/tr_formatters.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/validators/app_validators.dart';
 import '../../../domain/entities/app_user.dart';
 import '../../../domain/entities/fleet_overview.dart';
 import '../../../domain/entities/vehicle.dart';
@@ -12,669 +12,334 @@ import '../../providers/auth_provider.dart';
 import '../../providers/fleet_provider.dart';
 import '../../widgets/guarded_actions.dart';
 import '../../widgets/kontak_widgets.dart';
-import '../../widgets/password_policy_checklist.dart';
+import '../../widgets/language_tabs.dart';
+import 'driver_and_password_sheets.dart';
 import 'glovebox_and_passport_screen.dart';
 import 'vehicle_form_sheet.dart';
 
 class FleetManagementView extends ConsumerWidget {
   const FleetManagementView({super.key});
 
-  Future<void> _showAddDriverSheet(BuildContext context, WidgetRef ref) async {
-    final TextEditingController nameCtrl = TextEditingController();
-    final TextEditingController phoneCtrl = TextEditingController();
-    final TextEditingController noteCtrl = TextEditingController();
-    final GlobalKey<FormState> formKey = GlobalKey<FormState>();
-
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
-      builder: (BuildContext ctx) {
-        return Padding(
-          padding: EdgeInsets.only(
-            left: 20,
-            right: 20,
-            top: 20,
-            bottom: MediaQuery.of(ctx).viewInsets.bottom + 24,
-          ),
-          child: Form(
-            key: formKey,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                const Text(
-                  'Sürücü Ekle',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: nameCtrl,
-                  textCapitalization: TextCapitalization.words,
-                  validator: (String? v) => (v == null || v.trim().length < 2)
-                      ? 'Sürücü adını giriniz.'
-                      : null,
-                  decoration: const InputDecoration(labelText: 'Ad Soyad'),
-                ),
-                const SizedBox(height: 10),
-                TextFormField(
-                  controller: phoneCtrl,
-                  keyboardType: TextInputType.phone,
-                  decoration: const InputDecoration(labelText: 'Telefon'),
-                ),
-                const SizedBox(height: 10),
-                TextFormField(
-                  controller: noteCtrl,
-                  decoration: const InputDecoration(labelText: 'Not'),
-                ),
-                const SizedBox(height: 16),
-                FilledButton(
-                  onPressed: () async {
-                    if (!(formKey.currentState?.validate() ?? false)) return;
-                    try {
-                      await ref
-                          .read(fleetControllerProvider.notifier)
-                          .addDriver(
-                            fullName: nameCtrl.text,
-                            phone: phoneCtrl.text,
-                            note: noteCtrl.text,
-                          );
-                      if (ctx.mounted) Navigator.of(ctx).pop();
-                    } on AppException catch (e) {
-                      if (!ctx.mounted) return;
-                      ScaffoldMessenger.of(ctx)
-                          .showSnackBar(SnackBar(content: Text(e.message)));
-                    }
-                  },
-                  child: const Text('Kaydet'),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  Future<void> _showChangePasswordSheet(
-    BuildContext context,
-    WidgetRef ref,
-    String userEmail,
-  ) async {
-    final TextEditingController currentCtrl = TextEditingController();
-    final TextEditingController nextCtrl = TextEditingController();
-    final TextEditingController confirmCtrl = TextEditingController();
-    final GlobalKey<FormState> formKey = GlobalKey<FormState>();
-
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
-      builder: (BuildContext ctx) {
-        return StatefulBuilder(
-          builder: (BuildContext ctx, StateSetter setModalState) {
-            return Padding(
-              padding: EdgeInsets.only(
-                left: 20,
-                right: 20,
-                top: 20,
-                bottom: MediaQuery.of(ctx).viewInsets.bottom + 24,
-              ),
-              child: SingleChildScrollView(
-                child: Form(
-                  key: formKey,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: <Widget>[
-                      const Text(
-                        'Şifre Değiştir',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      TextFormField(
-                        controller: currentCtrl,
-                        obscureText: true,
-                        validator: (String? v) => (v == null || v.isEmpty)
-                            ? 'Mevcut şifrenizi giriniz.'
-                            : null,
-                        decoration: const InputDecoration(
-                          labelText: 'Mevcut Şifre',
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      TextFormField(
-                        controller: nextCtrl,
-                        obscureText: true,
-                        onChanged: (_) => setModalState(() {}),
-                        validator: (String? v) =>
-                            AppValidators.validatePassword(v, email: userEmail),
-                        decoration: const InputDecoration(
-                          labelText: 'Yeni Şifre',
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      PasswordPolicyChecklist(
-                        password: nextCtrl.text,
-                        email: userEmail,
-                      ),
-                      const SizedBox(height: 10),
-                      TextFormField(
-                        controller: confirmCtrl,
-                        obscureText: true,
-                        validator: (String? v) =>
-                            AppValidators.validatePasswordConfirmation(
-                              v,
-                              nextCtrl.text,
-                            ),
-                        decoration: const InputDecoration(
-                          labelText: 'Yeni Şifre Tekrar',
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      FilledButton(
-                        onPressed: () async {
-                          if (!(formKey.currentState?.validate() ?? false)) {
-                            return;
-                          }
-                          final bool ok = await ref
-                              .read(authControllerProvider.notifier)
-                              .changePassword(
-                                currentPassword: currentCtrl.text,
-                                newPassword: nextCtrl.text,
-                              );
-                          if (!ctx.mounted) return;
-                          if (ok) {
-                            Navigator.of(ctx).pop();
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text('Şifreniz güncellendi.'),
-                              ),
-                            );
-                          } else {
-                            final String err =
-                                ref.read(authControllerProvider).errorMessage ??
-                                'Şifre güncellenemedi.';
-                            ScaffoldMessenger.of(ctx)
-                                .showSnackBar(SnackBar(content: Text(err)));
-                          }
-                        },
-                        child: const Text('Güncelle'),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            );
-          },
-        );
-      },
-    );
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final FleetState fleet = ref.watch(fleetControllerProvider);
-    final AuthState auth = ref.watch(authControllerProvider);
+    final AppUser? user = ref.watch(
+      authControllerProvider.select((AuthState s) => s.user),
+    );
     final AppConfig cfg = ref.watch(appConfigProvider);
     final ThemeMode themeMode = ref.watch(themeModeProvider);
     final KontakTokens t = KontakTokens.of(context);
-    final AppUser? user = auth.user;
+    final Vehicle? selected = fleet.selectedVehicle;
+    final int? tireKm = fleet.gloveboxProfile?.drivenKmOnCurrentTires(
+      fleet.currentVehicleKm,
+    );
+
+    void open(Widget screen) =>
+        Navigator.of(context)
+            .push(MaterialPageRoute<void>(builder: (_) => screen));
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(18, 10, 18, 32),
+      padding: const EdgeInsets.only(bottom: 28),
       children: <Widget>[
-        if (fleet.vehicles.length > 1) ...<Widget>[
-          Container(
-            margin: const EdgeInsets.only(bottom: 14),
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: AppColors.slateDark,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Row(
-              children: <Widget>[
-                const Icon(
-                  Icons.hub_outlined,
-                  color: AppColors.fuelAmber,
-                  size: 22,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Text(
-                        '${fleet.vehicles.length} Araçlık Filo',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        '${TrFormatters.km(fleet.fleetOverview.totalFleetDistanceKm)} • ${TrFormatters.currency(fleet.fleetOverview.grandTotalFleetCost)}',
-                        style: const TextStyle(
-                          color: Colors.white70,
-                          fontSize: 12,
-                          fontFeatures: AppTheme.tabularNums,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        Section(
+          title: tr('Araçlar'),
+          action: fleet.vehicles.isEmpty
+              ? null
+              : (tr('Araç ekle'), () => showAddVehicleSheet(context)),
           children: <Widget>[
-            Text(
-              'Araçlarım (${fleet.vehicles.length})',
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w800,
-                color: t.ink,
-              ),
-            ),
-            TextButton.icon(
-              onPressed: () => showAddVehicleSheet(context),
-              icon: const Icon(Icons.add, size: 17),
-              label: const Text('Araç Ekle'),
-            ),
+            if (fleet.vehicles.isEmpty)
+              LedgerRow(
+                label: tr('Araç ekle'),
+                onTap: () => showAddVehicleSheet(context),
+              )
+            else
+              for (final Vehicle v in fleet.vehicles)
+                _VehicleRow(
+                  vehicle: v,
+                  metric: fleet.fleetOverview.metricForVehicle(v.id),
+                  selected: fleet.vehicles.length > 1 && v.id == selected?.id,
+                ),
           ],
         ),
-        const SizedBox(height: 6),
-        if (fleet.vehicles.isEmpty)
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: OutlinedButton.icon(
-                onPressed: () => showAddVehicleSheet(context),
-                icon: const Icon(Icons.directions_car_outlined, size: 18),
-                label: const Text('İlk Aracı Tanımla'),
-              ),
-            ),
-          )
-        else
-          ...fleet.vehicles.map((Vehicle v) {
-            final bool selected = v.id == fleet.selectedVehicle?.id;
-            final VehicleFleetMetric? m = fleet.fleetOverview.metricForVehicle(
-              v.id,
-            );
-            final int liveKm = m?.latestOdometerKm ?? v.initialKm;
-            final String subText = <String>[
-              v.fuelType.label,
-              TrFormatters.km(liveKm),
-              if (m != null && m.averageConsumptionPer100Km != null)
-                '${TrFormatters.decimal(m.averageConsumptionPer100Km!)} ${v.fuelType.unitSymbol}/100',
-            ].join(' • ');
-
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Card(
-                child: ListTile(
-                  onTap: () => ref
-                      .read(fleetControllerProvider.notifier)
-                      .selectVehicle(v.id),
-                  leading: CircleAvatar(
-                    backgroundColor: selected ? t.accent : t.muted,
-                    foregroundColor: selected ? Colors.white : t.ink,
-                    child: const Icon(Icons.directions_car_outlined, size: 19),
-                  ),
-                  title: Text(
-                    '${v.name} (${v.plate})',
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 14,
-                    ),
-                  ),
-                  subtitle: Text(
-                    // "6,10 L/100" gibi birimler satır sonunda bölünmesin:
-                    // sayı–birim arası bölünmez boşluk, "/" sonrası word joiner.
-                    subText
-                        .replaceAll(' L/', '\u00A0L/')
-                        .replaceAll('/', '/\u2060'),
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontFeatures: AppTheme.tabularNums,
-                    ),
-                  ),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      IconButton(
-                        tooltip: 'Aracı düzenle',
-                        icon: Icon(
-                          Icons.edit_outlined,
-                          color: t.hintInk,
-                          size: 19,
-                        ),
-                        onPressed: () =>
-                            showVehicleFormSheet(context, existing: v),
-                      ),
-                      IconButton(
-                        tooltip: 'Aracı sil',
-                        icon: Icon(
-                          Icons.delete_outline,
-                          color: t.hintInk,
-                          size: 19,
-                        ),
-                        onPressed: () async {
-                          final bool confirm = await confirmDestructive(
-                            context,
-                            title: 'Aracı Sil',
-                            message:
-                                '${v.name} (${v.plate}) ile birlikte tüm yakıt, masraf ve hatırlatıcı kayıtları kalıcı olarak silinecek. Bu işlem geri alınamaz.',
-                            confirmLabel: 'Aracı ve Kayıtlarını Sil',
-                          );
-                          if (!confirm || !context.mounted) return;
-                          await runGuarded(
-                            context,
-                            () => ref
-                                .read(fleetControllerProvider.notifier)
-                                .removeVehicle(v.id),
-                            successMessage: 'Araç silindi.',
-                          );
-                        },
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            );
-          }),
-
-        if (fleet.selectedVehicle != null) ...<Widget>[
-          const SizedBox(height: 14),
-          Text(
-            'Araç Sicili',
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w800,
-              color: t.ink,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Card(
-            child: Column(
-              children: <Widget>[
-                ListTile(
-                  onTap: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => DigitalGloveboxScreen(
-                          vehicle: fleet.selectedVehicle!,
-                        ),
-                      ),
-                    );
-                  },
-                  leading: CircleAvatar(
-                    backgroundColor: t.accentBg,
-                    foregroundColor: t.accent,
-                    child: const Icon(Icons.folder_special_outlined, size: 19),
-                  ),
-                  title: const Text(
-                    'Dijital Torpido & Lastik KM',
-                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
-                  ),
-                  subtitle: Text(
-                    fleet.gloveboxProfile?.drivenKmOnCurrentTires(
-                              fleet.currentVehicleKm,
-                            ) !=
-                            null
-                        ? '${fleet.gloveboxProfile!.activeTireSeason.label}: ${TrFormatters.km(fleet.gloveboxProfile!.drivenKmOnCurrentTires(fleet.currentVehicleKm)!)}'
-                        : 'Yağ kodu, lastik sayacı, poliçe & çekici',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontFeatures: AppTheme.tabularNums,
-                    ),
-                  ),
-                  trailing: const Icon(Icons.chevron_right, size: 19),
-                ),
-                const Divider(),
-                ListTile(
-                  onTap: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => VerifiedResalePassportScreen(
-                          vehicle: fleet.selectedVehicle!,
-                        ),
-                      ),
-                    );
-                  },
-                  leading: CircleAvatar(
-                    backgroundColor: t.positiveBg,
-                    foregroundColor: t.positive,
-                    child: const Icon(Icons.verified_outlined, size: 19),
-                  ),
-                  title: const Text(
-                    'Doğrulanmış KM Karnesi',
-                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
-                  ),
-                  subtitle: const Text(
-                    'Satış ve denetim için resmi araç özeti',
-                    style: TextStyle(fontSize: 12),
-                  ),
-                  trailing: const Icon(Icons.chevron_right, size: 19),
-                ),
-              ],
-            ),
-          ),
-        ],
-
-        const SizedBox(height: 16),
-
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: <Widget>[
-            Text(
-              'Sürücüler',
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w800,
-                color: t.ink,
-              ),
-            ),
-            TextButton.icon(
-              onPressed: () => _showAddDriverSheet(context, ref),
-              icon: const Icon(Icons.person_add_alt_1_outlined, size: 17),
-              label: const Text('Ekle'),
-            ),
-          ],
-        ),
-        const SizedBox(height: 4),
-        if (fleet.drivers.isEmpty)
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Text(
-                'Ek sürücü tanımlanmadı.',
-                style: TextStyle(fontSize: 12.5, color: t.subInk),
-              ),
-            ),
-          )
-        else
-          ...fleet.drivers.map(
-            (Driver d) => Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Card(
-                child: ListTile(
-                  leading: CircleAvatar(
-                    backgroundColor: t.muted,
-                    foregroundColor: t.ink,
-                    child: const Icon(Icons.badge_outlined, size: 18),
-                  ),
-                  title: Text(
-                    d.fullName,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 14,
-                    ),
-                  ),
-                  subtitle: (d.phone != null || d.note != null)
-                      ? Text(
-                          <String>[
-                            if (d.phone != null) d.phone!,
-                            if (d.note != null) d.note!,
-                          ].join(' • '),
-                          style: const TextStyle(fontSize: 12),
-                        )
-                      : null,
-                  trailing: IconButton(
-                    tooltip: 'Şoförü sil',
-                    icon: Icon(
-                      Icons.delete_outline,
-                      size: 19,
-                      color: t.hintInk,
-                    ),
-                    onPressed: () async {
-                      final bool confirm = await confirmDestructive(
-                        context,
-                        title: 'Şoförü Sil',
-                        message:
-                            '${d.fullName} silinsin mi? Geçmiş yakıt kayıtları korunur, yalnızca şoför ataması kaldırılır.',
-                      );
-                      if (!confirm || !context.mounted) return;
-                      await runGuarded(
-                        context,
-                        () => ref
-                            .read(fleetControllerProvider.notifier)
-                            .removeDriver(d.id),
-                      );
-                    },
-                  ),
-                ),
-              ),
-            ),
-          ),
-
-        const SizedBox(height: 18),
-
-        Text(
-          'Hesap',
-          style: TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w800,
-            color: t.ink,
-          ),
-        ),
-        const SizedBox(height: 8),
-        Card(
-          child: Column(
+        if (selected != null)
+          Section(
+            title: fleet.vehicles.length > 1
+                ? TrFormatters.plate(selected.plate)
+                : tr('Araç bilgileri'),
             children: <Widget>[
-              if (user != null)
-                ListTile(
-                  leading: const KontakBrandMark(size: 36),
-                  title: Text(
-                    user.fullName,
-                    style: const TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                  subtitle: Text(user.email),
-                ),
-              const Divider(),
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 12,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: <Widget>[
-                    const Text(
-                      'Görünüm',
-                      style: TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    KontakTrackTabs<ThemeMode>(
-                      selected: themeMode,
-                      onChanged: (ThemeMode m) =>
-                          ref.read(themeModeProvider.notifier).setThemeMode(m),
-                      options: const <KontakTabOption<ThemeMode>>[
-                        KontakTabOption<ThemeMode>(
-                          value: ThemeMode.light,
-                          label: 'Açık',
-                        ),
-                        KontakTabOption<ThemeMode>(
-                          value: ThemeMode.dark,
-                          label: 'Koyu',
-                        ),
-                        KontakTabOption<ThemeMode>(
-                          value: ThemeMode.system,
-                          label: 'Sistem',
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
+              LedgerRow(
+                label: tr('Torpido'),
+                note: tireKm == null
+                    ? null
+                    : '${fleet.gloveboxProfile!.activeTireSeason.label}, '
+                          '${TrFormatters.km(tireKm)}',
+                onTap: () => open(DigitalGloveboxScreen(vehicle: selected)),
               ),
-              const Divider(),
-              ListTile(
-                leading: const Icon(Icons.shield_outlined, size: 19),
-                title: const Text(
-                  'Veri Kasası',
-                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-                ),
-                subtitle: Text(
-                  cfg.mode == DataBackendMode.localSecure
-                      ? 'Cihaz Donanım Kasası (Keychain / Keystore)'
-                      : 'Merkezi Sunucu (${cfg.apiBaseUrl})',
-                  style: const TextStyle(fontSize: 12),
-                ),
+              LedgerRow(
+                label: tr('Km karnesi'),
+                onTap: () =>
+                    open(VerifiedResalePassportScreen(vehicle: selected)),
               ),
-              if (user != null) ...<Widget>[
-                const Divider(),
-                ListTile(
-                  onTap: () =>
-                      _showChangePasswordSheet(context, ref, user.email),
-                  leading: const Icon(Icons.lock_reset, size: 19),
-                  title: const Text(
-                    'Şifre Değiştir',
-                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+            ],
+          ),
+        Section(
+          title: tr('Sürücüler'),
+          action: fleet.drivers.isEmpty
+              ? null
+              : (tr('Sürücü ekle'), () => showDriverFormSheet(context)),
+          children: <Widget>[
+            if (fleet.drivers.isEmpty)
+              LedgerRow(
+                label: tr('Sürücü ekle'),
+                onTap: () => showDriverFormSheet(context),
+              )
+            else
+              for (final Driver d in fleet.drivers) _DriverRow(driver: d),
+          ],
+        ),
+        Section(
+          title: tr('Görünüm'),
+          children: <Widget>[
+            Padding(
+              padding: const EdgeInsets.all(kPageInset),
+              child: KontakTrackTabs<ThemeMode>(
+                selected: themeMode,
+                onChanged: (ThemeMode m) =>
+                    ref.read(themeModeProvider.notifier).setThemeMode(m),
+                options: <KontakTabOption<ThemeMode>>[
+                  KontakTabOption<ThemeMode>(
+                    value: ThemeMode.light,
+                    label: tr('Açık'),
                   ),
-                  trailing: const Icon(Icons.chevron_right, size: 19),
-                ),
-              ],
-              const Divider(),
-              ListTile(
+                  KontakTabOption<ThemeMode>(
+                    value: ThemeMode.dark,
+                    label: tr('Koyu'),
+                  ),
+                  KontakTabOption<ThemeMode>(
+                    value: ThemeMode.system,
+                    label: tr('Sistem'),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        Section(
+          title: tr('Dil'),
+          children: const <Widget>[
+            Padding(padding: EdgeInsets.all(kPageInset), child: LanguageTabs()),
+          ],
+        ),
+        if (user != null)
+          Section(
+            title: tr('Hesap'),
+            children: <Widget>[
+              LedgerRow(label: user.fullName, note: user.email),
+              LedgerRow(
+                label: tr('Kayıtlar'),
+                value: cfg.mode == DataBackendMode.localSecure
+                    ? tr('Bu cihazda')
+                    : (Uri.tryParse(cfg.apiBaseUrl)?.host ?? cfg.apiBaseUrl),
+              ),
+              LedgerRow(
+                label: tr('Şifre değiştir'),
                 onTap: () async {
-                  final bool confirm = await confirmDestructive(
+                  final ScaffoldMessengerState m = ScaffoldMessenger.of(
                     context,
-                    title: 'Çıkış Yap',
-                    message: 'Bu cihazdaki oturumunuz kapatılacak.',
-                    confirmLabel: 'Çıkış Yap',
                   );
-                  if (!confirm || !context.mounted) return;
+                  if (await showChangePasswordSheet(
+                    context,
+                    email: user.email,
+                  )) {
+                    m.showSnackBar(
+                      SnackBar(content: Text(tr('Şifre değiştirildi.'))),
+                    );
+                  }
+                },
+              ),
+              InkWell(
+                onTap: () async {
+                  final bool ok = await confirmDestructive(
+                    context,
+                    title: tr('Çıkış yapılsın mı?'),
+                    message: tr('Kayıtlarınız silinmez.'),
+                    confirmLabel: tr('Çıkış yap'),
+                  );
+                  if (!ok || !context.mounted) return;
                   await runGuarded(
                     context,
                     () => ref.read(authControllerProvider.notifier).signOut(),
                   );
                 },
-                leading: Icon(Icons.logout, size: 19, color: t.danger),
-                title: Text(
-                  'Çıkış Yap',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: t.danger,
-                  ),
-                ),
+                child: LedgerRow(label: tr('Çıkış yap'), labelColor: t.danger),
               ),
             ],
+          ),
+      ],
+    );
+  }
+}
+
+class _VehicleRow extends ConsumerWidget {
+  const _VehicleRow({
+    required this.vehicle,
+    required this.metric,
+    required this.selected,
+  });
+
+  final Vehicle vehicle;
+  final VehicleFleetMetric? metric;
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final KontakTokens t = KontakTokens.of(context);
+    final Vehicle v = vehicle;
+    final double? cons = metric?.averageConsumptionPer100Km;
+
+    return Semantics(
+      selected: selected,
+      child: InkWell(
+        onTap: () =>
+            ref.read(fleetControllerProvider.notifier).selectVehicle(v.id),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(kPageInset, 12, 6, 12),
+          child: Row(
+            children: <Widget>[
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Row(
+                      children: <Widget>[
+                        PlateBadge(v.plate),
+                        const SizedBox(width: 10),
+                        Flexible(
+                          child: Text(
+                            v.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                              color: t.ink,
+                            ),
+                          ),
+                        ),
+                        if (selected)
+                          Padding(
+                            padding: const EdgeInsets.only(left: 6),
+                            child: Icon(
+                              Icons.check,
+                              size: 18,
+                              color: t.accent,
+                              semanticLabel: tr('Seçili araç'),
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      <String>[
+                        v.fuelType.label,
+                        TrFormatters.km(
+                          metric?.latestOdometerKm ?? v.initialKm,
+                        ),
+                        if (cons != null)
+                          TrFormatters.per100(
+                            cons,
+                            unit: v.fuelType.unitSymbol,
+                          ),
+                      ].join(', '),
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: t.subInk,
+                        fontFeatures: AppTheme.tabularNums,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              PopupMenuButton<bool>(
+                tooltip: tr('Araç işlemleri'),
+                icon: Icon(Icons.more_vert, color: t.subInk),
+                onSelected: (bool edit) => edit
+                    ? showVehicleFormSheet(context, existing: v)
+                    : _delete(context, ref),
+                itemBuilder: (_) => <PopupMenuEntry<bool>>[
+                  PopupMenuItem<bool>(value: true, child: Text(tr('Düzenle'))),
+                  PopupMenuItem<bool>(
+                    value: false,
+                    child: Text(tr('Sil'), style: TextStyle(color: t.danger)),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _delete(BuildContext context, WidgetRef ref) async {
+    final bool ok = await confirmDestructive(
+      context,
+      title: tr('{0} silinsin mi?', <Object?>[
+        TrFormatters.plate(vehicle.plate),
+      ]),
+      message: tr(
+        'Aracın tüm yakıt, gider ve hatırlatıcı kayıtları da silinir. '
+        'Geri alınamaz.',
+      ),
+      confirmLabel: tr('Aracı sil'),
+    );
+    if (!ok || !context.mounted) return;
+    await runGuarded(
+      context,
+      () =>
+          ref.read(fleetControllerProvider.notifier).removeVehicle(vehicle.id),
+      successMessage: tr('Araç silindi.'),
+    );
+  }
+}
+
+class _DriverRow extends ConsumerWidget {
+  const _DriverRow({required this.driver});
+
+  final Driver driver;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final String note = <String>[
+      if ((driver.phone ?? '').trim().isNotEmpty) driver.phone!.trim(),
+      if ((driver.note ?? '').trim().isNotEmpty) driver.note!.trim(),
+    ].join(', ');
+    return Row(
+      children: <Widget>[
+        Expanded(
+          child: LedgerRow(
+            label: driver.fullName,
+            note: note.isEmpty ? null : note,
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.only(right: 10),
+          child: DangerTextButton(
+            label: tr('Sil'),
+            onPressed: () async {
+              final bool ok = await confirmDestructive(
+                context,
+                title: tr('{0} silinsin mi?', <Object?>[driver.fullName]),
+                message: tr('Yakıt kayıtları kalır, sürücü adı kaldırılır.'),
+              );
+              if (!ok || !context.mounted) return;
+              await runGuarded(
+                context,
+                () => ref
+                    .read(fleetControllerProvider.notifier)
+                    .removeDriver(driver.id),
+              );
+            },
           ),
         ),
       ],
