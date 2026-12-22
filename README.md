@@ -6,7 +6,8 @@ Araçların yakıt alımlarını, kadran (kilometre sayacı) ekran görüntüler
 
 - **Yalnızca Mobil (Android & iOS):** Flutter ile sadece `android` ve `ios` hedefleri için optimize edilmiştir.
 - **Türkiye (`tr_TR`) Rakam ve Para Standardı:** Binlik nokta, ondalık virgül (`1.000.000,00 ₺`, `143.050 km`, `48,50 L`) ve yazarken canlı binlik/virgül formatlama.
-- **Kadran & Yakıt Fişi Cihaz İçi OCR + Elle Giriş:** Google ML Kit ile kadran ekran görüntüsünden kilometreyi, yakıt fişinden ise **Litre, Birim Fiyat ve Toplam Tutar (₺)** değerlerini çevrimdışı okur; tek dokunuşla seçmeye, sonradan **düzenlemeye (Edit)** veya doğrudan elle girmeye olanak tanır.
+- **Maskeli & Blurlu Fiş / Fatura / Kadran OCR + Bozuk Fiş Çarpım Motoru:** Google ML Kit ve arka plan `Isolate` görsel işleme motoru (`SecureReceiptImageProcessor`) ile sadece fiş/fatura/kadran bölgesini net bırakır; dış alanları ve fiş üzerindeki hassas satırları (**Kredi Kartı PAN, POS onay kodu, VKN/TCKN, müşteri adresi**) güçlü biçimde blurlayarak maskeler ve **EXIF GPS meta verilerini tamamen temizleyerek** kaydeder. Fiş yıpranmış veya toplam satırı bozuksa **`Toplam Tutar = Alınan Litre × Litre Fiyatı`** çarpımını ve **aradaki mesafeyi** otomatik hesaplar; ikincil alanları kapalı tutar.
+- **Çoklu Araç & Filo Takip Panosu (`Tüm Filo`):** Tek sorgulu SQL optimizasyonuyla birden fazla aracın (şahsi çoklu araç veya ticari filo) toplam mesafesini, toplam yakıt/gider harcamasını, araç bazlı son kilometre ve `L/100 km` tüketimini, plaka/sürücü aramasını ve tek dokunuşla seçili araca yakıt ekleme akışını sunar.
 - **Çift Yakıt (`LPG + Benzin`), Hibrit ve Elektrik (`kWh`) Desteği:** Türkiye'de yaygın çift yakıtlı araçlarda LPG ve Benzin dolumlarını ayrı ayrı işleyip toplam maliyeti birleşik hesaplar.
 - **Türkiye Araç Masraf Defteri & Bakım / Yasal Hatırlatıcılar:** **TÜVTÜRK Muayene**, **MTV**, **Trafik Sigortası**, **Kasko**, **Periyodik Yağ Bakımı**, **Lastik** ve **HGS/Otoyol** şablonları; ana ekranda bakıma kalan KM / muayeneye kalan gün uyarısı ve yakıt + masraf dahil gerçek `₺/km` toplam sahip olma maliyeti (TCO).
 - **Analiz Grafikleri & 3 Modlu Yol/Depo Hesaplayıcı:** Son 6 ay yakıt/masraf çubuk grafiği, `L/100 km` tüketim trend eğrisi, **En Ekonomik İstasyon** ve **Şoför Performans** sıralamaları; kişi başı ücret paylaşımlı yolculuk hesaplayıcı, bütçe-menzil hesaplayıcı ve kalan depo doluluk kaydırıcısı.
@@ -33,6 +34,7 @@ Tüm teknik şartnameler [`specs/`](./specs) klasöründedir:
 - [`07-v3-smart-fraud-utts-and-regional-prices-spec.md`](./specs/07-v3-smart-fraud-utts-and-regional-prices-spec.md) — Yedek Depo, Suistimal Dedektörü, UTTS & Fiyat API Şartnamesi
 - [`08-v4-digital-glovebox-and-verified-resale-report-spec.md`](./specs/08-v4-digital-glovebox-and-verified-resale-report-spec.md) — Dijital Torpido & Ekspertiz Karnesi Şartnamesi
 - [`09-kontak-brand-and-ui-redesign-spec.md`](./specs/09-kontak-brand-and-ui-redesign-spec.md) — "Kontak" Marka Kimliği ve Yalın UI Yeniden Tasarım Şartnamesi
+- [`10-v6-adaptive-icon-masked-receipt-ocr-and-fleet-dashboard-spec.md`](./specs/10-v6-adaptive-icon-masked-receipt-ocr-and-fleet-dashboard-spec.md) — Yuvarlak Adaptive İkon, Blurlu/Maskeli Fiş-Fatura OCR ve Çoklu Araç Filo Takip Şartnamesi
 
 ## Çalıştırma ve Testler
 
