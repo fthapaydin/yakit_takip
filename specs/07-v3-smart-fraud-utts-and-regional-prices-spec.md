@@ -50,5 +50,5 @@ Türkiye'de EPDK doğrudan son kullanıcı mobil uygulamaları için açık/ücr
    - Sunucu tarafında `COLLECTAPI_KEY` ortam değişkeni tanımlandığında doğrudan **CollectAPI (`https://api.collectapi.com/gasPrice/turkeyGasoline`, `turkeyDiesel`, `turkeyLpg`)** servisinden il/ilçe bazlı güncel dağıtıcı fiyatlarını çeker, 6 saat süreyle önbelleğe (cache) alır ve API anahtarını mobil istemcide asla ifşa etmez.
 2. **Katman 2 — Kullanıcıların Kendi Girdiği İstasyon Kayıtları (Kitle Kaynaklı Gerçek Pompa Fiyatı):**
    - Uygulamada yakıt kaydı girilirken yazılan istasyon ve birim fiyatlar yerel istasyon fiyat listesini anında günceller.
-3. **Katman 3 — Çevrimdışı Türkiye Büyükşehir & Dağıtıcı Karşılaştırma Referans Motoru:**
+3. **~~Katman 3 — Çevrimdışı Türkiye Büyükşehir & Dağıtıcı Karşılaştırma Referans Motoru~~ (V7'de kaldırıldı — uydurma fiyat üretiyordu; bkz. [`11`](./11-v7-nearby-prices-and-security-hardening-spec.md) §1.4):**
    - API anahtarı henüz girilmemişken bile seçilen şehir için büyük dağıtıcıların (TP, Aytemiz, Lukoil, Petrol Ofisi, Opet, Shell) fiyat makasını ve **"En ucuz istasyondan 1 depo (55 L) alımda kaç ₺ tasarruf edileceğini"** gösterir; ayarlardan CollectAPI anahtarı veya Backend adresi girildiğinde canlı veriye geçer.

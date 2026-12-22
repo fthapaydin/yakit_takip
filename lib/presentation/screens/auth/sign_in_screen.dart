@@ -33,16 +33,16 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     FocusScope.of(context).unfocus();
     if (!(_formKey.currentState?.validate() ?? false)) return;
 
-    await ref.read(authControllerProvider.notifier).signIn(
-          email: _emailCtrl.text,
-          password: _passwordCtrl.text,
-        );
+    await ref
+        .read(authControllerProvider.notifier)
+        .signIn(email: _emailCtrl.text, password: _passwordCtrl.text);
   }
 
   void _openBackendModeSheet() {
     final AppConfig current = ref.read(appConfigProvider);
-    final TextEditingController urlCtrl =
-        TextEditingController(text: current.apiBaseUrl);
+    final TextEditingController urlCtrl = TextEditingController(
+      text: current.apiBaseUrl,
+    );
     DataBackendMode selectedMode = current.mode;
 
     showModalBottomSheet<void>(
@@ -104,10 +104,18 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                   const SizedBox(height: 16),
                   FilledButton(
                     onPressed: () {
-                      ref.read(appConfigProvider.notifier).updateMode(
-                            selectedMode,
-                            apiBaseUrl: urlCtrl.text.trim(),
-                          );
+                      final String url = urlCtrl.text.trim();
+                      if (selectedMode == DataBackendMode.remoteApi) {
+                        final String? err = AppConfig.validateApiBaseUrl(url);
+                        if (err != null) {
+                          ScaffoldMessenger.of(context)
+                              .showSnackBar(SnackBar(content: Text(err)));
+                          return;
+                        }
+                      }
+                      ref
+                          .read(appConfigProvider.notifier)
+                          .updateMode(selectedMode, apiBaseUrl: url);
                       Navigator.of(ctx).pop();
                     },
                     child: const Text('Uygula'),
@@ -171,10 +179,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                     const SizedBox(height: 6),
                     Text(
                       'Yakıt, kadran ve araç gider defteri.',
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: t.subInk,
-                      ),
+                      style: TextStyle(fontSize: 14, color: t.subInk),
                     ),
                     const SizedBox(height: 22),
                     if (authState.errorMessage != null) ...<Widget>[
@@ -236,8 +241,10 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                                   : null,
                               decoration: InputDecoration(
                                 labelText: 'Şifre',
-                                prefixIcon:
-                                    const Icon(Icons.lock_outline, size: 19),
+                                prefixIcon: const Icon(
+                                  Icons.lock_outline,
+                                  size: 19,
+                                ),
                                 suffixIcon: IconButton(
                                   onPressed: () {
                                     setState(() {
@@ -280,8 +287,9 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                             ),
                             const SizedBox(height: 4),
                             FilledButton(
-                              onPressed:
-                                  authState.isSubmitting ? null : _submit,
+                              onPressed: authState.isSubmitting
+                                  ? null
+                                  : _submit,
                               child: authState.isSubmitting
                                   ? const SizedBox(
                                       width: 20,

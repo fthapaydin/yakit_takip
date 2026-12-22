@@ -1,4 +1,5 @@
 import 'dart:io';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/formatters/tr_formatters.dart';
@@ -22,7 +23,8 @@ class FuelEntryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final KontakTokens t = KontakTokens.of(context);
     final FuelEntry entry = analyzed.entry;
-    final bool hasPhoto = entry.odometerImagePath != null &&
+    final bool hasPhoto =
+        entry.odometerImagePath != null &&
         entry.odometerImagePath!.isNotEmpty &&
         File(entry.odometerImagePath!).existsSync();
 
@@ -71,8 +73,8 @@ class FuelEntryCard extends StatelessWidget {
                           label: analyzed.isReserveToReserveCalc
                               ? 'Işık → Işık'
                               : entry.isReserveLightOn
-                                  ? 'Yedek Işık'
-                                  : 'Kısmi',
+                              ? 'Yedek Işık'
+                              : 'Kısmi',
                           bg: t.accentBg,
                           fg: t.accent,
                         ),
@@ -98,11 +100,7 @@ class FuelEntryCard extends StatelessWidget {
                     visualDensity: VisualDensity.compact,
                     tooltip: 'Düzenle',
                     onPressed: onEdit,
-                    icon: Icon(
-                      Icons.edit_outlined,
-                      size: 18,
-                      color: t.subInk,
-                    ),
+                    icon: Icon(Icons.edit_outlined, size: 18, color: t.subInk),
                   ),
                 if (onDelete != null)
                   IconButton(
@@ -306,47 +304,47 @@ class FuelEntryCard extends StatelessWidget {
             if (analyzed.consumptionDeltaPer100Km != null &&
                 analyzed.consumptionDeltaPer100Km!.abs() >= 0.01) ...<Widget>[
               const SizedBox(height: 10),
-              _ConsumptionDeltaBanner(delta: analyzed.consumptionDeltaPer100Km!),
+              _ConsumptionDeltaBanner(
+                delta: analyzed.consumptionDeltaPer100Km!,
+              ),
             ],
 
             if (analyzed.anomalies.isNotEmpty) ...<Widget>[
               const SizedBox(height: 8),
-              ...analyzed.anomalies.map(
-                (FuelAnomalyFlag flag) {
-                  final bool crit = flag.severity == AnomalySeverity.critical;
-                  final Color fg = crit ? t.danger : t.accent;
-                  final Color bg = crit ? t.dangerBg : t.accentBg;
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: 5),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 8,
-                      ),
-                      decoration: BoxDecoration(
-                        color: bg,
-                        borderRadius: BorderRadius.circular(7),
-                      ),
-                      child: Row(
-                        children: <Widget>[
-                          Icon(Icons.gpp_maybe_outlined, size: 16, color: fg),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              '${flag.title} — ${flag.detail}',
-                              style: TextStyle(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w600,
-                                color: fg,
-                              ),
+              ...analyzed.anomalies.map((FuelAnomalyFlag flag) {
+                final bool crit = flag.severity == AnomalySeverity.critical;
+                final Color fg = crit ? t.danger : t.accent;
+                final Color bg = crit ? t.dangerBg : t.accentBg;
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 5),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: bg,
+                      borderRadius: BorderRadius.circular(7),
+                    ),
+                    child: Row(
+                      children: <Widget>[
+                        Icon(Icons.gpp_maybe_outlined, size: 16, color: fg),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            '${flag.title} — ${flag.detail}',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                              color: fg,
                             ),
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
-                  );
-                },
-              ),
+                  ),
+                );
+              }),
             ],
 
             if ((entry.stationName != null && entry.stationName!.isNotEmpty) ||

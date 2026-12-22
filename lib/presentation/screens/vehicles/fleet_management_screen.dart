@@ -10,6 +10,7 @@ import '../../../domain/entities/fleet_overview.dart';
 import '../../../domain/entities/vehicle.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/fleet_provider.dart';
+import '../../widgets/guarded_actions.dart';
 import '../../widgets/kontak_widgets.dart';
 import '../../widgets/password_policy_checklist.dart';
 import 'glovebox_and_passport_screen.dart';
@@ -55,17 +56,13 @@ class FleetManagementView extends ConsumerWidget {
                   validator: (String? v) => (v == null || v.trim().length < 2)
                       ? 'Sürücü adını giriniz.'
                       : null,
-                  decoration: const InputDecoration(
-                    labelText: 'Ad Soyad',
-                  ),
+                  decoration: const InputDecoration(labelText: 'Ad Soyad'),
                 ),
                 const SizedBox(height: 10),
                 TextFormField(
                   controller: phoneCtrl,
                   keyboardType: TextInputType.phone,
-                  decoration: const InputDecoration(
-                    labelText: 'Telefon',
-                  ),
+                  decoration: const InputDecoration(labelText: 'Telefon'),
                 ),
                 const SizedBox(height: 10),
                 TextFormField(
@@ -87,9 +84,8 @@ class FleetManagementView extends ConsumerWidget {
                       if (ctx.mounted) Navigator.of(ctx).pop();
                     } on AppException catch (e) {
                       if (!ctx.mounted) return;
-                      ScaffoldMessenger.of(ctx).showSnackBar(
-                        SnackBar(content: Text(e.message)),
-                      );
+                      ScaffoldMessenger.of(ctx)
+                          .showSnackBar(SnackBar(content: Text(e.message)));
                     }
                   },
                   child: const Text('Kaydet'),
@@ -159,10 +155,7 @@ class FleetManagementView extends ConsumerWidget {
                         obscureText: true,
                         onChanged: (_) => setModalState(() {}),
                         validator: (String? v) =>
-                            AppValidators.validatePassword(
-                          v,
-                          email: userEmail,
-                        ),
+                            AppValidators.validatePassword(v, email: userEmail),
                         decoration: const InputDecoration(
                           labelText: 'Yeni Şifre',
                         ),
@@ -178,9 +171,9 @@ class FleetManagementView extends ConsumerWidget {
                         obscureText: true,
                         validator: (String? v) =>
                             AppValidators.validatePasswordConfirmation(
-                          v,
-                          nextCtrl.text,
-                        ),
+                              v,
+                              nextCtrl.text,
+                            ),
                         decoration: const InputDecoration(
                           labelText: 'Yeni Şifre Tekrar',
                         ),
@@ -208,10 +201,9 @@ class FleetManagementView extends ConsumerWidget {
                           } else {
                             final String err =
                                 ref.read(authControllerProvider).errorMessage ??
-                                    'Şifre güncellenemedi.';
-                            ScaffoldMessenger.of(ctx).showSnackBar(
-                              SnackBar(content: Text(err)),
-                            );
+                                'Şifre güncellenemedi.';
+                            ScaffoldMessenger.of(ctx)
+                                .showSnackBar(SnackBar(content: Text(err)));
                           }
                         },
                         child: const Text('Güncelle'),
@@ -316,8 +308,9 @@ class FleetManagementView extends ConsumerWidget {
         else
           ...fleet.vehicles.map((Vehicle v) {
             final bool selected = v.id == fleet.selectedVehicle?.id;
-            final VehicleFleetMetric? m =
-                fleet.fleetOverview.metricForVehicle(v.id);
+            final VehicleFleetMetric? m = fleet.fleetOverview.metricForVehicle(
+              v.id,
+            );
             final int liveKm = m?.latestOdometerKm ?? v.initialKm;
             final String subText = <String>[
               v.fuelType.label,
@@ -353,36 +346,28 @@ class FleetManagementView extends ConsumerWidget {
                     ),
                   ),
                   trailing: IconButton(
+                    tooltip: 'Aracı sil',
                     icon: Icon(
                       Icons.delete_outline,
                       color: t.hintInk,
                       size: 19,
                     ),
                     onPressed: () async {
-                      final bool? confirm = await showDialog<bool>(
-                        context: context,
-                        builder: (BuildContext ctx) => AlertDialog(
-                          title: const Text('Aracı Sil'),
-                          content: Text(
-                            '${v.name} (${v.plate}) ve tüm kayıtları silinsin mi?',
-                          ),
-                          actions: <Widget>[
-                            TextButton(
-                              onPressed: () => Navigator.of(ctx).pop(false),
-                              child: const Text('İptal'),
-                            ),
-                            FilledButton(
-                              onPressed: () => Navigator.of(ctx).pop(true),
-                              child: const Text('Sil'),
-                            ),
-                          ],
-                        ),
+                      final bool confirm = await confirmDestructive(
+                        context,
+                        title: 'Aracı Sil',
+                        message:
+                            '${v.name} (${v.plate}) ile birlikte tüm yakıt, masraf ve hatırlatıcı kayıtları kalıcı olarak silinecek. Bu işlem geri alınamaz.',
+                        confirmLabel: 'Aracı ve Kayıtlarını Sil',
                       );
-                      if (confirm == true) {
-                        await ref
+                      if (!confirm || !context.mounted) return;
+                      await runGuarded(
+                        context,
+                        () => ref
                             .read(fleetControllerProvider.notifier)
-                            .removeVehicle(v.id);
-                      }
+                            .removeVehicle(v.id),
+                        successMessage: 'Araç silindi.',
+                      );
                     },
                   ),
                 ),
@@ -527,14 +512,27 @@ class FleetManagementView extends ConsumerWidget {
                         )
                       : null,
                   trailing: IconButton(
+                    tooltip: 'Şoförü sil',
                     icon: Icon(
                       Icons.delete_outline,
                       size: 19,
                       color: t.hintInk,
                     ),
-                    onPressed: () => ref
-                        .read(fleetControllerProvider.notifier)
-                        .removeDriver(d.id),
+                    onPressed: () async {
+                      final bool confirm = await confirmDestructive(
+                        context,
+                        title: 'Şoförü Sil',
+                        message:
+                            '${d.fullName} silinsin mi? Geçmiş yakıt kayıtları korunur, yalnızca şoför ataması kaldırılır.',
+                      );
+                      if (!confirm || !context.mounted) return;
+                      await runGuarded(
+                        context,
+                        () => ref
+                            .read(fleetControllerProvider.notifier)
+                            .removeDriver(d.id),
+                      );
+                    },
                   ),
                 ),
               ),
@@ -583,9 +581,8 @@ class FleetManagementView extends ConsumerWidget {
                     const SizedBox(height: 8),
                     KontakTrackTabs<ThemeMode>(
                       selected: themeMode,
-                      onChanged: (ThemeMode m) => ref
-                          .read(themeModeProvider.notifier)
-                          .setThemeMode(m),
+                      onChanged: (ThemeMode m) =>
+                          ref.read(themeModeProvider.notifier).setThemeMode(m),
                       options: const <KontakTabOption<ThemeMode>>[
                         KontakTabOption<ThemeMode>(
                           value: ThemeMode.light,
@@ -621,11 +618,8 @@ class FleetManagementView extends ConsumerWidget {
               if (user != null) ...<Widget>[
                 const Divider(),
                 ListTile(
-                  onTap: () => _showChangePasswordSheet(
-                    context,
-                    ref,
-                    user.email,
-                  ),
+                  onTap: () =>
+                      _showChangePasswordSheet(context, ref, user.email),
                   leading: const Icon(Icons.lock_reset, size: 19),
                   title: const Text(
                     'Şifre Değiştir',
@@ -637,7 +631,17 @@ class FleetManagementView extends ConsumerWidget {
               const Divider(),
               ListTile(
                 onTap: () async {
-                  await ref.read(authControllerProvider.notifier).signOut();
+                  final bool confirm = await confirmDestructive(
+                    context,
+                    title: 'Çıkış Yap',
+                    message: 'Bu cihazdaki oturumunuz kapatılacak.',
+                    confirmLabel: 'Çıkış Yap',
+                  );
+                  if (!confirm || !context.mounted) return;
+                  await runGuarded(
+                    context,
+                    () => ref.read(authControllerProvider.notifier).signOut(),
+                  );
                 },
                 leading: Icon(Icons.logout, size: 19, color: t.danger),
                 title: Text(

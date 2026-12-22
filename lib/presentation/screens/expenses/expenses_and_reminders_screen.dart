@@ -10,6 +10,7 @@ import '../../../domain/entities/app_user.dart';
 import '../../../domain/entities/expense_and_reminder.dart';
 import '../../../domain/entities/vehicle.dart';
 import '../../providers/fleet_provider.dart';
+import '../../widgets/guarded_actions.dart';
 import '../../widgets/kontak_widgets.dart';
 import '../../widgets/odometer_photo_viewer.dart';
 import '../vehicles/vehicle_form_sheet.dart';
@@ -33,8 +34,9 @@ class _ExpensesAndRemindersViewState
     ReminderType initialType = ReminderType.periodicService,
   }) async {
     ReminderType selectedType = initialType;
-    final TextEditingController titleCtrl =
-        TextEditingController(text: initialType.label);
+    final TextEditingController titleCtrl = TextEditingController(
+      text: initialType.label,
+    );
     final TextEditingController targetKmCtrl = TextEditingController(
       text: initialType.defaultIntervalKm != null
           ? TrFormatters.integer(currentKm + initialType.defaultIntervalKm!)
@@ -83,19 +85,17 @@ class _ExpensesAndRemindersViewState
                     DropdownButtonFormField<ReminderType>(
                       initialValue: selectedType,
                       isExpanded: true,
-                      decoration: const InputDecoration(
-                        labelText: 'Tür',
-                      ),
+                      decoration: const InputDecoration(labelText: 'Tür'),
                       items: ReminderType.values
                           .map(
                             (ReminderType type) =>
                                 DropdownMenuItem<ReminderType>(
-                              value: type,
-                              child: Text(
-                                type.label,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
+                                  value: type,
+                                  child: Text(
+                                    type.label,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
                           )
                           .toList(growable: false),
                       onChanged: (ReminderType? val) {
@@ -155,7 +155,8 @@ class _ExpensesAndRemindersViewState
                             onPressed: () async {
                               final DateTime? picked = await showDatePicker(
                                 context: ctx,
-                                initialDate: targetDate ??
+                                initialDate:
+                                    targetDate ??
                                     DateTime.now().add(
                                       const Duration(days: 180),
                                     ),
@@ -194,14 +195,14 @@ class _ExpensesAndRemindersViewState
                           fontWeight: FontWeight.w600,
                         ),
                       ),
-                      onChanged: (bool v) =>
-                          setModalState(() => recurring = v),
+                      onChanged: (bool v) => setModalState(() => recurring = v),
                     ),
                     const SizedBox(height: 12),
                     FilledButton(
                       onPressed: () async {
-                        final int? tKm =
-                            TrFormatters.parseInteger(targetKmCtrl.text);
+                        final int? tKm = TrFormatters.parseInteger(
+                          targetKmCtrl.text,
+                        );
                         try {
                           await ref
                               .read(fleetControllerProvider.notifier)
@@ -221,9 +222,8 @@ class _ExpensesAndRemindersViewState
                           if (ctx.mounted) Navigator.of(ctx).pop();
                         } on AppException catch (e) {
                           if (!ctx.mounted) return;
-                          ScaffoldMessenger.of(ctx).showSnackBar(
-                            SnackBar(content: Text(e.message)),
-                          );
+                          ScaffoldMessenger.of(ctx)
+                              .showSnackBar(SnackBar(content: Text(e.message)));
                         }
                       },
                       child: const Text('Kaydet'),
@@ -244,11 +244,13 @@ class _ExpensesAndRemindersViewState
     int currentKm,
   ) async {
     ExpenseCategory category = ExpenseCategory.maintenance;
-    final TextEditingController titleCtrl =
-        TextEditingController(text: category.label);
+    final TextEditingController titleCtrl = TextEditingController(
+      text: category.label,
+    );
     final TextEditingController amountCtrl = TextEditingController();
-    final TextEditingController kmCtrl =
-        TextEditingController(text: TrFormatters.integer(currentKm));
+    final TextEditingController kmCtrl = TextEditingController(
+      text: TrFormatters.integer(currentKm),
+    );
     final TextEditingController notesCtrl = TextEditingController();
     String? receiptPath;
 
@@ -284,19 +286,17 @@ class _ExpensesAndRemindersViewState
                     DropdownButtonFormField<ExpenseCategory>(
                       initialValue: category,
                       isExpanded: true,
-                      decoration: const InputDecoration(
-                        labelText: 'Kategori',
-                      ),
+                      decoration: const InputDecoration(labelText: 'Kategori'),
                       items: ExpenseCategory.values
                           .map(
                             (ExpenseCategory c) =>
                                 DropdownMenuItem<ExpenseCategory>(
-                              value: c,
-                              child: Text(
-                                c.label,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
+                                  value: c,
+                                  child: Text(
+                                    c.label,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
                           )
                           .toList(growable: false),
                       onChanged: (ExpenseCategory? val) {
@@ -367,14 +367,17 @@ class _ExpensesAndRemindersViewState
                         size: 18,
                       ),
                       label: Text(
-                        receiptPath != null ? 'Fiş Eklendi' : 'Fiş / Fatura Ekle',
+                        receiptPath != null
+                            ? 'Fiş Eklendi'
+                            : 'Fiş / Fatura Ekle',
                       ),
                     ),
                     const SizedBox(height: 14),
                     FilledButton(
                       onPressed: () async {
-                        final double? amount =
-                            TrFormatters.parseDecimal(amountCtrl.text);
+                        final double? amount = TrFormatters.parseDecimal(
+                          amountCtrl.text,
+                        );
                         if (amount == null || amount < 1) {
                           ScaffoldMessenger.of(ctx).showSnackBar(
                             const SnackBar(
@@ -391,8 +394,9 @@ class _ExpensesAndRemindersViewState
                                 category: category,
                                 title: titleCtrl.text,
                                 amount: amount,
-                                odometerKm:
-                                    TrFormatters.parseInteger(kmCtrl.text),
+                                odometerKm: TrFormatters.parseInteger(
+                                  kmCtrl.text,
+                                ),
                                 notes: notesCtrl.text,
                                 receiptImagePath: receiptPath,
                                 recordedAt: DateTime.now(),
@@ -400,9 +404,8 @@ class _ExpensesAndRemindersViewState
                           if (ctx.mounted) Navigator.of(ctx).pop();
                         } on AppException catch (e) {
                           if (!ctx.mounted) return;
-                          ScaffoldMessenger.of(ctx).showSnackBar(
-                            SnackBar(content: Text(e.message)),
-                          );
+                          ScaffoldMessenger.of(ctx)
+                              .showSnackBar(SnackBar(content: Text(e.message)));
                         }
                       },
                       child: const Text('Kaydet'),
@@ -469,13 +472,14 @@ class _ExpensesAndRemindersViewState
     int currentKm,
   ) {
     final KontakTokens t = KontakTokens.of(context);
-    final List<(String, ReminderType)> quickTemplates = <(String, ReminderType)>[
-      ('Yağ Bakımı', ReminderType.periodicService),
-      ('TÜVTÜRK', ReminderType.tuvturkInspection),
-      ('Trafik Sigortası', ReminderType.trafficInsurance),
-      ('Kasko', ReminderType.kasko),
-      ('MTV', ReminderType.mtv),
-    ];
+    final List<(String, ReminderType)> quickTemplates =
+        <(String, ReminderType)>[
+          ('Yağ Bakımı', ReminderType.periodicService),
+          ('TÜVTÜRK', ReminderType.tuvturkInspection),
+          ('Trafik Sigortası', ReminderType.trafficInsurance),
+          ('Kasko', ReminderType.kasko),
+          ('MTV', ReminderType.mtv),
+        ];
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(18, 6, 18, 88),
@@ -538,22 +542,21 @@ class _ExpensesAndRemindersViewState
           )
         else
           ...fleet.reminders.map((ServiceReminder r) {
-            final ReminderStatus st =
-                r.evaluate(currentOdometerKm: currentKm);
+            final ReminderStatus st = r.evaluate(currentOdometerKm: currentKm);
             final Color badgeBg = r.isCompleted
                 ? t.muted
                 : st.isOverdue
-                    ? t.dangerBg
-                    : st.isDueSoon
-                        ? t.accentBg
-                        : t.positiveBg;
+                ? t.dangerBg
+                : st.isDueSoon
+                ? t.accentBg
+                : t.positiveBg;
             final Color badgeFg = r.isCompleted
                 ? t.subInk
                 : st.isOverdue
-                    ? t.danger
-                    : st.isDueSoon
-                        ? t.accent
-                        : t.positive;
+                ? t.danger
+                : st.isDueSoon
+                ? t.accent
+                : t.positive;
 
             return Padding(
               padding: const EdgeInsets.only(bottom: 10),
@@ -622,9 +625,12 @@ class _ExpensesAndRemindersViewState
                         children: <Widget>[
                           if (!r.isCompleted)
                             TextButton.icon(
-                              onPressed: () => ref
-                                  .read(fleetControllerProvider.notifier)
-                                  .completeReminder(r),
+                              onPressed: () => runGuarded(
+                                context,
+                                () => ref
+                                    .read(fleetControllerProvider.notifier)
+                                    .completeReminder(r),
+                              ),
                               icon: const Icon(
                                 Icons.check_circle_outline,
                                 size: 16,
@@ -632,10 +638,22 @@ class _ExpensesAndRemindersViewState
                               label: const Text('Tamamla'),
                             ),
                           IconButton(
+                            tooltip: 'Hatırlatıcıyı sil',
                             visualDensity: VisualDensity.compact,
-                            onPressed: () => ref
-                                .read(fleetControllerProvider.notifier)
-                                .removeReminder(r.id),
+                            onPressed: () async {
+                              final bool confirm = await confirmDestructive(
+                                context,
+                                title: 'Hatırlatıcıyı Sil',
+                                message: '"${r.title}" silinsin mi?',
+                              );
+                              if (!confirm || !context.mounted) return;
+                              await runGuarded(
+                                context,
+                                () => ref
+                                    .read(fleetControllerProvider.notifier)
+                                    .removeReminder(r.id),
+                              );
+                            },
                             icon: Icon(
                               Icons.delete_outline,
                               size: 18,
@@ -782,10 +800,23 @@ class _ExpensesAndRemindersViewState
                         ),
                       ),
                       IconButton(
+                        tooltip: 'Masrafı sil',
                         visualDensity: VisualDensity.compact,
-                        onPressed: () => ref
-                            .read(fleetControllerProvider.notifier)
-                            .removeExpense(exp.id),
+                        onPressed: () async {
+                          final bool confirm = await confirmDestructive(
+                            context,
+                            title: 'Masrafı Sil',
+                            message:
+                                '"${exp.title}" (${TrFormatters.currency(exp.amount)}) silinsin mi?',
+                          );
+                          if (!confirm || !context.mounted) return;
+                          await runGuarded(
+                            context,
+                            () => ref
+                                .read(fleetControllerProvider.notifier)
+                                .removeExpense(exp.id),
+                          );
+                        },
                         icon: Icon(
                           Icons.delete_outline,
                           size: 18,

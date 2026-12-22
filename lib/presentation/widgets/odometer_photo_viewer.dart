@@ -1,4 +1,5 @@
 import 'dart:io';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/formatters/tr_formatters.dart';
@@ -43,12 +44,7 @@ class OdometerPhotoViewer extends StatelessWidget {
                 ? InteractiveViewer(
                     minScale: 0.8,
                     maxScale: 4.5,
-                    child: Center(
-                      child: Image.file(
-                        file,
-                        fit: BoxFit.contain,
-                      ),
-                    ),
+                    child: Center(child: Image.file(file, fit: BoxFit.contain)),
                   )
                 : const Center(
                     child: Text(
@@ -68,10 +64,7 @@ class OdometerPhotoViewer extends StatelessWidget {
                 children: <Widget>[
                   Text(
                     TrFormatters.dateTime(recordedAt),
-                    style: const TextStyle(
-                      color: Colors.white70,
-                      fontSize: 13,
-                    ),
+                    style: const TextStyle(color: Colors.white70, fontSize: 13),
                   ),
                   Row(
                     mainAxisSize: MainAxisSize.min,

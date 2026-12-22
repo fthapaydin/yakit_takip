@@ -5,8 +5,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "start": "node --no-warnings src/server.ts",
-    "test": "node --no-warnings --test tests/api.test.ts"
+    "start": "node --no-warnings --env-file-if-exists=.env src/server.ts",
+    "test": "node --no-warnings --test tests/*.test.ts"
   },
   "engines": {
     "node": ">=22.6.0"

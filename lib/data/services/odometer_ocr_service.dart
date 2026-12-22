@@ -33,8 +33,7 @@ class OdometerScanOutcome {
 }
 
 class OdometerOcrService {
-  OdometerOcrService({ImagePicker? picker})
-      : _picker = picker ?? ImagePicker();
+  OdometerOcrService({ImagePicker? picker}) : _picker = picker ?? ImagePicker();
 
   final ImagePicker _picker;
   final Uuid _uuid = const Uuid();
@@ -125,8 +124,9 @@ class OdometerOcrService {
       await recognizer.close();
     }
 
-    final ReceiptMaskPlan maskPlan =
-        OdometerOcrParser.buildPrivacyMaskPlan(normalizedBlocks);
+    final ReceiptMaskPlan maskPlan = OdometerOcrParser.buildPrivacyMaskPlan(
+      normalizedBlocks,
+    );
 
     // Arka plan Isolate içinde fiş dışı alanları ve kart/VKN satırlarını blurla + EXIF temizle
     int redactedCount = 0;
@@ -134,9 +134,9 @@ class OdometerOcrService {
     try {
       final MaskedImageOutput masked =
           await SecureReceiptImageProcessor.processInIsolate(
-        sourceBytes: rawBytes,
-        plan: maskPlan,
-      );
+            sourceBytes: rawBytes,
+            plan: maskPlan,
+          );
       redactedCount = masked.redactedBlockCount;
       persistedMaskedPath = await _writeMaskedBytes(masked.jpegBytes);
     } catch (_) {
@@ -145,9 +145,9 @@ class OdometerOcrService {
 
     final List<OdometerCandidate> candidates =
         OdometerOcrParser.extractCandidates(
-      recognizedRaw,
-      minimumExpectedKm: minimumExpectedKm,
-    );
+          recognizedRaw,
+          minimumExpectedKm: minimumExpectedKm,
+        );
     final ReceiptFuelSuggestion receipt =
         OdometerOcrParser.extractReceiptSuggestion(recognizedRaw);
 

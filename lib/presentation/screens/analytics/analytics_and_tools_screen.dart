@@ -1,17 +1,17 @@
 import 'dart:math' as math;
 
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/formatters/tr_formatters.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../data/services/regional_fuel_prices_service.dart';
 import '../../../domain/entities/app_user.dart';
 import '../../../domain/entities/vehicle.dart';
 import '../../../domain/services/analytics_and_export_service.dart';
 import '../../providers/fleet_provider.dart';
 import '../../widgets/kontak_widgets.dart';
+import '../prices/nearby_prices_view.dart';
+import '../reports/pdf_report_card.dart';
 import '../vehicles/vehicle_form_sheet.dart';
 
 class AnalyticsAndToolsView extends ConsumerStatefulWidget {
@@ -48,7 +48,7 @@ class _AnalyticsAndToolsViewState extends ConsumerState<AnalyticsAndToolsView> {
         Expanded(
           child: switch (_subTab) {
             0 => _ReportSubView(fleet: fleet, vehicle: vehicle),
-            1 => _RegionalPricesSubView(fleet: fleet, vehicle: vehicle),
+            1 => NearbyPricesView(fleet: fleet, vehicle: vehicle),
             2 => _UnifiedCalculatorSubView(fleet: fleet, vehicle: vehicle),
             _ => _ExportImportSubView(fleet: fleet, vehicle: vehicle),
           },
@@ -79,9 +79,9 @@ class _ReportSubView extends StatelessWidget {
     final KontakTokens t = KontakTokens.of(context);
     final List<MonthlyCostBucket> buckets =
         AnalyticsAndExportService.buildLast6MonthsBuckets(
-      entries: fleet.entries,
-      expenses: fleet.expenses,
-    );
+          entries: fleet.entries,
+          expenses: fleet.expenses,
+        );
     final List<ConsumptionTrendPoint> trend =
         AnalyticsAndExportService.buildConsumptionTrend(fleet.analyzedEntries);
     final List<StationPerformanceSummary> stations =
@@ -121,8 +121,9 @@ class _ReportSubView extends StatelessWidget {
                 value: fleet.summary.uttsVerifiedCost > 0
                     ? TrFormatters.currency(fleet.summary.uttsDeductibleVat)
                     : '0,00 ₺',
-                accentColor:
-                    fleet.summary.uttsVerifiedCost > 0 ? t.positive : null,
+                accentColor: fleet.summary.uttsVerifiedCost > 0
+                    ? t.positive
+                    : null,
               ),
             ),
           ],
@@ -419,10 +420,7 @@ class _ReportSubView extends StatelessWidget {
 
 /// 5 ayrı kart yığını yerine tek bir odaklanmış, taşma yapmayan otomotiv hesap konsolu.
 class _UnifiedCalculatorSubView extends StatefulWidget {
-  const _UnifiedCalculatorSubView({
-    required this.fleet,
-    required this.vehicle,
-  });
+  const _UnifiedCalculatorSubView({required this.fleet, required this.vehicle});
 
   final FleetState fleet;
   final Vehicle? vehicle;
@@ -435,23 +433,30 @@ class _UnifiedCalculatorSubView extends StatefulWidget {
 class _UnifiedCalculatorSubViewState extends State<_UnifiedCalculatorSubView> {
   int _mode = 0; // 0: Yolculuk, 1: Bütçe, 2: Depo, 3: Zam Farkı, 4: Sefer
 
-  final TextEditingController _distanceCtrl =
-      TextEditingController(text: '450');
+  final TextEditingController _distanceCtrl = TextEditingController(
+    text: '450',
+  );
   late final TextEditingController _consCtrl;
   late final TextEditingController _priceCtrl;
-  final TextEditingController _budgetCtrl =
-      TextEditingController(text: '1.500,00');
+  final TextEditingController _budgetCtrl = TextEditingController(
+    text: '1.500,00',
+  );
   late final TextEditingController _tankCapCtrl;
-  final TextEditingController _priceDeltaCtrl =
-      TextEditingController(text: '2,15');
-  final TextEditingController _tripStartKmCtrl =
-      TextEditingController(text: '142.000');
-  final TextEditingController _tripEndKmCtrl =
-      TextEditingController(text: '142.650');
-  final TextEditingController _tripExtraExpenseCtrl =
-      TextEditingController(text: '420,00');
-  final TextEditingController _tripRevenueCtrl =
-      TextEditingController(text: '6.500,00');
+  final TextEditingController _priceDeltaCtrl = TextEditingController(
+    text: '2,15',
+  );
+  final TextEditingController _tripStartKmCtrl = TextEditingController(
+    text: '142.000',
+  );
+  final TextEditingController _tripEndKmCtrl = TextEditingController(
+    text: '142.650',
+  );
+  final TextEditingController _tripExtraExpenseCtrl = TextEditingController(
+    text: '420,00',
+  );
+  final TextEditingController _tripRevenueCtrl = TextEditingController(
+    text: '6.500,00',
+  );
 
   int _passengers = 1;
   double _currentTankPercent = 25;
@@ -467,10 +472,12 @@ class _UnifiedCalculatorSubViewState extends State<_UnifiedCalculatorSubView> {
     final double defaultCap = widget.vehicle?.tankCapacityLiters ?? 55.0;
 
     _consCtrl = TextEditingController(text: TrFormatters.decimal(defaultCons));
-    _priceCtrl =
-        TextEditingController(text: TrFormatters.decimal(defaultPrice));
-    _tankCapCtrl =
-        TextEditingController(text: TrFormatters.decimal(defaultCap));
+    _priceCtrl = TextEditingController(
+      text: TrFormatters.decimal(defaultPrice),
+    );
+    _tankCapCtrl = TextEditingController(
+      text: TrFormatters.decimal(defaultCap),
+    );
   }
 
   @override
@@ -499,12 +506,14 @@ class _UnifiedCalculatorSubViewState extends State<_UnifiedCalculatorSubView> {
 
     final double neededLiters = (distKm * cons) / 100.0;
     final double tripCost = neededLiters * price;
-    final double perPersonCost =
-        _passengers > 0 ? (tripCost / _passengers) : tripCost;
+    final double perPersonCost = _passengers > 0
+        ? (tripCost / _passengers)
+        : tripCost;
 
     final double budgetLiters = price > 0 ? (budget / price) : 0;
-    final int budgetRangeKm =
-        cons > 0 ? ((budgetLiters / cons) * 100).round() : 0;
+    final int budgetRangeKm = cons > 0
+        ? ((budgetLiters / cons) * 100).round()
+        : 0;
 
     final double missingLiters =
         tankCap * ((100.0 - _currentTankPercent) / 100.0);
@@ -517,8 +526,9 @@ class _UnifiedCalculatorSubViewState extends State<_UnifiedCalculatorSubView> {
     final int tripStartKm =
         TrFormatters.parseInteger(_tripStartKmCtrl.text) ?? 0;
     final int tripEndKm = TrFormatters.parseInteger(_tripEndKmCtrl.text) ?? 0;
-    final int missionDistanceKm =
-        tripEndKm > tripStartKm ? (tripEndKm - tripStartKm) : 0;
+    final int missionDistanceKm = tripEndKm > tripStartKm
+        ? (tripEndKm - tripStartKm)
+        : 0;
     final double missionFuelCost = ((missionDistanceKm * cons) / 100.0) * price;
     final double missionExtra =
         TrFormatters.parseDecimal(_tripExtraExpenseCtrl.text) ?? 0;
@@ -612,9 +622,7 @@ class _UnifiedCalculatorSubViewState extends State<_UnifiedCalculatorSubView> {
                       Expanded(
                         child: DropdownButtonFormField<int>(
                           initialValue: _passengers,
-                          decoration: const InputDecoration(
-                            labelText: 'Yolcu',
-                          ),
+                          decoration: const InputDecoration(labelText: 'Yolcu'),
                           items: List<int>.generate(8, (int i) => i + 1)
                               .map(
                                 (int c) => DropdownMenuItem<int>(
@@ -892,10 +900,7 @@ class _InstrumentResultBox extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 10),
-          Container(
-            height: 1,
-            color: Colors.white.withValues(alpha: 0.10),
-          ),
+          Container(height: 1, color: Colors.white.withValues(alpha: 0.10)),
           const SizedBox(height: 8),
           Wrap(
             spacing: 14,
@@ -924,323 +929,6 @@ class _InstrumentResultBox extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _RegionalPricesSubView extends ConsumerStatefulWidget {
-  const _RegionalPricesSubView({
-    required this.fleet,
-    required this.vehicle,
-  });
-
-  final FleetState fleet;
-  final Vehicle? vehicle;
-
-  @override
-  ConsumerState<_RegionalPricesSubView> createState() =>
-      _RegionalPricesSubViewState();
-}
-
-class _RegionalPricesSubViewState
-    extends ConsumerState<_RegionalPricesSubView> {
-  TurkishCityOption _selectedCity =
-      RegionalFuelPricesService.supportedCities.first;
-  late String _fuelCode;
-  RegionalPriceFeedResult? _feed;
-  bool _loading = true;
-
-  @override
-  void initState() {
-    super.initState();
-    final String raw = widget.vehicle?.fuelType.code ?? 'diesel';
-    _fuelCode = switch (raw) {
-      'gasoline' || 'hybrid' => 'gasoline',
-      'lpg' || 'lpg_gasoline' => 'lpg',
-      _ => 'diesel',
-    };
-    Future<void>.microtask(_loadPrices);
-  }
-
-  Future<void> _loadPrices() async {
-    setState(() => _loading = true);
-    final RegionalPriceFeedResult res = await ref
-        .read(regionalFuelPricesServiceProvider)
-        .fetchPricesForCity(
-          city: _selectedCity,
-          recentUserEntries: widget.fleet.entries,
-        );
-    if (!mounted) return;
-    setState(() {
-      _feed = res;
-      _loading = false;
-    });
-  }
-
-  Future<void> _openApiKeyDialog() async {
-    final RegionalFuelPricesService svc =
-        ref.read(regionalFuelPricesServiceProvider);
-    final String? existing = await svc.readSavedCollectApiKey();
-    if (!mounted) return;
-    final TextEditingController keyCtrl =
-        TextEditingController(text: existing ?? '');
-
-    await showDialog<void>(
-      context: context,
-      builder: (BuildContext ctx) {
-        return AlertDialog(
-          title: const Text('CollectAPI Anahtarı'),
-          content: TextField(
-            controller: keyCtrl,
-            decoration: const InputDecoration(
-              labelText: 'API Key',
-              hintText: '0abc123...:4def567...',
-            ),
-          ),
-          actions: <Widget>[
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(),
-              child: const Text('İptal'),
-            ),
-            FilledButton(
-              onPressed: () async {
-                await svc.saveCollectApiKey(keyCtrl.text);
-                if (ctx.mounted) Navigator.of(ctx).pop();
-                await _loadPrices();
-              },
-              child: const Text('Kaydet'),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final KontakTokens t = KontakTokens.of(context);
-    final double tankCap = widget.vehicle?.tankCapacityLiters ?? 55.0;
-    final List<DistributorPriceQuote> sortedQuotes =
-        List<DistributorPriceQuote>.from(
-          _feed?.quotes ?? const <DistributorPriceQuote>[],
-        )..sort(
-            (DistributorPriceQuote a, DistributorPriceQuote b) =>
-                a.priceForCode(_fuelCode).compareTo(b.priceForCode(_fuelCode)),
-          );
-
-    final double? cheapest = sortedQuotes.isNotEmpty
-        ? sortedQuotes.first.priceForCode(_fuelCode)
-        : null;
-    final double? priciest = sortedQuotes.isNotEmpty
-        ? sortedQuotes.last.priceForCode(_fuelCode)
-        : null;
-    final double fullTankDiff = (cheapest != null && priciest != null)
-        ? (priciest - cheapest) * tankCap
-        : 0;
-
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(18, 6, 18, 88),
-      children: <Widget>[
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                Row(
-                  children: <Widget>[
-                    Expanded(
-                      child: DropdownButtonFormField<TurkishCityOption>(
-                        initialValue: _selectedCity,
-                        isExpanded: true,
-                        decoration: const InputDecoration(
-                          labelText: 'Şehir',
-                          prefixIcon:
-                              Icon(Icons.location_on_outlined, size: 19),
-                        ),
-                        items: RegionalFuelPricesService.supportedCities
-                            .map(
-                              (TurkishCityOption c) =>
-                                  DropdownMenuItem<TurkishCityOption>(
-                                value: c,
-                                child: Text(
-                                  c.name,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                            )
-                            .toList(growable: false),
-                        onChanged: (TurkishCityOption? next) {
-                          if (next == null) return;
-                          setState(() => _selectedCity = next);
-                          _loadPrices();
-                        },
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    IconButton.outlined(
-                      tooltip: 'Canlı API Anahtarı',
-                      onPressed: _openApiKeyDialog,
-                      icon: Icon(
-                        Icons.vpn_key_outlined,
-                        size: 18,
-                        color: (_feed?.isLiveApi ?? false)
-                            ? t.positive
-                            : t.subInk,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                KontakTrackTabs<String>(
-                  selected: _fuelCode,
-                  onChanged: (String next) => setState(() => _fuelCode = next),
-                  options: const <KontakTabOption<String>>[
-                    KontakTabOption<String>(value: 'diesel', label: 'Motorin'),
-                    KontakTabOption<String>(value: 'gasoline', label: 'Benzin'),
-                    KontakTabOption<String>(value: 'lpg', label: 'LPG'),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 10),
-        if (_loading)
-          const Padding(
-            padding: EdgeInsets.all(24),
-            child: Center(child: CircularProgressIndicator()),
-          )
-        else ...<Widget>[
-          if (fullTankDiff > 0.01)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-              margin: const EdgeInsets.only(bottom: 10),
-              decoration: BoxDecoration(
-                color: t.positiveBg,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(
-                  color: t.positive.withValues(alpha: 0.28),
-                ),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: <Widget>[
-                  Text(
-                    '1 Depo (${TrFormatters.liters(tankCap)}) Avantajı',
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
-                      color: t.positive,
-                    ),
-                  ),
-                  Text(
-                    TrFormatters.currency(fullTankDiff),
-                    style: TextStyle(
-                      fontSize: 15.5,
-                      fontWeight: FontWeight.w800,
-                      color: t.positive,
-                      fontFeatures: AppTheme.tabularNums,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ...List<Widget>.generate(sortedQuotes.length, (int index) {
-            final DistributorPriceQuote q = sortedQuotes[index];
-            final double unitVal = q.priceForCode(_fuelCode);
-            final bool isBest = index == 0;
-
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Card(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 12,
-                  ),
-                  child: Row(
-                    children: <Widget>[
-                      Container(
-                        width: 28,
-                        height: 28,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: isBest ? t.positive : t.muted,
-                          borderRadius: BorderRadius.circular(7),
-                        ),
-                        child: Text(
-                          '${index + 1}',
-                          style: TextStyle(
-                            fontWeight: FontWeight.w800,
-                            fontSize: 12.5,
-                            color: isBest ? Colors.white : t.ink,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: <Widget>[
-                            Text(
-                              q.brandName,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontWeight: FontWeight.w700,
-                                fontSize: 14,
-                                color: t.ink,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Row(
-                              children: <Widget>[
-                                if (isBest) ...<Widget>[
-                                  Text(
-                                    'EN UYGUN • ',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w800,
-                                      color: t.positive,
-                                    ),
-                                  ),
-                                ],
-                                Flexible(
-                                  child: Text(
-                                    'Depo: ${TrFormatters.currency(unitVal * tankCap)}',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontSize: 11.5,
-                                      color: t.subInk,
-                                      fontFeatures: AppTheme.tabularNums,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        TrFormatters.unitPrice(unitVal),
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w800,
-                          color: isBest ? t.positive : t.ink,
-                          fontFeatures: AppTheme.tabularNums,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            );
-          }),
-        ],
-      ],
     );
   }
 }
@@ -1284,6 +972,8 @@ class _ExportImportSubViewState extends ConsumerState<_ExportImportSubView> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(18, 6, 18, 88),
       children: <Widget>[
+        PdfReportCard(vehicleCount: widget.fleet.vehicles.length),
+        const SizedBox(height: 12),
         Card(
           child: Padding(
             padding: const EdgeInsets.all(16),
@@ -1301,14 +991,16 @@ class _ExportImportSubViewState extends ConsumerState<_ExportImportSubView> {
                 const SizedBox(height: 12),
                 FilledButton.icon(
                   onPressed: () async {
-                    final String csv = AnalyticsAndExportService.buildTurkishCsv(
-                      vehicle: vehicle,
-                      analyzedEntries: widget.fleet.analyzedEntries,
-                      expenses: widget.fleet.expenses,
-                    );
-                    await Clipboard.setData(ClipboardData(text: csv));
-                    final String path =
-                        await AnalyticsAndExportService.saveExportFile(
+                    final String csv =
+                        AnalyticsAndExportService.buildTurkishCsv(
+                          vehicle: vehicle,
+                          analyzedEntries: widget.fleet.analyzedEntries,
+                          expenses: widget.fleet.expenses,
+                        );
+                    // Panoya otomatik kopyalama kaldırıldı (V7): pano diğer
+                    // uygulamalarca okunabilir ve buluta senkronize olabilir.
+                    final String
+                    path = await AnalyticsAndExportService.saveExportFile(
                       fileName:
                           'kontak_rapor_${vehicle.plate.replaceAll(' ', '_')}.csv',
                       content: csv,
@@ -1319,27 +1011,26 @@ class _ExportImportSubViewState extends ConsumerState<_ExportImportSubView> {
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(
                         content: Text(
-                          'Excel CSV kaydedildi ve panoya kopyalandı.',
+                          'Excel CSV uygulama klasörüne kaydedildi.',
                         ),
                       ),
                     );
                   },
                   icon: const Icon(Icons.table_view_outlined, size: 18),
-                  label: const Text('Excel (CSV) İndir & Kopyala'),
+                  label: const Text('Excel (CSV) Kaydet'),
                 ),
                 const SizedBox(height: 10),
                 OutlinedButton.icon(
                   onPressed: () async {
                     final String json =
                         AnalyticsAndExportService.buildFullBackupJson(
-                      vehicle: vehicle,
-                      entries: widget.fleet.entries,
-                      expenses: widget.fleet.expenses,
-                      reminders: widget.fleet.reminders,
-                    );
-                    await Clipboard.setData(ClipboardData(text: json));
-                    final String path =
-                        await AnalyticsAndExportService.saveExportFile(
+                          vehicle: vehicle,
+                          entries: widget.fleet.entries,
+                          expenses: widget.fleet.expenses,
+                          reminders: widget.fleet.reminders,
+                        );
+                    final String
+                    path = await AnalyticsAndExportService.saveExportFile(
                       fileName:
                           'kontak_yedek_${vehicle.plate.replaceAll(' ', '_')}.json',
                       content: json,
@@ -1348,7 +1039,7 @@ class _ExportImportSubViewState extends ConsumerState<_ExportImportSubView> {
                     setState(() => _lastSavedFilePath = path);
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(
-                        content: Text('JSON yedeği kaydedildi ve kopyalandı.'),
+                        content: Text('JSON yedeği uygulama klasörüne kaydedildi.'),
                       ),
                     );
                   },
@@ -1399,15 +1090,12 @@ class _ExportImportSubViewState extends ConsumerState<_ExportImportSubView> {
                       if (!context.mounted) return;
                       _csvImportCtrl.clear();
                       ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text('$count kayıt içe aktarıldı.'),
-                        ),
+                        SnackBar(content: Text('$count kayıt içe aktarıldı.')),
                       );
                     } on AppException catch (e) {
                       if (!context.mounted) return;
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text(e.message)),
-                      );
+                      ScaffoldMessenger.of(context)
+                          .showSnackBar(SnackBar(content: Text(e.message)));
                     }
                   },
                   icon: const Icon(Icons.file_download_outlined, size: 18),
@@ -1494,10 +1182,7 @@ class _LegendDot extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 5),
-        Text(
-          label,
-          style: TextStyle(fontSize: 11.5, color: t.subInk),
-        ),
+        Text(label, style: TextStyle(fontSize: 11.5, color: t.subInk)),
       ],
     );
   }

@@ -111,5 +111,15 @@ export function openDatabase(dbFilePath: string): DatabaseSync {
       ON vehicle_expenses(vehicle_id, recorded_at DESC);
   `);
 
+  // V7 göçü: şifre değişiminde eski JWT'leri geçersiz kılmak için token sürümü
+  const userColumns = db.prepare('PRAGMA table_info(users)').all() as Array<{ name: string }>;
+  if (!userColumns.some((c) => c.name === 'token_version')) {
+    db.exec('ALTER TABLE users ADD COLUMN token_version INTEGER NOT NULL DEFAULT 0;');
+  }
+  db.exec(`
+    CREATE INDEX IF NOT EXISTS idx_revoked_tokens_expiry ON revoked_tokens(expires_at);
+    CREATE INDEX IF NOT EXISTS idx_service_reminders_vehicle ON service_reminders(vehicle_id);
+  `);
+
   return db;
 }

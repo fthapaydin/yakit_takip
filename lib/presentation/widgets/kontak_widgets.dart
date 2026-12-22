@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/app_theme.dart';
@@ -6,11 +7,7 @@ import '../../core/theme/app_theme.dart';
 /// Kontak marka amblemi: Koyu arduvaz kadran içinde minimalist İsviçre
 /// takometre yayı ve yakıt damlası merkezli bakır-kehribar ibre.
 class KontakBrandMark extends StatelessWidget {
-  const KontakBrandMark({
-    super.key,
-    this.size = 34,
-    this.showWordmark = false,
-  });
+  const KontakBrandMark({super.key, this.size = 34, this.showWordmark = false});
 
   final double size;
   final bool showWordmark;
@@ -31,9 +28,7 @@ class KontakBrandMark extends StatelessWidget {
           width: 1,
         ),
       ),
-      child: CustomPaint(
-        painter: _KontakGaugeLogoPainter(),
-      ),
+      child: CustomPaint(painter: _KontakGaugeLogoPainter()),
     );
 
     if (!showWordmark) return badge;
@@ -119,11 +114,7 @@ class _KontakGaugeLogoPainter extends CustomPainter {
     final Path dropletNeedle = Path()
       ..moveTo(tip.dx, tip.dy)
       ..lineTo(tangentA.dx, tangentA.dy)
-      ..arcToPoint(
-        tangentB,
-        radius: Radius.circular(hubR),
-        clockwise: true,
-      )
+      ..arcToPoint(tangentB, radius: Radius.circular(hubR), clockwise: true)
       ..close();
 
     canvas.drawPath(dropletNeedle, Paint()..color = const Color(0xFFEA7322));
@@ -142,10 +133,7 @@ class _KontakGaugeLogoPainter extends CustomPainter {
 }
 
 class KontakTabOption<T> {
-  const KontakTabOption({
-    required this.value,
-    required this.label,
-  });
+  const KontakTabOption({required this.value, required this.label});
 
   final T value;
   final String label;
@@ -177,44 +165,56 @@ class KontakTrackTabs<T> extends StatelessWidget {
         border: Border.all(color: t.border, width: 0.8),
       ),
       child: Row(
-        children: options.map((KontakTabOption<T> opt) {
-          final bool active = opt.value == selected;
-          return Expanded(
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () => onChanged(opt.value),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 140),
-                curve: Curves.easeOut,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 6,
-                  vertical: 8.5,
-                ),
-                decoration: BoxDecoration(
-                  color: active ? t.card : Colors.transparent,
-                  borderRadius: BorderRadius.circular(7.5),
-                  border: active
-                      ? Border.all(color: t.border, width: 0.8)
-                      : null,
-                ),
-                alignment: Alignment.center,
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    opt.label,
-                    maxLines: 1,
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: active ? FontWeight.w800 : FontWeight.w600,
-                      color: active ? t.ink : t.subInk,
-                      letterSpacing: -0.1,
+        children: options
+            .map((KontakTabOption<T> opt) {
+              final bool active = opt.value == selected;
+              return Expanded(
+                // Ekran okuyucu: "seçili sekme" bilgisi + en az 44 dp dokunma alanı
+                child: Semantics(
+                  button: true,
+                  selected: active,
+                  label: opt.label,
+                  excludeSemantics: true,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => onChanged(opt.value),
+                    child: AnimatedContainer(
+                      constraints: const BoxConstraints(minHeight: 44),
+                      duration: const Duration(milliseconds: 140),
+                      curve: Curves.easeOut,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 8.5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: active ? t.card : Colors.transparent,
+                        borderRadius: BorderRadius.circular(7.5),
+                        border: active
+                            ? Border.all(color: t.border, width: 0.8)
+                            : null,
+                      ),
+                      alignment: Alignment.center,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          opt.label,
+                          maxLines: 1,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: active
+                                ? FontWeight.w800
+                                : FontWeight.w600,
+                            color: active ? t.ink : t.subInk,
+                            letterSpacing: -0.1,
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ),
-          );
-        }).toList(growable: false),
+              );
+            })
+            .toList(growable: false),
       ),
     );
   }
@@ -240,42 +240,44 @@ class KontakModeChips<T> extends StatelessWidget {
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: Row(
-        children: options.map((KontakTabOption<T> opt) {
-          final bool active = opt.value == selected;
-          return Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(8),
-              onTap: () => onChanged(opt.value),
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 13,
-                  vertical: 8,
-                ),
-                decoration: BoxDecoration(
-                  color: active
-                      ? (t.isDark ? AppColors.fuelAmberBright : AppColors.slateDark)
-                      : t.card,
+        children: options
+            .map((KontakTabOption<T> opt) {
+              final bool active = opt.value == selected;
+              return Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: InkWell(
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(
-                    color: active
-                        ? Colors.transparent
-                        : t.border,
+                  onTap: () => onChanged(opt.value),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 13,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: active
+                          ? (t.isDark
+                                ? AppColors.fuelAmberBright
+                                : AppColors.slateDark)
+                          : t.card,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: active ? Colors.transparent : t.border,
+                      ),
+                    ),
+                    child: Text(
+                      opt.label,
+                      maxLines: 1,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: active ? FontWeight.w700 : FontWeight.w600,
+                        color: active ? Colors.white : t.subInk,
+                      ),
+                    ),
                   ),
                 ),
-                child: Text(
-                  opt.label,
-                  maxLines: 1,
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: active ? FontWeight.w700 : FontWeight.w600,
-                    color: active ? Colors.white : t.subInk,
-                  ),
-                ),
-              ),
-            ),
-          );
-        }).toList(growable: false),
+              );
+            })
+            .toList(growable: false),
       ),
     );
   }

@@ -11,6 +11,7 @@ import '../../../domain/entities/vehicle.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/fleet_provider.dart';
 import '../../widgets/fuel_entry_card.dart';
+import '../../widgets/guarded_actions.dart';
 import '../../widgets/kontak_widgets.dart';
 import '../analytics/analytics_and_tools_screen.dart';
 import '../expenses/expenses_and_reminders_screen.dart';
@@ -44,8 +45,7 @@ class _HomeShellScreenState extends ConsumerState<HomeShellScreen> {
       return;
     }
 
-    final FleetController notifier =
-        ref.read(fleetControllerProvider.notifier);
+    final FleetController notifier = ref.read(fleetControllerProvider.notifier);
     final FleetState current = ref.read(fleetControllerProvider);
     final bool restoreFleet = preserveFleetMode && current.isFleetOverviewMode;
 
@@ -56,10 +56,8 @@ class _HomeShellScreenState extends ConsumerState<HomeShellScreen> {
 
     await Navigator.of(context).push(
       MaterialPageRoute<bool>(
-        builder: (_) => AddFuelEntryScreen(
-          vehicle: vehicle,
-          existingEntry: existingEntry,
-        ),
+        builder: (_) =>
+            AddFuelEntryScreen(vehicle: vehicle, existingEntry: existingEntry),
       ),
     );
 
@@ -81,15 +79,13 @@ class _HomeShellScreenState extends ConsumerState<HomeShellScreen> {
           children: <Widget>[
             const KontakBrandMark(size: 28),
             const SizedBox(width: 10),
-            Text(
-              switch (_tabIndex) {
-                0 => 'Kontak',
-                1 => 'Geçmiş',
-                2 => 'Bakım & Gider',
-                3 => 'Rapor & Araçlar',
-                _ => 'Garajım',
-              },
-            ),
+            Text(switch (_tabIndex) {
+              0 => 'Kontak',
+              1 => 'Geçmiş',
+              2 => 'Bakım & Gider',
+              3 => 'Rapor & Araçlar',
+              _ => 'Garajım',
+            }),
           ],
         ),
         actions: <Widget>[
@@ -167,10 +163,8 @@ class _HomeShellScreenState extends ConsumerState<HomeShellScreen> {
                 _DashboardTab(
                   fleet: fleet,
                   onAddFuelTap: () => _openAddOrEditFuel(activeVehicle),
-                  onAddFuelForVehicleTap: (Vehicle v) => _openAddOrEditFuel(
-                    v,
-                    preserveFleetMode: true,
-                  ),
+                  onAddFuelForVehicleTap: (Vehicle v) =>
+                      _openAddOrEditFuel(v, preserveFleetMode: true),
                   onEditFuelTap: (FuelEntry e) =>
                       _openAddOrEditFuel(activeVehicle, existingEntry: e),
                   onSeeAllTap: () => setState(() => _tabIndex = 1),
@@ -190,8 +184,8 @@ class _HomeShellScreenState extends ConsumerState<HomeShellScreen> {
           ),
         ],
       ),
-      floatingActionButton: ((_tabIndex == 0 && !fleet.isFleetOverviewMode) ||
-              _tabIndex == 1)
+      floatingActionButton:
+          ((_tabIndex == 0 && !fleet.isFleetOverviewMode) || _tabIndex == 1)
           ? FloatingActionButton.extended(
               backgroundColor: AppColors.fuelAmber,
               foregroundColor: Colors.white,
@@ -352,6 +346,17 @@ class _DashboardTab extends ConsumerWidget {
       return const Center(child: CircularProgressIndicator());
     }
 
+    // Yükleme hatası "araç yok" boş ekranıyla karıştırılmamalı
+    if (fleet.errorMessage != null && fleet.vehicles.isEmpty) {
+      return KontakEmptyState(
+        icon: Icons.cloud_off_outlined,
+        title: 'Veriler Yüklenemedi',
+        subtitle: fleet.errorMessage!,
+        actionLabel: 'Tekrar Dene',
+        onAction: () => ref.read(fleetControllerProvider.notifier).refreshAll(),
+      );
+    }
+
     final Vehicle? vehicle = fleet.selectedVehicle;
     if (vehicle == null) {
       return KontakEmptyState(
@@ -460,261 +465,269 @@ class _DashboardTab extends ConsumerWidget {
                 ),
                 const SizedBox(height: 10),
 
-          // KADRAN GÖSTERGESİ
-          Container(
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              color: AppColors.slateDark,
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
+                // KADRAN GÖSTERGESİ
+                Container(
+                  padding: const EdgeInsets.all(18),
+                  decoration: BoxDecoration(
+                    color: AppColors.slateDark,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: <Widget>[
+                          const Text(
+                            'GÜNCEL KADRAN',
+                            style: TextStyle(
+                              color: Colors.white60,
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 1.0,
+                            ),
+                          ),
+                          if (latest != null)
+                            Text(
+                              TrFormatters.shortDate(latest.entry.recordedAt),
+                              style: const TextStyle(
+                                color: Colors.white70,
+                                fontSize: 12,
+                              ),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          TrFormatters.km(displayedKm),
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 30,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.5,
+                            fontFeatures: AppTheme.tabularNums,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      if (latest == null)
+                        const Text(
+                          'İlk yakıt veya kadran kaydını ekleyin.',
+                          style: TextStyle(color: Colors.white70, fontSize: 13),
+                        )
+                      else if (latest.isBaseline)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 11,
+                            vertical: 9,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.08),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            'Başlangıç: ${TrFormatters.liters(latest.entry.liters)} • ${TrFormatters.currency(latest.entry.totalCost)}',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              fontFeatures: AppTheme.tabularNums,
+                            ),
+                          ),
+                        )
+                      else
+                        Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: AppColors.slateMid,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Row(
+                            children: <Widget>[
+                              Expanded(
+                                child: _DarkStatItem(
+                                  label: 'SON MESAFE',
+                                  value: TrFormatters.km(
+                                    latest.distanceDeltaKm ?? 0,
+                                    showPlusSign: true,
+                                  ),
+                                  accent: const Color(0xFFF59E56),
+                                ),
+                              ),
+                              Expanded(
+                                child: _DarkStatItem(
+                                  label: 'TÜKETİM',
+                                  value: latest.consumptionPer100Km != null
+                                      ? '${TrFormatters.decimal(latest.consumptionPer100Km!)} ${vehicle.fuelType.unitSymbol}/100'
+                                      : '—',
+                                ),
+                              ),
+                              Expanded(
+                                child: _DarkStatItem(
+                                  label: 'MALİYET',
+                                  value: latest.costPerKm != null
+                                      ? TrFormatters.costPerKm(
+                                          latest.costPerKm!,
+                                        )
+                                      : '—',
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+
+                if (summary.anomalyCount > 0) ...<Widget>[
+                  const SizedBox(height: 10),
+                  InkWell(
+                    onTap: onSeeAllTap,
+                    borderRadius: BorderRadius.circular(10),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 13,
+                        vertical: 10,
+                      ),
+                      decoration: BoxDecoration(
+                        color: t.dangerBg,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Row(
+                        children: <Widget>[
+                          Icon(
+                            Icons.gpp_maybe_outlined,
+                            size: 18,
+                            color: t.danger,
+                          ),
+                          const SizedBox(width: 9),
+                          Expanded(
+                            child: Text(
+                              '${summary.anomalyCount} kayıtta tüketim/görsel uyarısı var',
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w700,
+                                color: t.danger,
+                              ),
+                            ),
+                          ),
+                          Icon(Icons.chevron_right, size: 18, color: t.danger),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+
+                if (fleet.activeReminders.isNotEmpty) ...<Widget>[
+                  const SizedBox(height: 10),
+                  _DashboardRemindersStrip(
+                    reminders: fleet.activeReminders,
+                    currentKm: displayedKm,
+                    onTap: onOpenRemindersTap,
+                  ),
+                ],
+
+                const SizedBox(height: 12),
+
+                Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: _SummaryStatCard(
+                        label: 'Toplam Mesafe',
+                        value: TrFormatters.km(summary.totalTrackedDistanceKm),
+                        sub: '${summary.totalEntries} kayıt',
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: _SummaryStatCard(
+                        label: 'Ort. Tüketim',
+                        value: summary.averageConsumptionPer100Km != null
+                            ? '${TrFormatters.decimal(summary.averageConsumptionPer100Km!)} ${vehicle.fuelType.unitSymbol}/100'
+                            : '—',
+                        sub: summary.totalOwnershipCostPerKm != null
+                            ? 'Toplam: ${TrFormatters.costPerKm(summary.totalOwnershipCostPerKm!)}'
+                            : '2. kayıtta hesaplanır',
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: _SummaryStatCard(
+                        label: 'Yakıt Toplamı',
+                        value: TrFormatters.currency(summary.totalCost),
+                        sub:
+                            '${TrFormatters.decimal(summary.totalLiters)} ${vehicle.fuelType.unitSymbol}',
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: _SummaryStatCard(
+                        label: 'Genel Gider',
+                        value: TrFormatters.currency(summary.grandTotalCost),
+                        sub: summary.totalExpensesCost > 0
+                            ? 'Bakım: ${TrFormatters.currency(summary.totalExpensesCost)}'
+                            : 'Ek gider yok',
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 18),
+
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: <Widget>[
-                    const Text(
-                      'GÜNCEL KADRAN',
+                    Text(
+                      'Son Kayıtlar',
                       style: TextStyle(
-                        color: Colors.white60,
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 1.0,
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w800,
+                        color: t.ink,
                       ),
                     ),
-                    if (latest != null)
-                      Text(
-                        TrFormatters.shortDate(latest.entry.recordedAt),
-                        style: const TextStyle(
-                          color: Colors.white70,
-                          fontSize: 12,
-                        ),
+                    if (fleet.analyzedNewestFirst.length > 3)
+                      TextButton(
+                        onPressed: onSeeAllTap,
+                        child: const Text('Tümü'),
                       ),
                   ],
                 ),
-                const SizedBox(height: 6),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    TrFormatters.km(displayedKm),
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 30,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.5,
-                      fontFeatures: AppTheme.tabularNums,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 14),
-                if (latest == null)
-                  const Text(
-                    'İlk yakıt veya kadran kaydını ekleyin.',
-                    style: TextStyle(color: Colors.white70, fontSize: 13),
-                  )
-                else if (latest.isBaseline)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 11,
-                      vertical: 9,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.08),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      'Başlangıç: ${TrFormatters.liters(latest.entry.liters)} • ${TrFormatters.currency(latest.entry.totalCost)}',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                        fontFeatures: AppTheme.tabularNums,
+                const SizedBox(height: 8),
+                if (fleet.analyzedNewestFirst.isEmpty)
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: OutlinedButton.icon(
+                        onPressed: onAddFuelTap,
+                        icon: const Icon(Icons.add, size: 18),
+                        label: const Text('İlk Yakıt Kaydını Ekle'),
                       ),
                     ),
                   )
                 else
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: AppColors.slateMid,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Row(
-                      children: <Widget>[
-                        Expanded(
-                          child: _DarkStatItem(
-                            label: 'SON MESAFE',
-                            value: TrFormatters.km(
-                              latest.distanceDeltaKm ?? 0,
-                              showPlusSign: true,
-                            ),
-                            accent: const Color(0xFFF59E56),
+                  ...fleet.analyzedNewestFirst
+                      .take(4)
+                      .map(
+                        (AnalyzedFuelEntry item) => Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: FuelEntryCard(
+                            analyzed: item,
+                            onEdit: () => onEditFuelTap(item.entry),
                           ),
                         ),
-                        Expanded(
-                          child: _DarkStatItem(
-                            label: 'TÜKETİM',
-                            value: latest.consumptionPer100Km != null
-                                ? '${TrFormatters.decimal(latest.consumptionPer100Km!)} ${vehicle.fuelType.unitSymbol}/100'
-                                : '—',
-                          ),
-                        ),
-                        Expanded(
-                          child: _DarkStatItem(
-                            label: 'MALİYET',
-                            value: latest.costPerKm != null
-                                ? TrFormatters.costPerKm(latest.costPerKm!)
-                                : '—',
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                      ),
               ],
             ),
           ),
-
-          if (summary.anomalyCount > 0) ...<Widget>[
-            const SizedBox(height: 10),
-            InkWell(
-              onTap: onSeeAllTap,
-              borderRadius: BorderRadius.circular(10),
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 13,
-                  vertical: 10,
-                ),
-                decoration: BoxDecoration(
-                  color: t.dangerBg,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Row(
-                  children: <Widget>[
-                    Icon(Icons.gpp_maybe_outlined, size: 18, color: t.danger),
-                    const SizedBox(width: 9),
-                    Expanded(
-                      child: Text(
-                        '${summary.anomalyCount} kayıtta tüketim/görsel uyarısı var',
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w700,
-                          color: t.danger,
-                        ),
-                      ),
-                    ),
-                    Icon(Icons.chevron_right, size: 18, color: t.danger),
-                  ],
-                ),
-              ),
-            ),
-          ],
-
-          if (fleet.activeReminders.isNotEmpty) ...<Widget>[
-            const SizedBox(height: 10),
-            _DashboardRemindersStrip(
-              reminders: fleet.activeReminders,
-              currentKm: displayedKm,
-              onTap: onOpenRemindersTap,
-            ),
-          ],
-
-          const SizedBox(height: 12),
-
-          Row(
-            children: <Widget>[
-              Expanded(
-                child: _SummaryStatCard(
-                  label: 'Toplam Mesafe',
-                  value: TrFormatters.km(summary.totalTrackedDistanceKm),
-                  sub: '${summary.totalEntries} kayıt',
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _SummaryStatCard(
-                  label: 'Ort. Tüketim',
-                  value: summary.averageConsumptionPer100Km != null
-                      ? '${TrFormatters.decimal(summary.averageConsumptionPer100Km!)} ${vehicle.fuelType.unitSymbol}/100'
-                      : '—',
-                  sub: summary.totalOwnershipCostPerKm != null
-                      ? 'Toplam: ${TrFormatters.costPerKm(summary.totalOwnershipCostPerKm!)}'
-                      : '2. kayıtta hesaplanır',
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: <Widget>[
-              Expanded(
-                child: _SummaryStatCard(
-                  label: 'Yakıt Toplamı',
-                  value: TrFormatters.currency(summary.totalCost),
-                  sub:
-                      '${TrFormatters.decimal(summary.totalLiters)} ${vehicle.fuelType.unitSymbol}',
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _SummaryStatCard(
-                  label: 'Genel Gider',
-                  value: TrFormatters.currency(summary.grandTotalCost),
-                  sub: summary.totalExpensesCost > 0
-                      ? 'Bakım: ${TrFormatters.currency(summary.totalExpensesCost)}'
-                      : 'Ek gider yok',
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 18),
-
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: <Widget>[
-              Text(
-                'Son Kayıtlar',
-                style: TextStyle(
-                  fontSize: 15.5,
-                  fontWeight: FontWeight.w800,
-                  color: t.ink,
-                ),
-              ),
-              if (fleet.analyzedNewestFirst.length > 3)
-                TextButton(
-                  onPressed: onSeeAllTap,
-                  child: const Text('Tümü'),
-                ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          if (fleet.analyzedNewestFirst.isEmpty)
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: OutlinedButton.icon(
-                  onPressed: onAddFuelTap,
-                  icon: const Icon(Icons.add, size: 18),
-                  label: const Text('İlk Yakıt Kaydını Ekle'),
-                ),
-              ),
-            )
-          else
-            ...fleet.analyzedNewestFirst.take(4).map(
-                  (AnalyzedFuelEntry item) => Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: FuelEntryCard(
-                      analyzed: item,
-                      onEdit: () => onEditFuelTap(item.entry),
-                    ),
-                  ),
-                ),
-        ],
-      ),
-    ),
-  ),
-],
-);
+        ),
+      ],
+    );
   }
 }
 
@@ -726,8 +739,7 @@ class _FleetQuickSwitcherBar extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final KontakTokens t = KontakTokens.of(context);
-    final FleetController notifier =
-        ref.read(fleetControllerProvider.notifier);
+    final FleetController notifier = ref.read(fleetControllerProvider.notifier);
 
     return Container(
       height: 44,
@@ -801,18 +813,12 @@ class _SwitcherPill extends StatelessWidget {
         decoration: BoxDecoration(
           color: selected ? AppColors.fuelAmber : t.card,
           borderRadius: BorderRadius.circular(9),
-          border: Border.all(
-            color: selected ? AppColors.fuelAmber : t.border,
-          ),
+          border: Border.all(color: selected ? AppColors.fuelAmber : t.border),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            Icon(
-              icon,
-              size: 15,
-              color: selected ? Colors.white : t.subInk,
-            ),
+            Icon(icon, size: 15, color: selected ? Colors.white : t.subInk),
             const SizedBox(width: 6),
             Text(
               label,
@@ -853,11 +859,12 @@ class _FleetOverviewViewState extends ConsumerState<_FleetOverviewView> {
 
     final List<VehicleFleetMetric> filtered = overview.vehicleMetrics
         .where((VehicleFleetMetric m) {
-      if (q.isEmpty) return true;
-      return m.vehicle.plate.toLowerCase().contains(q) ||
-          m.vehicle.name.toLowerCase().contains(q) ||
-          (m.lastDriverName ?? '').toLowerCase().contains(q);
-    }).toList(growable: false);
+          if (q.isEmpty) return true;
+          return m.vehicle.plate.toLowerCase().contains(q) ||
+              m.vehicle.name.toLowerCase().contains(q) ||
+              (m.lastDriverName ?? '').toLowerCase().contains(q);
+        })
+        .toList(growable: false);
 
     return RefreshIndicator(
       onRefresh: () => ref.read(fleetControllerProvider.notifier).refreshAll(),
@@ -935,8 +942,9 @@ class _FleetOverviewViewState extends ConsumerState<_FleetOverviewView> {
                         Expanded(
                           child: _DarkStatItem(
                             label: 'FİLO MESAFE',
-                            value:
-                                TrFormatters.km(overview.totalFleetDistanceKm),
+                            value: TrFormatters.km(
+                              overview.totalFleetDistanceKm,
+                            ),
                             accent: const Color(0xFFF59E56),
                           ),
                         ),
@@ -1144,7 +1152,8 @@ class _FleetVehicleCard extends StatelessWidget {
                       child: _FleetMetricCell(
                         label: 'Toplam Tutar',
                         value: TrFormatters.currency(metric.grandTotalCost),
-                        sub: '${TrFormatters.decimal(metric.totalLiters)} $unit',
+                        sub:
+                            '${TrFormatters.decimal(metric.totalLiters)} $unit',
                       ),
                     ),
                   ],
@@ -1237,13 +1246,13 @@ class _DashboardRemindersStrip extends StatelessWidget {
     final Color bg = st.isOverdue
         ? t.dangerBg
         : st.isDueSoon
-            ? t.accentBg
-            : t.positiveBg;
+        ? t.accentBg
+        : t.positiveBg;
     final Color fg = st.isOverdue
         ? t.danger
         : st.isDueSoon
-            ? t.accent
-            : t.positive;
+        ? t.accent
+        : t.positive;
 
     return InkWell(
       onTap: onTap,
@@ -1304,15 +1313,16 @@ class _HistoryTabState extends ConsumerState<_HistoryTab> {
   @override
   Widget build(BuildContext context) {
     final String q = _searchQuery.trim().toLowerCase();
-    final List<AnalyzedFuelEntry> list = widget.fleet.analyzedNewestFirst
+    final List<AnalyzedFuelEntry> list = widget.fleet.historyNewestFirst
         .where((AnalyzedFuelEntry item) {
-      if (q.isEmpty) return true;
-      final FuelEntry e = item.entry;
-      return (e.stationName ?? '').toLowerCase().contains(q) ||
-          (e.notes ?? '').toLowerCase().contains(q) ||
-          (e.driverName ?? '').toLowerCase().contains(q) ||
-          e.odometerKm.toString().contains(q);
-    }).toList(growable: false);
+          if (q.isEmpty) return true;
+          final FuelEntry e = item.entry;
+          return (e.stationName ?? '').toLowerCase().contains(q) ||
+              (e.notes ?? '').toLowerCase().contains(q) ||
+              (e.driverName ?? '').toLowerCase().contains(q) ||
+              e.odometerKm.toString().contains(q);
+        })
+        .toList(growable: false);
 
     return Column(
       children: <Widget>[
@@ -1376,30 +1386,20 @@ class _HistoryTabState extends ConsumerState<_HistoryTab> {
                       analyzed: item,
                       onEdit: () => widget.onEditFuelTap(item.entry),
                       onDelete: () async {
-                        final bool? confirm = await showDialog<bool>(
-                          context: context,
-                          builder: (BuildContext ctx) => AlertDialog(
-                            title: const Text('Kaydı Sil'),
-                            content: Text(
-                              '${TrFormatters.km(item.entry.odometerKm)} kaydı silinsin mi?',
-                            ),
-                            actions: <Widget>[
-                              TextButton(
-                                onPressed: () => Navigator.of(ctx).pop(false),
-                                child: const Text('İptal'),
-                              ),
-                              FilledButton(
-                                onPressed: () => Navigator.of(ctx).pop(true),
-                                child: const Text('Sil'),
-                              ),
-                            ],
-                          ),
+                        final bool confirm = await confirmDestructive(
+                          context,
+                          title: 'Kaydı Sil',
+                          message:
+                              '${TrFormatters.km(item.entry.odometerKm)} kaydı kalıcı olarak silinsin mi?',
                         );
-                        if (confirm == true) {
-                          await ref
+                        if (!confirm || !context.mounted) return;
+                        await runGuarded(
+                          context,
+                          () => ref
                               .read(fleetControllerProvider.notifier)
-                              .removeFuelEntry(item.entry.id);
-                        }
+                              .removeFuelEntry(item.entry.id),
+                          successMessage: 'Kayıt silindi.',
+                        );
                       },
                     );
                   },
@@ -1411,11 +1411,7 @@ class _HistoryTabState extends ConsumerState<_HistoryTab> {
 }
 
 class _DarkStatItem extends StatelessWidget {
-  const _DarkStatItem({
-    required this.label,
-    required this.value,
-    this.accent,
-  });
+  const _DarkStatItem({required this.label, required this.value, this.accent});
 
   final String label;
   final String value;

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/formatters/tr_formatters.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../domain/entities/app_user.dart';
 import '../../../domain/entities/glovebox_profile.dart';
 import '../../../domain/entities/vehicle.dart';
 import '../../../domain/services/analytics_and_export_service.dart';
@@ -12,10 +13,7 @@ import '../../providers/fleet_provider.dart';
 import '../../widgets/kontak_widgets.dart';
 
 class DigitalGloveboxScreen extends ConsumerStatefulWidget {
-  const DigitalGloveboxScreen({
-    super.key,
-    required this.vehicle,
-  });
+  const DigitalGloveboxScreen({super.key, required this.vehicle});
 
   final Vehicle vehicle;
 
@@ -37,27 +35,68 @@ class _DigitalGloveboxScreenState extends ConsumerState<DigitalGloveboxScreen> {
   TireSeasonType _tireSeason = TireSeasonType.summer;
   bool _saving = false;
 
+  /// Profil bu araca ait olarak yüklenene kadar Kaydet kapalıdır:
+  /// başka aracın torpido bilgisinin bu araca yazılmasını engeller (V7 §3.1).
+  bool _loaded = false;
+
   @override
   void initState() {
     super.initState();
-    final VehicleGloveboxProfile? p =
-        ref.read(fleetControllerProvider).gloveboxProfile;
-    _oilSpecCtrl = TextEditingController(text: p?.engineOilSpec ?? '');
-    _oilCapCtrl = TextEditingController(text: p?.oilCapacityLiters ?? '');
-    _tireSpecCtrl = TextEditingController(text: p?.tireSizeAndPressure ?? '');
-    _tireKmCtrl = TextEditingController(
-      text: p?.tireMountedAtKm != null
-          ? TrFormatters.integer(p!.tireMountedAtKm!)
-          : '',
-    );
-    _batteryCtrl = TextEditingController(text: p?.batteryInstallDate ?? '');
-    _insuranceCtrl =
-        TextEditingController(text: p?.insuranceCompanyAndPolicyNo ?? '');
-    _kaskoCtrl = TextEditingController(text: p?.kaskoCompanyAndPolicyNo ?? '');
-    _roadsideCtrl =
-        TextEditingController(text: p?.roadsideAssistancePhone ?? '');
-    _partsCtrl = TextEditingController(text: p?.partCodesAndNotes ?? '');
-    _tireSeason = p?.activeTireSeason ?? TireSeasonType.summer;
+    _oilSpecCtrl = TextEditingController();
+    _oilCapCtrl = TextEditingController();
+    _tireSpecCtrl = TextEditingController();
+    _tireKmCtrl = TextEditingController();
+    _batteryCtrl = TextEditingController();
+    _insuranceCtrl = TextEditingController();
+    _kaskoCtrl = TextEditingController();
+    _roadsideCtrl = TextEditingController();
+    _partsCtrl = TextEditingController();
+
+    final VehicleGloveboxProfile? cached = ref
+        .read(fleetControllerProvider)
+        .gloveboxProfile;
+    if (cached != null && cached.vehicleId == widget.vehicle.id) {
+      _apply(cached);
+      _loaded = true;
+    } else {
+      _loadForVehicle();
+    }
+  }
+
+  Future<void> _loadForVehicle() async {
+    try {
+      final VehicleGloveboxProfile? p = await ref
+          .read(fleetRepositoryProvider)
+          .getGloveboxProfile(
+            ownerId: widget.vehicle.ownerId,
+            vehicleId: widget.vehicle.id,
+          );
+      if (!mounted) return;
+      setState(() {
+        if (p != null && p.vehicleId == widget.vehicle.id) _apply(p);
+        _loaded = true;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Torpido bilgileri yüklenemedi.')),
+      );
+    }
+  }
+
+  void _apply(VehicleGloveboxProfile p) {
+    _oilSpecCtrl.text = p.engineOilSpec ?? '';
+    _oilCapCtrl.text = p.oilCapacityLiters ?? '';
+    _tireSpecCtrl.text = p.tireSizeAndPressure ?? '';
+    _tireKmCtrl.text = p.tireMountedAtKm != null
+        ? TrFormatters.integer(p.tireMountedAtKm!)
+        : '';
+    _batteryCtrl.text = p.batteryInstallDate ?? '';
+    _insuranceCtrl.text = p.insuranceCompanyAndPolicyNo ?? '';
+    _kaskoCtrl.text = p.kaskoCompanyAndPolicyNo ?? '';
+    _roadsideCtrl.text = p.roadsideAssistancePhone ?? '';
+    _partsCtrl.text = p.partCodesAndNotes ?? '';
+    _tireSeason = p.activeTireSeason;
   }
 
   @override
@@ -77,7 +116,9 @@ class _DigitalGloveboxScreenState extends ConsumerState<DigitalGloveboxScreen> {
   Future<void> _save() async {
     setState(() => _saving = true);
     try {
-      await ref.read(fleetControllerProvider.notifier).saveGloveboxProfile(
+      await ref
+          .read(fleetControllerProvider.notifier)
+          .saveGloveboxProfile(
             vehicleId: widget.vehicle.id,
             engineOilSpec: _oilSpecCtrl.text,
             oilCapacityLiters: _oilCapCtrl.text,
@@ -95,6 +136,15 @@ class _DigitalGloveboxScreenState extends ConsumerState<DigitalGloveboxScreen> {
         const SnackBar(content: Text('Torpido bilgileri kaydedildi.')),
       );
       Navigator.of(context).pop();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            e is AppException ? e.message : 'Torpido bilgileri kaydedilemedi.',
+          ),
+        ),
+      );
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -106,10 +156,9 @@ class _DigitalGloveboxScreenState extends ConsumerState<DigitalGloveboxScreen> {
     final KontakTokens t = KontakTokens.of(context);
     final int currentKm = fleet.currentVehicleKm;
     final int? mountedKm = TrFormatters.parseInteger(_tireKmCtrl.text);
-    final int? drivenOnTires =
-        (mountedKm != null && currentKm >= mountedKm)
-            ? (currentKm - mountedKm)
-            : null;
+    final int? drivenOnTires = (mountedKm != null && currentKm >= mountedKm)
+        ? (currentKm - mountedKm)
+        : null;
 
     return Scaffold(
       appBar: AppBar(
@@ -326,7 +375,10 @@ class _DigitalGloveboxScreenState extends ConsumerState<DigitalGloveboxScreen> {
                       keyboardType: TextInputType.phone,
                       decoration: const InputDecoration(
                         labelText: 'Çekici / Yol Yardım Tel',
-                        prefixIcon: Icon(Icons.phone_in_talk_outlined, size: 19),
+                        prefixIcon: Icon(
+                          Icons.phone_in_talk_outlined,
+                          size: 19,
+                        ),
                       ),
                     ),
                   ],
@@ -335,7 +387,7 @@ class _DigitalGloveboxScreenState extends ConsumerState<DigitalGloveboxScreen> {
             ),
             const SizedBox(height: 18),
             FilledButton.icon(
-              onPressed: _saving ? null : _save,
+              onPressed: (_saving || !_loaded) ? null : _save,
               icon: const Icon(Icons.check_rounded),
               label: const Text('Kaydet'),
             ),
@@ -347,10 +399,7 @@ class _DigitalGloveboxScreenState extends ConsumerState<DigitalGloveboxScreen> {
 }
 
 class VerifiedResalePassportScreen extends ConsumerStatefulWidget {
-  const VerifiedResalePassportScreen({
-    super.key,
-    required this.vehicle,
-  });
+  const VerifiedResalePassportScreen({super.key, required this.vehicle});
 
   final Vehicle vehicle;
 
@@ -370,20 +419,20 @@ class _VerifiedResalePassportScreenState
     final KontakTokens t = KontakTokens.of(context);
     final VerifiedPassportMetrics metrics =
         VerifiedVehiclePassportService.computeMetrics(
-      vehicle: widget.vehicle,
-      analyzedEntries: fleet.analyzedEntries,
-      expenses: fleet.expenses,
-    );
+          vehicle: widget.vehicle,
+          analyzedEntries: fleet.analyzedEntries,
+          expenses: fleet.expenses,
+        );
     final String reportText =
         VerifiedVehiclePassportService.generateShareableReport(
-      vehicle: widget.vehicle,
-      summary: fleet.summary,
-      analyzedEntries: fleet.analyzedEntries,
-      expenses: fleet.expenses,
-      glovebox: fleet.gloveboxProfile,
-      hidePlate: _hidePlate,
-      hideFinancialAmounts: _hideFinancialAmounts,
-    );
+          vehicle: widget.vehicle,
+          summary: fleet.summary,
+          analyzedEntries: fleet.analyzedEntries,
+          expenses: fleet.expenses,
+          glovebox: fleet.gloveboxProfile,
+          hidePlate: _hidePlate,
+          hideFinancialAmounts: _hideFinancialAmounts,
+        );
 
     return Scaffold(
       appBar: AppBar(title: const Text('Doğrulanmış KM Karnesi')),
@@ -464,8 +513,10 @@ class _VerifiedResalePassportScreenState
                     activeThumbColor: t.accent,
                     title: const Text(
                       'TL Tutarlarını Gizle',
-                      style:
-                          TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                     onChanged: (bool v) =>
                         setState(() => _hideFinancialAmounts = v),
@@ -477,8 +528,10 @@ class _VerifiedResalePassportScreenState
                     activeThumbColor: t.accent,
                     title: const Text(
                       'Plakayı Maskele',
-                      style:
-                          TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                     onChanged: (bool v) => setState(() => _hidePlate = v),
                   ),
@@ -505,18 +558,17 @@ class _VerifiedResalePassportScreenState
             FilledButton.icon(
               onPressed: () async {
                 await Clipboard.setData(ClipboardData(text: reportText));
-                final String savedPath =
-                    await AnalyticsAndExportService.saveExportFile(
+                final String
+                savedPath = await AnalyticsAndExportService.saveExportFile(
                   fileName:
-                      'kontak_karne_${widget.vehicle.plate.replaceAll(' ', '_')}.txt',
+                      // Plaka gizliyse dosya adı da gerçek plakayı sızdırmamalı
+                      'kontak_karne_${(_hidePlate ? VerifiedVehiclePassportService.maskPlate(widget.vehicle.plate) : widget.vehicle.plate).replaceAll(RegExp(r'[^A-Za-z0-9*]'), '_')}.txt',
                   content: reportText,
                   includeUtf8Bom: true,
                 );
                 if (!context.mounted) return;
                 ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text('Karne kopyalandı ($savedPath).'),
-                  ),
+                  SnackBar(content: Text('Karne kopyalandı ($savedPath).')),
                 );
               },
               icon: const Icon(Icons.copy_outlined, size: 18),

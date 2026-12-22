@@ -3,12 +3,14 @@ import type { AddressInfo } from 'node:net';
 import test from 'node:test';
 import { createApiServer } from '../src/app.ts';
 import { openDatabase } from '../src/db.ts';
+import { FuelDataService } from '../src/fuelData.ts';
 
 test('Güvenli Auth, Şifre Politikası, Şifremi Unuttum ve Kronolojik KM Doğrulaması', async () => {
   const db = openDatabase(':memory:');
   const server = createApiServer({
     db,
     jwtSecret: 'unit-test-super-secret-key-2026-yakit-takip',
+    fuelData: new FuelDataService({ collectApiKey: '' }),
   });
 
   await new Promise<void>((resolve) => server.listen(0, resolve));
@@ -19,6 +21,10 @@ test('Güvenli Auth, Şifre Politikası, Şifremi Unuttum ve Kronolojik KM Doğr
     // 0. Bölgesel yakıt fiyatları proxy uç noktası çalışmalı
     const priceRes = await fetch(`${base}/fuel-prices?city=ankara`);
     assert.equal(priceRes.status, 200);
+    // Anahtar yoksa uydurma fiyat üretilmez
+    const priceBody = (await priceRes.json()) as { available: boolean; prices: unknown[] };
+    assert.equal(priceBody.available, false);
+    assert.equal(priceBody.prices.length, 0);
 
     // 1. Zayıf şifre reddedilmeli
     const weakRes = await fetch(`${base}/auth/register`, {
@@ -145,16 +151,45 @@ test('Güvenli Auth, Şifre Politikası, Şifremi Unuttum ve Kronolojik KM Doğr
       }),
     });
     assert.equal(resetRes.status, 200);
+    const resetData = (await resetRes.json()) as { recoveryKey: string };
+    assert.ok(resetData.recoveryKey);
+    assert.notEqual(resetData.recoveryKey, regData.recoveryKey);
 
-    // 7. Çıkış yapıldığında eski JWT iptal edilmeli
+    // 6b. Şifre sıfırlandıktan sonra eski JWT geçersiz olmalı
+    const staleRes = await fetch(`${base}/vehicles`, {
+      headers: { Authorization: `Bearer ${regData.token}` },
+    });
+    assert.equal(staleRes.status, 401);
+
+    // 6c. Eski kurtarma anahtarı tek kullanımlık: tekrar kullanılamaz
+    const reuseRes = await fetch(`${base}/auth/forgot-password`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: 'fatih@test.com',
+        recoveryKey: regData.recoveryKey,
+        newPassword: 'Baska#Sifre2028',
+      }),
+    });
+    assert.equal(reuseRes.status, 401);
+
+    // 7. Yeni şifreyle giriş; çıkış yapıldığında JWT iptal edilmeli
+    const loginRes = await fetch(`${base}/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'fatih@test.com', password: 'Yeni#Sifre2027' }),
+    });
+    assert.equal(loginRes.status, 200);
+    const { token } = (await loginRes.json()) as { token: string };
+
     const outRes = await fetch(`${base}/auth/logout`, {
       method: 'POST',
-      headers: { Authorization: `Bearer ${regData.token}` },
+      headers: { Authorization: `Bearer ${token}` },
     });
     assert.equal(outRes.status, 200);
 
     const afterLogout = await fetch(`${base}/vehicles`, {
-      headers: { Authorization: `Bearer ${regData.token}` },
+      headers: { Authorization: `Bearer ${token}` },
     });
     assert.equal(afterLogout.status, 401);
   } finally {

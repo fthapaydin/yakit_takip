@@ -1,6 +1,10 @@
 import crypto from 'node:crypto';
+import { promisify } from 'node:util';
 
-const PBKDF2_ITERATIONS = 120_000;
+const pbkdf2Async = promisify(crypto.pbkdf2);
+
+/** OWASP 2023+ önerisi: PBKDF2-HMAC-SHA512 için en az 210.000 iterasyon. */
+export const PBKDF2_ITERATIONS = 210_000;
 const KEY_LENGTH = 64;
 const DIGEST = 'sha512';
 const RECOVERY_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -9,32 +13,51 @@ export interface JwtPayload {
   sub: string;
   email: string;
   jti: string;
+  /** Şifre değişiminde/sıfırlamada artırılır; eski jetonları geçersiz kılar. */
+  ver: number;
   iat: number;
   exp: number;
 }
 
-export function hashSecret(secret: string, customSalt?: string): string {
+/**
+ * Event loop'u bloklamayan (libuv thread pool) asenkron PBKDF2 özetleme.
+ */
+export async function hashSecret(
+  secret: string,
+  customSalt?: string,
+  iterations = PBKDF2_ITERATIONS,
+): Promise<string> {
   const salt = customSalt ?? crypto.randomBytes(16).toString('base64url');
-  const derived = crypto
-    .pbkdf2Sync(secret, salt, PBKDF2_ITERATIONS, KEY_LENGTH, DIGEST)
-    .toString('base64url');
-  return `${PBKDF2_ITERATIONS}:${salt}:${derived}`;
+  const derived = (
+    await pbkdf2Async(secret, salt, iterations, KEY_LENGTH, DIGEST)
+  ).toString('base64url');
+  return `${iterations}:${salt}:${derived}`;
 }
 
-export function verifySecret(candidate: string, storedHash: string): boolean {
+export async function verifySecret(
+  candidate: string,
+  storedHash: string,
+): Promise<boolean> {
   const parts = storedHash.split(':');
   if (parts.length !== 3) return false;
   const iterations = Number.parseInt(parts[0], 10);
-  if (!Number.isFinite(iterations) || iterations <= 0) return false;
+  if (!Number.isFinite(iterations) || iterations <= 0 || iterations > 5_000_000) {
+    return false;
+  }
   const salt = parts[1];
   const expected = Buffer.from(parts[2], 'utf8');
-  const actualString = crypto
-    .pbkdf2Sync(candidate, salt, iterations, KEY_LENGTH, DIGEST)
-    .toString('base64url');
-  const actual = Buffer.from(actualString, 'utf8');
+  const actual = Buffer.from(
+    (await pbkdf2Async(candidate, salt, iterations, KEY_LENGTH, DIGEST)).toString(
+      'base64url',
+    ),
+    'utf8',
+  );
   if (expected.length !== actual.length) return false;
   return crypto.timingSafeEqual(expected, actual);
 }
+
+/** Var olmayan hesaplarda da aynı süreyi harcamak için sahte özet (kullanıcı keşfini engeller). */
+export const DUMMY_HASH = `${PBKDF2_ITERATIONS}:dummy-salt-for-timing:${'A'.repeat(86)}`;
 
 export function generateRecoveryKey(): string {
   const groups: string[] = [];
@@ -57,6 +80,7 @@ export function signJwt(
   userId: string,
   email: string,
   secretKey: string,
+  tokenVersion = 0,
   ttlSeconds = 60 * 60 * 12,
 ): { token: string; jti: string; exp: number } {
   const now = Math.floor(Date.now() / 1000);
@@ -65,7 +89,14 @@ export function signJwt(
   const header = Buffer.from(
     JSON.stringify({ alg: 'HS256', typ: 'JWT' }),
   ).toString('base64url');
-  const payload: JwtPayload = { sub: userId, email, jti, iat: now, exp };
+  const payload: JwtPayload = {
+    sub: userId,
+    email,
+    jti,
+    ver: tokenVersion,
+    iat: now,
+    exp,
+  };
   const payloadB64 = Buffer.from(JSON.stringify(payload)).toString('base64url');
   const signature = crypto
     .createHmac('sha256', secretKey)
@@ -78,6 +109,14 @@ export function verifyJwt(token: string, secretKey: string): JwtPayload | null {
   const parts = token.split('.');
   if (parts.length !== 3) return null;
   const [headerB64, payloadB64, signatureB64] = parts;
+  try {
+    const header = JSON.parse(Buffer.from(headerB64, 'base64url').toString('utf8')) as {
+      alg?: string;
+    };
+    if (header.alg !== 'HS256') return null;
+  } catch {
+    return null;
+  }
   const expectedSig = crypto
     .createHmac('sha256', secretKey)
     .update(`${headerB64}.${payloadB64}`)
@@ -97,7 +136,7 @@ export function verifyJwt(token: string, secretKey: string): JwtPayload | null {
     if (!decoded.exp || decoded.exp <= now || !decoded.sub || !decoded.jti) {
       return null;
     }
-    return decoded;
+    return { ...decoded, ver: Number(decoded.ver ?? 0) };
   } catch {
     return null;
   }

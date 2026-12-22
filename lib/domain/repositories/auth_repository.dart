@@ -14,7 +14,9 @@ abstract class AuthRepository {
     required String password,
   });
 
-  Future<void> resetPasswordWithRecoveryKey({
+  /// Başarılı sıfırlamada eski kurtarma anahtarı geçersiz olur ve YENİ anahtar döner
+  /// (tek kullanımlık anahtar; kullanıcıya mutlaka gösterilmelidir).
+  Future<String> resetPasswordWithRecoveryKey({
     required String email,
     required String recoveryKey,
     required String newPassword,

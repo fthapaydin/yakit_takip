@@ -243,7 +243,7 @@ class HybridAuthRepository implements AuthRepository {
   }
 
   @override
-  Future<void> resetPasswordWithRecoveryKey({
+  Future<String> resetPasswordWithRecoveryKey({
     required String email,
     required String recoveryKey,
     required String newPassword,
@@ -265,7 +265,7 @@ class HybridAuthRepository implements AuthRepository {
     if (pwErr != null) throw AppException(pwErr);
 
     if (config.mode == DataBackendMode.remoteApi) {
-      await _remote.postJson(
+      final Map<String, Object?> res = await _remote.postJson(
         '/auth/forgot-password',
         body: <String, Object?>{
           'email': cleanEmail,
@@ -273,7 +273,13 @@ class HybridAuthRepository implements AuthRepository {
           'newPassword': newPassword,
         },
       );
-      return;
+      final String? nextKey = res['recoveryKey'] as String?;
+      if (nextKey == null || nextKey.isEmpty) {
+        throw const AppException(
+          'Sunucu yeni kurtarma anahtarı döndürmedi. Lütfen yöneticinize başvurunuz.',
+        );
+      }
+      return nextKey;
     }
 
     final Database db = await database.database;
@@ -302,17 +308,26 @@ class HybridAuthRepository implements AuthRepository {
       salt: PasswordHasher.generateSalt(),
       iterations: pbkdf2Iterations,
     );
+    // Kurtarma anahtarı tek kullanımlıktır: yenisi üretilip özetlenir
+    final String nextRecoveryKey = PasswordHasher.generateRecoveryKey();
+    final String nextRecoveryHash = PasswordHasher.hashSecret(
+      PasswordHasher.normalizeRecoveryKey(nextRecoveryKey),
+      salt: PasswordHasher.generateSalt(),
+      iterations: pbkdf2Iterations,
+    );
 
     await db.update(
       'users',
       <String, Object?>{
         'password_hash': nextPasswordHash,
+        'recovery_hash': nextRecoveryHash,
         'failed_attempts': 0,
         'locked_until': null,
       },
       where: 'id = ?',
       whereArgs: <Object?>[row['id']],
     );
+    return nextRecoveryKey;
   }
 
   @override

@@ -36,17 +36,50 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
     FocusScope.of(context).unfocus();
     if (!(_formKey.currentState?.validate() ?? false)) return;
 
-    final bool ok =
-        await ref.read(authControllerProvider.notifier).resetPassword(
-              email: _emailCtrl.text,
-              recoveryKey: _recoveryKeyCtrl.text,
-              newPassword: _newPasswordCtrl.text,
-            );
+    final String? nextKey = await ref
+        .read(authControllerProvider.notifier)
+        .resetPassword(
+          email: _emailCtrl.text,
+          recoveryKey: _recoveryKeyCtrl.text,
+          newPassword: _newPasswordCtrl.text,
+        );
 
-    if (!mounted || !ok) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Şifreniz güncellendi.')),
+    if (!mounted || nextKey == null) return;
+    // Eski anahtar artık geçersiz: yenisi kaydedildiği onaylanmadan pencere kapanmaz
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (BuildContext ctx) => AlertDialog(
+        title: const Text('Yeni Kurtarma Anahtarınız'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            const Text(
+              'Şifreniz güncellendi. Güvenlik için eski kurtarma anahtarınız '
+              'iptal edildi. Bu yeni anahtarı güvenli bir yere not ediniz; '
+              'bir daha gösterilmeyecek.',
+            ),
+            const SizedBox(height: 12),
+            SelectableText(
+              nextKey,
+              style: const TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 2,
+              ),
+            ),
+          ],
+        ),
+        actions: <Widget>[
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Not Ettim'),
+          ),
+        ],
+      ),
     );
+    if (!mounted) return;
     Navigator.of(context).pop();
   }
 
@@ -132,13 +165,15 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                             onChanged: (_) => setState(() {}),
                             validator: (String? v) =>
                                 AppValidators.validatePassword(
-                              v,
-                              email: _emailCtrl.text,
-                            ),
+                                  v,
+                                  email: _emailCtrl.text,
+                                ),
                             decoration: InputDecoration(
                               labelText: 'Yeni Şifre',
-                              prefixIcon:
-                                  const Icon(Icons.lock_reset, size: 19),
+                              prefixIcon: const Icon(
+                                Icons.lock_reset,
+                                size: 19,
+                              ),
                               suffixIcon: IconButton(
                                 onPressed: () {
                                   setState(() {
@@ -167,9 +202,9 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                             onFieldSubmitted: (_) => _submit(),
                             validator: (String? v) =>
                                 AppValidators.validatePasswordConfirmation(
-                              v,
-                              _newPasswordCtrl.text,
-                            ),
+                                  v,
+                                  _newPasswordCtrl.text,
+                                ),
                             decoration: const InputDecoration(
                               labelText: 'Yeni Şifre Tekrar',
                               prefixIcon: Icon(

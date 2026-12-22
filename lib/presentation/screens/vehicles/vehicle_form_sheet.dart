@@ -53,21 +53,21 @@ class _VehicleFormSheetState extends ConsumerState<_VehicleFormSheet> {
 
     setState(() => _saving = true);
     try {
-      final Vehicle created =
-          await ref.read(fleetControllerProvider.notifier).addVehicle(
-                name: _nameCtrl.text,
-                plate: _plateCtrl.text,
-                fuelType: _fuelType,
-                initialKm: initialKm,
-                tankCapacityLiters: capacity,
-              );
+      final Vehicle created = await ref
+          .read(fleetControllerProvider.notifier)
+          .addVehicle(
+            name: _nameCtrl.text,
+            plate: _plateCtrl.text,
+            fuelType: _fuelType,
+            initialKm: initialKm,
+            tankCapacityLiters: capacity,
+          );
       if (!mounted) return;
       Navigator.of(context).pop(created);
     } on AppException catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message)),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(e.message)));
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -145,8 +145,8 @@ class _VehicleFormSheetState extends ConsumerState<_VehicleFormSheet> {
                       inputFormatters: [TrIntegerInputFormatter()],
                       validator: (String? v) =>
                           TrFormatters.parseInteger(v) == null
-                              ? 'KM giriniz.'
-                              : null,
+                          ? 'KM giriniz.'
+                          : null,
                       decoration: const InputDecoration(
                         labelText: 'Mevcut KM',
                         suffixText: 'km',

@@ -14,6 +14,8 @@ Araçların yakıt alımlarını, kadran (kilometre sayacı) ekran görüntüler
 - **Ücretsiz Excel CSV / JSON Yedekleme & Gece Sürüşü Koyu Tema:** Reklamsız ve abonelik kilidi olmadan Türkçe Excel uyumlu CSV raporu, tam JSON yedekleme, Fuelio/Drivvo CSV toplu içe aktarma ve gece sürüşü koyu teması.
 - **"Yakıt Işığı Yandı" (Yedek Depo) Algoritması & Suistimal Dedektörü:** Depoyu fullemeden kısmi alımlarda iki rezerv ışığı arasında kesin `L/100 km` hesaplar; eski tarihli kadran fotoğrafını (EXIF), depo aşımını ve `%28+` tüketim sıçramasını yakalar.
 - **Türkiye UTTS %20 KDV Özeti, Zam Simülatörü, Bölgesel Fiyatlar & Ekspertiz Karnesi:** UTTS fişlerinden KDV/matrah ayrıştırması, zam kuyruk simülatörü, sefer kâr hesabı, il bazlı en ucuz dağıtıcı kıyaslaması (CollectAPI + Backend Proxy), **Dijital Torpido & Lastik KM Sayacı** ve ikinci el satış için **Fiyat/Plaka Gizlemeli Doğrulanmış KM Ekspertiz Karnesi**.
+- **Yakınımdaki İstasyonlar (V7):** Konumunuza göre 3/5/10 km içindeki istasyonları (OpenStreetMap) mesafe ve fiyatla listeler; fiyat önceliği **son 72 saatteki kendi fişiniz → dağıtıcının il liste fiyatı (CollectAPI, sunucuda 6 sa önbellek)**. Kaynak yoksa uydurma fiyat gösterilmez. Konum dış servise yalnızca ~1 km hassasiyetle gider; tek dokunuşla yol tarifi.
+- **Tek Tuşla PDF Muhasebe & Filo Raporu (V8):** Bu Ay / Geçen Ay / Yıl Başından dönemleri için plaka bazlı yakıt, masraf, `L/100 km`, `TL/km` ve UTTS %20 KDV (matrah/indirilebilir KDV) tablosu; isteğe bağlı plaka maskeleme ve alım dökümü; WhatsApp/E-posta ile paylaşım.
 - **Akıllı Üçlü Yakıt Hesaplama & Kontroller:** Litre, Birim Fiyat ve Toplam Tutar alanlarından herhangi ikisi girildiğinde üçüncüsünü otomatik hesaplar; geriye düşen kilometreyi ve geçersiz miktarları engeller.
 - **Şahsi Kullanım + İsteğe Bağlı Şoför Takibi:** Varsayılan olarak şahsi aracınız için yalın çalışır; dilerseniz şoför ekleyip kimin kaç kilometre yaptığını filtreleyebilirsiniz.
 - **Sıfır Kurulumlu Donanım Güvenliği + Hazır REST API:**
@@ -35,6 +37,9 @@ Tüm teknik şartnameler [`specs/`](./specs) klasöründedir:
 - [`08-v4-digital-glovebox-and-verified-resale-report-spec.md`](./specs/08-v4-digital-glovebox-and-verified-resale-report-spec.md) — Dijital Torpido & Ekspertiz Karnesi Şartnamesi
 - [`09-kontak-brand-and-ui-redesign-spec.md`](./specs/09-kontak-brand-and-ui-redesign-spec.md) — "Kontak" Marka Kimliği ve Yalın UI Yeniden Tasarım Şartnamesi
 - [`10-v6-adaptive-icon-masked-receipt-ocr-and-fleet-dashboard-spec.md`](./specs/10-v6-adaptive-icon-masked-receipt-ocr-and-fleet-dashboard-spec.md) — Yuvarlak Adaptive İkon, Blurlu/Maskeli Fiş-Fatura OCR ve Çoklu Araç Filo Takip Şartnamesi
+- [`11-v7-nearby-prices-and-security-hardening-spec.md`](./specs/11-v7-nearby-prices-and-security-hardening-spec.md) — Yakınımdaki İstasyon Fiyatları ve Güvenlik/Mantık Sertleştirme Şartnamesi
+- [`12-v8-pdf-accounting-and-fleet-report-spec.md`](./specs/12-v8-pdf-accounting-and-fleet-report-spec.md) — Tek Tuşla PDF Muhasebe & Filo Raporu Şartnamesi
+- [`13-v9-driver-mode-and-offline-sync-spec.md`](./specs/13-v9-driver-mode-and-offline-sync-spec.md) — Rol Bazlı Şoför Modu ve Çevrimdışı Senkronizasyon Şartnamesi (taslak)
 
 ## Çalıştırma ve Testler
 
@@ -49,6 +54,7 @@ flutter run
 ### İsteğe Bağlı Merkezi Backend API (`backend/`)
 ```bash
 cd backend
+cp .env.example .env   # JWT_SECRET ve (isteğe bağlı) COLLECTAPI_KEY doldurun
 npm test
 npm start
 ```

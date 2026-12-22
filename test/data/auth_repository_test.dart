@@ -40,10 +40,21 @@ void main() {
     expect(await repo.restoreSession(), isNull);
 
     // 4. Şifremi Unuttum (Kurtarma Anahtarı ile)
-    await repo.resetPasswordWithRecoveryKey(
+    final String nextRecoveryKey = await repo.resetPasswordWithRecoveryKey(
       email: 'fatih@yakit.com',
       recoveryKey: outcome.recoveryKey,
       newPassword: 'Yeni#Sifre2027',
+    );
+    expect(nextRecoveryKey, isNot(outcome.recoveryKey));
+
+    // Kullanılmış kurtarma anahtarı ikinci kez çalışmamalı (tek kullanımlık)
+    await expectLater(
+      repo.resetPasswordWithRecoveryKey(
+        email: 'fatih@yakit.com',
+        recoveryKey: outcome.recoveryKey,
+        newPassword: 'Baska#Sifre2028',
+      ),
+      throwsA(isA<AppException>()),
     );
 
     // Eski şifre artık çalışmamalı

@@ -23,6 +23,24 @@ class AppConfig {
   static const Duration lockoutDuration = Duration(minutes: 3);
   static const int highDistanceWarningThresholdKm = 2500;
 
+  /// Şifre ve JWT düz HTTP üzerinden gönderilmemeli: uzak sunucu için HTTPS zorunludur.
+  /// Geliştirme kolaylığı için yalnızca yerel/emülatör adreslerinde HTTP kabul edilir.
+  static String? validateApiBaseUrl(String raw) {
+    final Uri? uri = Uri.tryParse(raw.trim());
+    if (uri == null || !uri.hasScheme || uri.host.isEmpty) {
+      return 'Geçerli bir API adresi giriniz (ör. https://api.ornek.com/api/v1).';
+    }
+    const Set<String> localHosts = <String>{
+      'localhost',
+      '127.0.0.1',
+      '10.0.2.2',
+      '10.0.3.2',
+    };
+    if (uri.scheme == 'https') return null;
+    if (uri.scheme == 'http' && localHosts.contains(uri.host)) return null;
+    return 'Güvenlik için sunucu adresi https:// ile başlamalıdır.';
+  }
+
   AppConfig copyWith({
     DataBackendMode? mode,
     String? apiBaseUrl,

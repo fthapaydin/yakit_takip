@@ -36,12 +36,13 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
     FocusScope.of(context).unfocus();
     if (!(_formKey.currentState?.validate() ?? false)) return;
 
-    final String? recoveryKey =
-        await ref.read(authControllerProvider.notifier).register(
-              fullName: _nameCtrl.text,
-              email: _emailCtrl.text,
-              password: _passwordCtrl.text,
-            );
+    final String? recoveryKey = await ref
+        .read(authControllerProvider.notifier)
+        .register(
+          fullName: _nameCtrl.text,
+          email: _emailCtrl.text,
+          password: _passwordCtrl.text,
+        );
 
     if (!mounted || recoveryKey == null) return;
     Navigator.of(context).popUntil((Route<dynamic> r) => r.isFirst);
@@ -119,13 +120,15 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
                             onChanged: (_) => setState(() {}),
                             validator: (String? v) =>
                                 AppValidators.validatePassword(
-                              v,
-                              email: _emailCtrl.text,
-                            ),
+                                  v,
+                                  email: _emailCtrl.text,
+                                ),
                             decoration: InputDecoration(
                               labelText: 'Şifre',
-                              prefixIcon:
-                                  const Icon(Icons.lock_outline, size: 19),
+                              prefixIcon: const Icon(
+                                Icons.lock_outline,
+                                size: 19,
+                              ),
                               suffixIcon: IconButton(
                                 onPressed: () {
                                   setState(() {
@@ -154,9 +157,9 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
                             onFieldSubmitted: (_) => _submit(),
                             validator: (String? v) =>
                                 AppValidators.validatePasswordConfirmation(
-                              v,
-                              _passwordCtrl.text,
-                            ),
+                                  v,
+                                  _passwordCtrl.text,
+                                ),
                             decoration: InputDecoration(
                               labelText: 'Şifre Tekrar',
                               prefixIcon: const Icon(

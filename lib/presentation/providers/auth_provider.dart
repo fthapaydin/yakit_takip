@@ -48,12 +48,15 @@ class AuthState {
   }
 }
 
-final Provider<AppDatabase> appDatabaseProvider = Provider<AppDatabase>((Ref ref) {
+final Provider<AppDatabase> appDatabaseProvider = Provider<AppDatabase>((
+  Ref ref,
+) {
   return AppDatabase();
 });
 
-final Provider<SessionVault> sessionVaultProvider =
-    Provider<SessionVault>((Ref ref) {
+final Provider<SessionVault> sessionVaultProvider = Provider<SessionVault>((
+  Ref ref,
+) {
   return HardwareSecureSessionVault();
 });
 
@@ -74,19 +77,19 @@ final NotifierProvider<AppConfigNotifier, AppConfig> appConfigProvider =
 
 final Provider<RemoteApiClient> remoteApiClientProvider =
     Provider<RemoteApiClient>((Ref ref) {
-  final AppConfig cfg = ref.watch(appConfigProvider);
-  return RemoteApiClient(baseUrl: cfg.apiBaseUrl);
-});
+      final AppConfig cfg = ref.watch(appConfigProvider);
+      return RemoteApiClient(baseUrl: cfg.apiBaseUrl);
+    });
 
 final Provider<AuthRepository> authRepositoryProvider =
     Provider<AuthRepository>((Ref ref) {
-  return HybridAuthRepository(
-    database: ref.watch(appDatabaseProvider),
-    sessionVault: ref.watch(sessionVaultProvider),
-    config: ref.watch(appConfigProvider),
-    remoteClient: ref.watch(remoteApiClientProvider),
-  );
-});
+      return HybridAuthRepository(
+        database: ref.watch(appDatabaseProvider),
+        sessionVault: ref.watch(sessionVaultProvider),
+        config: ref.watch(appConfigProvider),
+        remoteClient: ref.watch(remoteApiClientProvider),
+      );
+    });
 
 class AuthController extends Notifier<AuthState> {
   @override
@@ -99,19 +102,13 @@ class AuthController extends Notifier<AuthState> {
   Future<void> _restore(AuthRepository repo) async {
     try {
       final AppUser? restored = await repo.restoreSession();
-      state = AuthState(
-        user: restored,
-        isInitializing: false,
-      );
+      state = AuthState(user: restored, isInitializing: false);
     } catch (_) {
       state = const AuthState(isInitializing: false);
     }
   }
 
-  Future<bool> signIn({
-    required String email,
-    required String password,
-  }) async {
+  Future<bool> signIn({required String email, required String password}) async {
     state = state.copyWith(isSubmitting: true, clearError: true);
     try {
       final AppUser user = await ref
@@ -159,29 +156,32 @@ class AuthController extends Notifier<AuthState> {
     }
   }
 
-  Future<bool> resetPassword({
+  /// Başarılıysa kullanıcıya gösterilmesi gereken YENİ kurtarma anahtarını döndürür.
+  Future<String?> resetPassword({
     required String email,
     required String recoveryKey,
     required String newPassword,
   }) async {
     state = state.copyWith(isSubmitting: true, clearError: true);
     try {
-      await ref.read(authRepositoryProvider).resetPasswordWithRecoveryKey(
+      final String nextKey = await ref
+          .read(authRepositoryProvider)
+          .resetPasswordWithRecoveryKey(
             email: email,
             recoveryKey: recoveryKey,
             newPassword: newPassword,
           );
       state = state.copyWith(isSubmitting: false, clearError: true);
-      return true;
+      return nextKey;
     } on AppException catch (e) {
       state = state.copyWith(isSubmitting: false, errorMessage: e.message);
-      return false;
+      return null;
     } catch (_) {
       state = state.copyWith(
         isSubmitting: false,
         errorMessage: 'Şifre sıfırlama işlemi tamamlanamadı.',
       );
-      return false;
+      return null;
     }
   }
 
@@ -193,7 +193,9 @@ class AuthController extends Notifier<AuthState> {
     if (currentUser == null) return false;
     state = state.copyWith(isSubmitting: true, clearError: true);
     try {
-      await ref.read(authRepositoryProvider).changePassword(
+      await ref
+          .read(authRepositoryProvider)
+          .changePassword(
             userId: currentUser.id,
             currentPassword: currentPassword,
             newPassword: newPassword,

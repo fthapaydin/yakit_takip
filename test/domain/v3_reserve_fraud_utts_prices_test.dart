@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:yakit_takip/domain/services/nearby_fuel_price_engine.dart';
 import 'package:yakit_takip/core/config/app_config.dart';
 import 'package:yakit_takip/data/datasources/local/secure_session_vault.dart';
 import 'package:yakit_takip/data/services/regional_fuel_prices_service.dart';
@@ -148,16 +149,16 @@ void main() {
       expect(summary.anomalyCount, greaterThanOrEqualTo(3));
     });
 
-    test('Bölgesel Yakıt Fiyat Servisi il bazlı en ucuz dağıtıcıları ve kullanıcı fişlerini birleştirir',
+    test('Bölgesel Yakıt Fiyat Servisi canlı kaynak yoksa uydurma fiyat üretmez (V7)',
         () async {
       final RegionalFuelPricesService svc = RegionalFuelPricesService(
         vault: InMemorySessionVault(),
         config: const AppConfig(),
       );
-      final RegionalPriceFeedResult feed = await svc.fetchPricesForCity(
-        city: RegionalFuelPricesService.supportedCities.first,
-      );
-      expect(feed.quotes.length, greaterThanOrEqualTo(6));
+      final ProvincePriceFeed feed = await svc.fetchProvincePrices('Ankara');
+      expect(feed.available, isFalse);
+      expect(feed.prices, isEmpty);
+      expect(feed.provinceSlug, 'ankara');
     });
   });
 }

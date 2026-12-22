@@ -89,6 +89,9 @@ class _AddFuelEntryScreenState extends ConsumerState<AddFuelEntryScreen> {
       _fuelSubType = e.fuelSubType;
       _selectedDriverId = e.driverId;
       _odometerImagePath = e.odometerImagePath;
+      // Fişteki toplam (indirim/kampanya) Litre × Fiyat'tan farklıysa kilidi aç:
+      // "Güncelle" kullanıcının girdiği tutarı sessizce yeniden hesaplamasın.
+      _isTotalLocked = (e.totalCost - e.liters * e.pricePerLiter).abs() < 0.01;
     } else {
       _recordedAt = DateTime.now();
       if (widget.vehicle.fuelType.isDualFuel) {
@@ -210,7 +213,8 @@ class _AddFuelEntryScreenState extends ConsumerState<AddFuelEntryScreen> {
             rec.liters! * rec.unitPrice!,
           );
           _isTotalLocked = true;
-        } else if (rec.totalCost != null && _totalCostCtrl.text.trim().isEmpty) {
+        } else if (rec.totalCost != null &&
+            _totalCostCtrl.text.trim().isEmpty) {
           _totalCostCtrl.text = TrFormatters.decimal(rec.totalCost!);
         }
 
@@ -234,9 +238,12 @@ class _AddFuelEntryScreenState extends ConsumerState<AddFuelEntryScreen> {
   Future<void> _pickDateTime() async {
     final DateTime? date = await showDatePicker(
       context: context,
-      initialDate: _recordedAt,
-      firstDate: DateTime(2015),
-      lastDate: DateTime.now().add(const Duration(days: 1)),
+      initialDate: _recordedAt.isAfter(DateTime.now())
+          ? DateTime.now()
+          : _recordedAt,
+      // Eski kayıtlar düzenlenebilsin (2015 öncesi tarih açılışta hata veriyordu)
+      firstDate: DateTime(1990),
+      lastDate: DateTime.now(),
     );
     if (date == null || !mounted) return;
 
@@ -247,13 +254,15 @@ class _AddFuelEntryScreenState extends ConsumerState<AddFuelEntryScreen> {
     if (!mounted) return;
 
     setState(() {
-      _recordedAt = DateTime(
+      final DateTime picked = DateTime(
         date.year,
         date.month,
         date.day,
         time?.hour ?? _recordedAt.hour,
         time?.minute ?? _recordedAt.minute,
       );
+      // Gelecek saat seçilemez (aynı gün ileri saat dahil)
+      _recordedAt = picked.isAfter(DateTime.now()) ? DateTime.now() : picked;
     });
   }
 
@@ -318,19 +327,18 @@ class _AddFuelEntryScreenState extends ConsumerState<AddFuelEntryScreen> {
 
     final FuelEntryValidationSummary validation =
         AppValidators.validateFuelEntry(
-      odometerKm: km,
-      liters: liters,
-      pricePerLiter: price,
-      totalCost: total,
-      previousKm: neighbors.previous?.odometerKm,
-      nextKm: neighbors.next?.odometerKm,
-      vehicleTankCapacityLiters: widget.vehicle.tankCapacityLiters,
-    );
+          odometerKm: km,
+          liters: liters,
+          pricePerLiter: price,
+          totalCost: total,
+          previousKm: neighbors.previous?.odometerKm,
+          nextKm: neighbors.next?.odometerKm,
+          vehicleTankCapacityLiters: widget.vehicle.tankCapacityLiters,
+        );
 
     if (!validation.isValid) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(validation.hardErrors.first)),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(validation.hardErrors.first)));
       return;
     }
 
@@ -342,7 +350,9 @@ class _AddFuelEntryScreenState extends ConsumerState<AddFuelEntryScreen> {
     setState(() => _isSubmitting = true);
     try {
       if (_isEditing) {
-        await ref.read(fleetControllerProvider.notifier).updateFuelEntry(
+        await ref
+            .read(fleetControllerProvider.notifier)
+            .updateFuelEntry(
               entryId: widget.existingEntry!.id,
               vehicleId: widget.vehicle.id,
               odometerKm: km!,
@@ -355,15 +365,18 @@ class _AddFuelEntryScreenState extends ConsumerState<AddFuelEntryScreen> {
               drivingCondition: _drivingCondition,
               imageCapturedAt: _imageCapturedAt,
               recordedAt: _recordedAt,
-              fuelSubType:
-                  widget.vehicle.fuelType.isDualFuel ? _fuelSubType : null,
+              fuelSubType: widget.vehicle.fuelType.isDualFuel
+                  ? _fuelSubType
+                  : null,
               driverId: _selectedDriverId,
               stationName: _stationCtrl.text,
               notes: _notesCtrl.text,
               odometerImagePath: _odometerImagePath,
             );
       } else {
-        await ref.read(fleetControllerProvider.notifier).addFuelEntry(
+        await ref
+            .read(fleetControllerProvider.notifier)
+            .addFuelEntry(
               vehicleId: widget.vehicle.id,
               odometerKm: km!,
               liters: liters!,
@@ -375,8 +388,9 @@ class _AddFuelEntryScreenState extends ConsumerState<AddFuelEntryScreen> {
               drivingCondition: _drivingCondition,
               imageCapturedAt: _imageCapturedAt,
               recordedAt: _recordedAt,
-              fuelSubType:
-                  widget.vehicle.fuelType.isDualFuel ? _fuelSubType : null,
+              fuelSubType: widget.vehicle.fuelType.isDualFuel
+                  ? _fuelSubType
+                  : null,
               driverId: _selectedDriverId,
               stationName: _stationCtrl.text,
               notes: _notesCtrl.text,
@@ -387,8 +401,14 @@ class _AddFuelEntryScreenState extends ConsumerState<AddFuelEntryScreen> {
       Navigator.of(context).pop(true);
     } on AppException catch (e) {
       if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(e.message)));
+    } catch (_) {
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message)),
+        const SnackBar(
+          content: Text('Kayıt kaydedilemedi. Lütfen tekrar deneyiniz.'),
+        ),
       );
     } finally {
       if (mounted) setState(() => _isSubmitting = false);
@@ -408,8 +428,9 @@ class _AddFuelEntryScreenState extends ConsumerState<AddFuelEntryScreen> {
     final double? typedLiters = TrFormatters.parseDecimal(_litersCtrl.text);
     final double? typedTotal = TrFormatters.parseDecimal(_totalCostCtrl.text);
 
-    final int? liveDeltaKm =
-        (prev != null && typedKm != null) ? (typedKm - prev.odometerKm) : null;
+    final int? liveDeltaKm = (prev != null && typedKm != null)
+        ? (typedKm - prev.odometerKm)
+        : null;
 
     final String extraSummary = <String>[
       _isFullTank ? 'Tam Depo' : 'Kısmi',
@@ -456,9 +477,9 @@ class _AddFuelEntryScreenState extends ConsumerState<AddFuelEntryScreen> {
                                 onPressed: _isScanningOcr
                                     ? null
                                     : () => _pickOdometerOrReceiptImage(
-                                          ImageSource.camera,
-                                          minExpectedKm,
-                                        ),
+                                        ImageSource.camera,
+                                        minExpectedKm,
+                                      ),
                                 icon: const Icon(
                                   Icons.document_scanner_outlined,
                                   size: 18,
@@ -472,9 +493,9 @@ class _AddFuelEntryScreenState extends ConsumerState<AddFuelEntryScreen> {
                                 onPressed: _isScanningOcr
                                     ? null
                                     : () => _pickOdometerOrReceiptImage(
-                                          ImageSource.gallery,
-                                          minExpectedKm,
-                                        ),
+                                        ImageSource.gallery,
+                                        minExpectedKm,
+                                      ),
                                 icon: const Icon(
                                   Icons.photo_library_outlined,
                                   size: 18,
@@ -580,9 +601,7 @@ class _AddFuelEntryScreenState extends ConsumerState<AddFuelEntryScreen> {
                           ),
                         ],
                         if (_imageCapturedAt != null &&
-                            _recordedAt
-                                    .difference(_imageCapturedAt!)
-                                    .inHours >
+                            _recordedAt.difference(_imageCapturedAt!).inHours >
                                 48) ...<Widget>[
                           const SizedBox(height: 10),
                           Container(
@@ -620,8 +639,9 @@ class _AddFuelEntryScreenState extends ConsumerState<AddFuelEntryScreen> {
                                     ),
                                     onPressed: () {
                                       setState(() {
-                                        _kmCtrl.text =
-                                            TrFormatters.integer(c.kilometer);
+                                        _kmCtrl.text = TrFormatters.integer(
+                                          c.kilometer,
+                                        );
                                       });
                                     },
                                   ),
@@ -642,10 +662,10 @@ class _AddFuelEntryScreenState extends ConsumerState<AddFuelEntryScreen> {
                           ),
                           validator: (String? v) =>
                               AppValidators.validateOdometerInput(
-                            v,
-                            previousKm: prev?.odometerKm,
-                            nextKm: neighbors.next?.odometerKm,
-                          ),
+                                v,
+                                previousKm: prev?.odometerKm,
+                                nextKm: neighbors.next?.odometerKm,
+                              ),
                           decoration: const InputDecoration(
                             labelText: 'Kadran Kilometresi',
                             hintText: '143.050',
@@ -698,8 +718,8 @@ class _AddFuelEntryScreenState extends ConsumerState<AddFuelEntryScreen> {
                                 controller: _litersCtrl,
                                 keyboardType:
                                     const TextInputType.numberWithOptions(
-                                  decimal: true,
-                                ),
+                                      decimal: true,
+                                    ),
                                 inputFormatters: [
                                   TrDecimalInputFormatter(maxIntegerDigits: 4),
                                 ],
@@ -723,8 +743,8 @@ class _AddFuelEntryScreenState extends ConsumerState<AddFuelEntryScreen> {
                                 controller: _unitPriceCtrl,
                                 keyboardType:
                                     const TextInputType.numberWithOptions(
-                                  decimal: true,
-                                ),
+                                      decimal: true,
+                                    ),
                                 inputFormatters: [
                                   TrDecimalInputFormatter(maxIntegerDigits: 4),
                                 ],
@@ -768,8 +788,10 @@ class _AddFuelEntryScreenState extends ConsumerState<AddFuelEntryScreen> {
                                 : 'Toplam Tutar',
                             hintText: '2.133,95',
                             suffixText: '₺',
-                            prefixIcon:
-                                const Icon(Icons.calculate_outlined, size: 20),
+                            prefixIcon: const Icon(
+                              Icons.calculate_outlined,
+                              size: 20,
+                            ),
                             suffixIcon: IconButton(
                               tooltip: _isTotalLocked
                                   ? 'Elle tutar girişini aç'
@@ -983,9 +1005,9 @@ class _AddFuelEntryScreenState extends ConsumerState<AddFuelEntryScreen> {
                                     .map(
                                       (DrivingCondition c) =>
                                           KontakTabOption<DrivingCondition>(
-                                        value: c,
-                                        label: c.label,
-                                      ),
+                                            value: c,
+                                            label: c.label,
+                                          ),
                                     )
                                     .toList(growable: false),
                               ),
@@ -1028,11 +1050,19 @@ class _AddFuelEntryScreenState extends ConsumerState<AddFuelEntryScreen> {
                               if (fleetState.drivers.isNotEmpty) ...<Widget>[
                                 const SizedBox(height: 8),
                                 DropdownButtonFormField<String?>(
-                                  initialValue: _selectedDriverId,
+                                  // Silinmiş şoför kimliği listede yoksa assertion çökmesini önle
+                                  initialValue:
+                                      fleetState.drivers.any(
+                                        (Driver d) => d.id == _selectedDriverId,
+                                      )
+                                      ? _selectedDriverId
+                                      : null,
                                   decoration: const InputDecoration(
                                     labelText: 'Sürücü',
-                                    prefixIcon:
-                                        Icon(Icons.badge_outlined, size: 19),
+                                    prefixIcon: Icon(
+                                      Icons.badge_outlined,
+                                      size: 19,
+                                    ),
                                   ),
                                   items: <DropdownMenuItem<String?>>[
                                     const DropdownMenuItem<String?>(

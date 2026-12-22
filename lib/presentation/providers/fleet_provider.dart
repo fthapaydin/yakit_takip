@@ -11,31 +11,32 @@ import '../../domain/entities/glovebox_profile.dart';
 import '../../domain/entities/vehicle.dart';
 import '../../domain/repositories/fleet_repository.dart';
 import '../../domain/services/analytics_and_export_service.dart';
+import '../../domain/services/fleet_report_builder.dart';
 import '../../domain/services/fuel_analysis_engine.dart';
 import 'auth_provider.dart';
 
 final Provider<FleetRepository> fleetRepositoryProvider =
     Provider<FleetRepository>((Ref ref) {
-  return HybridFleetRepository(
-    database: ref.watch(appDatabaseProvider),
-    sessionVault: ref.watch(sessionVaultProvider),
-    config: ref.watch(appConfigProvider),
-    remoteClient: ref.watch(remoteApiClientProvider),
-  );
-});
+      return HybridFleetRepository(
+        database: ref.watch(appDatabaseProvider),
+        sessionVault: ref.watch(sessionVaultProvider),
+        config: ref.watch(appConfigProvider),
+        remoteClient: ref.watch(remoteApiClientProvider),
+      );
+    });
 
 final Provider<OdometerOcrService> odometerOcrServiceProvider =
     Provider<OdometerOcrService>((Ref ref) {
-  return OdometerOcrService();
-});
+      return OdometerOcrService();
+    });
 
 final Provider<RegionalFuelPricesService> regionalFuelPricesServiceProvider =
     Provider<RegionalFuelPricesService>((Ref ref) {
-  return RegionalFuelPricesService(
-    vault: ref.watch(sessionVaultProvider),
-    config: ref.watch(appConfigProvider),
-  );
-});
+      return RegionalFuelPricesService(
+        vault: ref.watch(sessionVaultProvider),
+        config: ref.watch(appConfigProvider),
+      );
+    });
 
 class FleetState {
   const FleetState({
@@ -90,6 +91,18 @@ class FleetState {
   List<AnalyzedFuelEntry> get analyzedNewestFirst =>
       analyzedEntries.reversed.toList(growable: false);
 
+  /// Geçmiş listesi için: şoför filtresi yalnızca görünüme uygulanır.
+  /// Tüketim (L/100 km), güncel kadran, kronoloji doğrulaması ve dışa aktarım
+  /// her zaman aracın TÜM kayıtları üzerinden hesaplanır (V7 §3.1).
+  List<AnalyzedFuelEntry> get historyNewestFirst {
+    final String? driver = filterDriverId;
+    final Iterable<AnalyzedFuelEntry> source = analyzedEntries.reversed;
+    if (driver == null) return source.toList(growable: false);
+    return source
+        .where((AnalyzedFuelEntry a) => a.entry.driverId == driver)
+        .toList(growable: false);
+  }
+
   List<ServiceReminder> get activeReminders => reminders
       .where((ServiceReminder r) => !r.isCompleted)
       .toList(growable: false);
@@ -118,8 +131,9 @@ class FleetState {
       isFleetOverviewMode: isFleetOverviewMode ?? this.isFleetOverviewMode,
       fleetOverview: fleetOverview ?? this.fleetOverview,
       drivers: drivers ?? this.drivers,
-      filterDriverId:
-          clearDriverFilter ? null : (filterDriverId ?? this.filterDriverId),
+      filterDriverId: clearDriverFilter
+          ? null
+          : (filterDriverId ?? this.filterDriverId),
       entries: entries ?? this.entries,
       analyzedEntries: analyzedEntries ?? this.analyzedEntries,
       expenses: expenses ?? this.expenses,
@@ -133,11 +147,18 @@ class FleetState {
 }
 
 class FleetController extends Notifier<FleetState> {
+  /// Her yenileme ve oturum değişiminde artar; geç gelen eski yanıtlar atılır
+  /// (hızlı araç değişimi veya çıkış sırasında yanlış/önceki kullanıcının verisi görünmez).
+  int _generation = 0;
+
   @override
   FleetState build() {
-    final AuthState auth = ref.watch(authControllerProvider);
-    final AppUser? user = auth.user;
-    if (user == null) {
+    // Yalnızca kullanıcı kimliği değişince yeniden kur (isSubmitting/hata vb. değişimleri yok say)
+    final String? userId = ref.watch(
+      authControllerProvider.select((AuthState s) => s.user?.id),
+    );
+    _generation++;
+    if (userId == null) {
       return const FleetState();
     }
     Future<void>.microtask(() => refreshAll());
@@ -150,11 +171,15 @@ class FleetController extends Notifier<FleetState> {
     final AppUser? user = _currentUser;
     if (user == null) return;
 
+    final int gen = ++_generation;
+    bool stale() => gen != _generation || _currentUser?.id != user.id;
+
     state = state.copyWith(isLoading: true, clearError: true);
     try {
       final FleetRepository repo = ref.read(fleetRepositoryProvider);
-      final FleetOverviewSummary fleetOverview =
-          await repo.getFleetOverview(user.id);
+      final FleetOverviewSummary fleetOverview = await repo.getFleetOverview(
+        user.id,
+      );
       final List<Vehicle> vehicles = fleetOverview.vehicleMetrics
           .map((VehicleFleetMetric m) => m.vehicle)
           .toList(growable: false);
@@ -176,7 +201,6 @@ class FleetController extends Notifier<FleetState> {
         entries = await repo.listFuelEntries(
           ownerId: user.id,
           vehicleId: activeVehicleId,
-          driverId: state.filterDriverId,
         );
         expenses = await repo.listExpenses(
           ownerId: user.id,
@@ -199,6 +223,8 @@ class FleetController extends Notifier<FleetState> {
           break;
         }
       }
+
+      if (stale()) return;
 
       final bool keepFleetMode =
           vehicles.length > 1 && state.isFleetOverviewMode;
@@ -226,8 +252,10 @@ class FleetController extends Notifier<FleetState> {
         isLoading: false,
       );
     } on AppException catch (e) {
+      if (stale()) return;
       state = state.copyWith(isLoading: false, errorMessage: e.message);
     } catch (_) {
+      if (stale()) return;
       state = state.copyWith(
         isLoading: false,
         errorMessage: 'Veriler yüklenirken bir sorun oluştu.',
@@ -245,20 +273,25 @@ class FleetController extends Notifier<FleetState> {
     if (vehicleId == state.selectedVehicleId && !state.isFleetOverviewMode) {
       return;
     }
-    state = state.copyWith(
+    // Yeni aracın plakası eski aracın verileriyle birlikte görünmesin
+    state = FleetState(
+      vehicles: state.vehicles,
       selectedVehicleId: vehicleId,
-      isFleetOverviewMode: false,
+      fleetOverview: state.fleetOverview,
+      drivers: state.drivers,
+      filterDriverId: state.filterDriverId,
+      isLoading: true,
     );
     await refreshAll(preferredVehicleId: vehicleId);
   }
 
+  /// Filtre yalnızca geçmiş görünümünü etkiler; veri yeniden çekilmez.
   Future<void> setDriverFilter(String? driverId) async {
     if (driverId == null || driverId.isEmpty) {
       state = state.copyWith(clearDriverFilter: true);
     } else {
       state = state.copyWith(filterDriverId: driverId);
     }
-    await refreshAll();
   }
 
   Future<Vehicle> addVehicle({
@@ -270,15 +303,16 @@ class FleetController extends Notifier<FleetState> {
   }) async {
     final AppUser? user = _currentUser;
     if (user == null) throw const AppException('Oturum açık değil.');
-    final Vehicle created =
-        await ref.read(fleetRepositoryProvider).createVehicle(
-              ownerId: user.id,
-              name: name,
-              plate: plate,
-              fuelType: fuelType,
-              initialKm: initialKm,
-              tankCapacityLiters: tankCapacityLiters,
-            );
+    final Vehicle created = await ref
+        .read(fleetRepositoryProvider)
+        .createVehicle(
+          ownerId: user.id,
+          name: name,
+          plate: plate,
+          fuelType: fuelType,
+          initialKm: initialKm,
+          tankCapacityLiters: tankCapacityLiters,
+        );
     await refreshAll(preferredVehicleId: created.id);
     return created;
   }
@@ -286,10 +320,9 @@ class FleetController extends Notifier<FleetState> {
   Future<void> removeVehicle(String vehicleId) async {
     final AppUser? user = _currentUser;
     if (user == null) return;
-    await ref.read(fleetRepositoryProvider).deleteVehicle(
-          ownerId: user.id,
-          vehicleId: vehicleId,
-        );
+    await ref
+        .read(fleetRepositoryProvider)
+        .deleteVehicle(ownerId: user.id, vehicleId: vehicleId);
     await refreshAll();
   }
 
@@ -300,7 +333,9 @@ class FleetController extends Notifier<FleetState> {
   }) async {
     final AppUser? user = _currentUser;
     if (user == null) throw const AppException('Oturum açık değil.');
-    final Driver created = await ref.read(fleetRepositoryProvider).createDriver(
+    final Driver created = await ref
+        .read(fleetRepositoryProvider)
+        .createDriver(
           ownerId: user.id,
           fullName: fullName,
           phone: phone,
@@ -313,10 +348,9 @@ class FleetController extends Notifier<FleetState> {
   Future<void> removeDriver(String driverId) async {
     final AppUser? user = _currentUser;
     if (user == null) return;
-    await ref.read(fleetRepositoryProvider).deleteDriver(
-          ownerId: user.id,
-          driverId: driverId,
-        );
+    await ref
+        .read(fleetRepositoryProvider)
+        .deleteDriver(ownerId: user.id, driverId: driverId);
     if (state.filterDriverId == driverId) {
       state = state.copyWith(clearDriverFilter: true);
     }
@@ -343,7 +377,9 @@ class FleetController extends Notifier<FleetState> {
   }) async {
     final AppUser? user = _currentUser;
     if (user == null) throw const AppException('Oturum açık değil.');
-    await ref.read(fleetRepositoryProvider).addFuelEntry(
+    await ref
+        .read(fleetRepositoryProvider)
+        .addFuelEntry(
           ownerId: user.id,
           vehicleId: vehicleId,
           odometerKm: odometerKm,
@@ -386,7 +422,9 @@ class FleetController extends Notifier<FleetState> {
   }) async {
     final AppUser? user = _currentUser;
     if (user == null) throw const AppException('Oturum açık değil.');
-    await ref.read(fleetRepositoryProvider).updateFuelEntry(
+    await ref
+        .read(fleetRepositoryProvider)
+        .updateFuelEntry(
           ownerId: user.id,
           entryId: entryId,
           vehicleId: vehicleId,
@@ -412,10 +450,9 @@ class FleetController extends Notifier<FleetState> {
   Future<void> removeFuelEntry(String entryId) async {
     final AppUser? user = _currentUser;
     if (user == null) return;
-    await ref.read(fleetRepositoryProvider).deleteFuelEntry(
-          ownerId: user.id,
-          entryId: entryId,
-        );
+    await ref
+        .read(fleetRepositoryProvider)
+        .deleteFuelEntry(ownerId: user.id, entryId: entryId);
     await refreshAll();
   }
 
@@ -431,7 +468,9 @@ class FleetController extends Notifier<FleetState> {
   }) async {
     final AppUser? user = _currentUser;
     if (user == null) throw const AppException('Oturum açık değil.');
-    await ref.read(fleetRepositoryProvider).addExpense(
+    await ref
+        .read(fleetRepositoryProvider)
+        .addExpense(
           ownerId: user.id,
           vehicleId: vehicleId,
           category: category,
@@ -448,10 +487,9 @@ class FleetController extends Notifier<FleetState> {
   Future<void> removeExpense(String expenseId) async {
     final AppUser? user = _currentUser;
     if (user == null) return;
-    await ref.read(fleetRepositoryProvider).deleteExpense(
-          ownerId: user.id,
-          expenseId: expenseId,
-        );
+    await ref
+        .read(fleetRepositoryProvider)
+        .deleteExpense(ownerId: user.id, expenseId: expenseId);
     await refreshAll();
   }
 
@@ -467,7 +505,9 @@ class FleetController extends Notifier<FleetState> {
   }) async {
     final AppUser? user = _currentUser;
     if (user == null) throw const AppException('Oturum açık değil.');
-    await ref.read(fleetRepositoryProvider).addReminder(
+    await ref
+        .read(fleetRepositoryProvider)
+        .addReminder(
           ownerId: user.id,
           vehicleId: vehicleId,
           type: type,
@@ -484,7 +524,9 @@ class FleetController extends Notifier<FleetState> {
   Future<void> completeReminder(ServiceReminder reminder) async {
     final AppUser? user = _currentUser;
     if (user == null) return;
-    await ref.read(fleetRepositoryProvider).completeOrAdvanceReminder(
+    await ref
+        .read(fleetRepositoryProvider)
+        .completeOrAdvanceReminder(
           ownerId: user.id,
           reminder: reminder,
           currentOdometerKm: state.currentVehicleKm,
@@ -495,10 +537,9 @@ class FleetController extends Notifier<FleetState> {
   Future<void> removeReminder(String reminderId) async {
     final AppUser? user = _currentUser;
     if (user == null) return;
-    await ref.read(fleetRepositoryProvider).deleteReminder(
-          ownerId: user.id,
-          reminderId: reminderId,
-        );
+    await ref
+        .read(fleetRepositoryProvider)
+        .deleteReminder(ownerId: user.id, reminderId: reminderId);
     await refreshAll();
   }
 
@@ -537,6 +578,38 @@ class FleetController extends Notifier<FleetState> {
     await refreshAll(preferredVehicleId: vehicleId);
   }
 
+  /// V8 — PDF rapor verisi: seçili araç veya tüm filo için, her aracın TÜM
+  /// kayıtları (dönem başı mesafesi doğru olsun diye) okunup döneme göre süzülür.
+  Future<FleetReportData> buildReport({
+    required ReportPeriod period,
+    required bool allVehicles,
+  }) async {
+    final AppUser? user = _currentUser;
+    if (user == null) throw const AppException('Oturum açık değil.');
+    final List<Vehicle> targets = allVehicles
+        ? state.vehicles
+        : <Vehicle>[if (state.selectedVehicle != null) state.selectedVehicle!];
+    if (targets.isEmpty) {
+      throw const AppException('Rapor için önce bir araç ekleyiniz.');
+    }
+    final FleetRepository repo = ref.read(fleetRepositoryProvider);
+    final List<VehicleReportInput> inputs = <VehicleReportInput>[];
+    for (final Vehicle v in targets) {
+      inputs.add(
+        VehicleReportInput(
+          vehicle: v,
+          entries: await repo.listFuelEntries(ownerId: user.id, vehicleId: v.id),
+          expenses: await repo.listExpenses(ownerId: user.id, vehicleId: v.id),
+        ),
+      );
+    }
+    return FleetReportBuilder.build(
+      vehicles: inputs,
+      period: period,
+      ownerName: user.fullName,
+    );
+  }
+
   /// Dış CSV metninden yakıt kayıtlarını mükerrer kilometreleri atlayarak topluca içe aktarır.
   Future<int> importFuelCsv(String rawCsv) async {
     final AppUser? user = _currentUser;
@@ -553,8 +626,9 @@ class FleetController extends Notifier<FleetState> {
       );
     }
 
-    final Set<int> existingKms =
-        state.entries.map((FuelEntry e) => e.odometerKm).toSet();
+    final Set<int> existingKms = state.entries
+        .map((FuelEntry e) => e.odometerKm)
+        .toSet();
     final FleetRepository repo = ref.read(fleetRepositoryProvider);
     int importedCount = 0;
 
