@@ -14,8 +14,8 @@
 
 | İş | Neden |
 |---|---|
-| Uygulamanın adı | "Kontak" adıyla aynı işi yapan ve otomobille ilgili başka ürünler var. Ad, simge altındaki yazı, belgeler ve uygulama kimliği birlikte değişir |
-| Uygulama kimliği (`com.yakittakip.yakit_takip`) | İlk yayından sonra değiştirilemez |
+| Uygulamanın adı | Karar: Kontak (23.12.2026). Aynı adı kullanan başka araç uygulamaları var, marka tescili araştırılmadı. Görünen ad mağazada sonradan değişebilir |
+| Uygulama kimliği (`com.yakittakip.yakit_takip`) | Olduğu gibi kalıyor. İlk yüklemeden sonra değiştirilemez |
 | Mağaza anahtarı | §2 |
 | Sunucu ve alan adı (HTTPS) | Web uygulaması ve telefon ile web arasında ortak kayıt için gerekir. Yalnızca telefon sürümü sunucusuz yayınlanabilir |
 | `SMTP_*` ve `BACKUP_DIR` | Boşken e-posta doğrulanmaz, yedek aynı diskte durur (spec 23) |
