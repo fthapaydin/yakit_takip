@@ -4,9 +4,9 @@
 
 | Dosya | Ne işe yarar |
 |---|---|
-| `metin_tr.md`, `metin_en.md` | Ad, kısa ve uzun açıklama, sürüm notu |
+| `metin_tr.md` | Ad, kısa ve uzun açıklama, sürüm notu |
 | `gorsel/simge_512.png` | Mağaza simgesi |
-| `gorsel/tr`, `gorsel/en` | Kapak, 7 telefon ve 4 tablet görüntüsü |
+| `gorsel/tr` | Kapak, 7 telefon ve 4 tablet görüntüsü |
 | `formlar.md` | Play Console sorularının cevapları |
 | `kontak-1.2.0-3.aab` | Yüklenecek paket, 2. adımda oluşur (depoya girmez) |
 
@@ -41,7 +41,7 @@ Metinler ve görseller Play Console'da **Grow users → Store presence → Store
 | Uzun açıklama | `metin_tr.md` | "Bu uygulama hakkında" bölümüne dokununca |
 | Simge, kapak, ekran görüntüleri | `gorsel/` | Aynı sayfada |
 
-İngilizcesi aynı bölümde çeviri olarak eklenir (`metin_en.md`). Bu metinler sonradan yeni paket yüklemeden değiştirilebilir. Telefonda simgenin altında yalnızca "Kontak" yazar.
+İlk sürüm yalnızca Türkçe girilir, çeviri eklenmez; İngilizcesi sonraki güncellemede gelecek. Sürüm notu buraya değil, paketi yüklediğiniz sayfadaki "Release notes" alanına yazılır. Bu metinler sonradan yeni paket yüklemeden değiştirilebilir. Telefonda simgenin altında yalnızca "Kontak" yazar.
 
 **Paket adı (`fatalsoft.yakittakip`) bir daha değiştirilemez.** Uygulamanın görünen adı sonradan değişebilir.
 

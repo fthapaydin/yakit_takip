@@ -11,6 +11,7 @@ SHOTS = pathlib.Path(sys.argv[1]).resolve()
 CHROME = os.environ.get('CHROME', 'C:/Program Files/Google/Chrome/Application/chrome.exe')
 PETROL, YELLOW, INK, LIGHT = '#0B4450', '#FFC21A', '#0C2429', '#E9EEEF'
 
+LANGS = ('tr',)  # İngilizce mağaza sayfası açılınca 'en' eklenir
 SCREENS = [  # dosya, zemin, Türkçe, İngilizce
     ('ozet', PETROL, 'Aracın kaça<br>mal oluyor?', 'What does your<br>car really cost?'),
     ('dolum', YELLOW, 'Fişi çek,<br>değerler yazılsın', 'Snap the receipt,<br>fill the form'),
@@ -63,7 +64,7 @@ def main():
     OUT.mkdir(parents=True)
     icon = Image.open(ROOT / 'assets/brand/kontak_icon_1024.png').convert('RGBA').resize((512, 512), Image.LANCZOS)
     icon.save(OUT / 'simge_512.png', optimize=True)
-    for lang in ('tr', 'en'):
+    for lang in LANGS:
         render(f'''<style>body{{background:{PETROL}}}
 .t{{position:absolute;left:72px;top:106px}}.n{{font-weight:800;font-size:112px;letter-spacing:-4px;color:#F1F6F6;line-height:1}}
 .l{{font-weight:500;font-size:38px;line-height:1.3;color:#B4D0D5;margin-top:28px}}</style>
