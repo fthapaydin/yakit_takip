@@ -17,6 +17,7 @@ import '../../domain/entities/vehicle.dart';
 import '../../domain/repositories/fleet_repository.dart';
 import '../../domain/services/analytics_and_export_service.dart';
 import '../../domain/services/backup_codec.dart';
+import '../../domain/services/filled_stops.dart';
 import '../../domain/services/fleet_report_builder.dart';
 import '../../domain/services/fuel_analysis_engine.dart';
 import '../../domain/services/reminder_notification_planner.dart';
@@ -815,16 +816,16 @@ class FleetController extends Notifier<FleetState> {
     }
 
     final FleetRepository repo = ref.read(fleetRepositoryProvider);
-    final Set<int> existingKms = (await repo.listFuelEntries(
-      ownerId: user.id,
-      vehicleId: vehicle.id,
-    )).map((FuelEntry e) => e.odometerKm).toSet();
+    final FilledStops stops = FilledStops(
+      await repo.listFuelEntries(ownerId: user.id, vehicleId: vehicle.id),
+    );
 
     int imported = 0;
     int duplicates = 0;
     int rejected = parsed.skippedLines;
     for (final ImportedFuelRow row in parsed.rows) {
-      if (existingKms.contains(row.odometerKm)) {
+      final String? fuel = vehicle.fuelType.isDualFuel ? row.fuelSubType : null;
+      if (stops.has(row.odometerKm, fuel)) {
         duplicates++;
         continue;
       }
@@ -838,9 +839,10 @@ class FleetController extends Notifier<FleetState> {
           totalCost: row.totalCost,
           isFullTank: row.isFullTank,
           recordedAt: row.recordedAt,
+          fuelSubType: fuel,
           stationName: row.stationName,
         );
-        existingKms.add(row.odometerKm);
+        stops.add(row.odometerKm, fuel);
         imported++;
       } on RecordLimitException {
         await refreshAll(preferredVehicleId: vehicle.id);
@@ -972,15 +974,15 @@ class FleetController extends Notifier<FleetState> {
         }
         firstId ??= target.id;
 
-        final Set<int> existingKms = (await repo.listFuelEntries(
-          ownerId: user.id,
-          vehicleId: target.id,
-        )).map((FuelEntry e) => e.odometerKm).toSet();
+        final FilledStops stops = FilledStops(
+          await repo.listFuelEntries(ownerId: user.id, vehicleId: target.id),
+        );
         for (final FuelEntry e in source.fuelEntries) {
-          if (!existingKms.add(e.odometerKm)) {
+          if (stops.has(e.odometerKm, e.fuelSubType)) {
             duplicates++;
             continue;
           }
+          stops.add(e.odometerKm, e.fuelSubType);
           await add(
             () => repo.addFuelEntry(
               ownerId: user.id,

@@ -82,6 +82,7 @@ class ImportedFuelRow {
     required this.pricePerLiter,
     required this.totalCost,
     this.isFullTank = true,
+    this.fuelSubType,
     this.stationName,
   });
 
@@ -91,6 +92,9 @@ class ImportedFuelRow {
   final double pricePerLiter;
   final double totalCost;
   final bool isFullTank;
+
+  /// Yalnızca LPG + benzinli araca aktarılırken kullanılır.
+  final String? fuelSubType;
   final String? stationName;
 }
 
@@ -496,6 +500,9 @@ class AnalyticsAndExportService {
             'partial',
           }.contains(fullRaw);
       final String station = cell(cols.station);
+      final String fuel = cell(cols.fuel).toLowerCase();
+      final bool lpg = fuel.contains('lpg');
+      final bool petrol = RegExp('benzin|gasoline|petrol').hasMatch(fuel);
 
       rows.add(
         ImportedFuelRow(
@@ -505,6 +512,7 @@ class AnalyticsAndExportService {
           pricePerLiter: unit,
           totalCost: total,
           isFullTank: isFull,
+          fuelSubType: lpg == petrol ? null : (lpg ? 'lpg' : 'gasoline'),
           stationName: station.isEmpty
               ? null
               : (station.length > InputLimits.station
@@ -514,10 +522,11 @@ class AnalyticsAndExportService {
       );
     }
 
-    rows.sort(
-      (ImportedFuelRow a, ImportedFuelRow b) =>
-          a.recordedAt.compareTo(b.recordedAt),
-    );
+    // Saati yazılmamış dosyada aynı günün dolumları kilometreyle sıralanır
+    rows.sort((ImportedFuelRow a, ImportedFuelRow b) {
+      final int time = a.recordedAt.compareTo(b.recordedAt);
+      return time != 0 ? time : a.odometerKm.compareTo(b.odometerKm);
+    });
     return CsvImportParseResult(
       rows: rows,
       skippedLines: skipped,
@@ -633,6 +642,7 @@ class _CsvColumns {
     this.unitPrice,
     this.total,
     this.full,
+    this.fuel,
     this.station,
   });
 
@@ -642,6 +652,7 @@ class _CsvColumns {
   final int? unitPrice;
   final int? total;
   final int? full;
+  final int? fuel;
   final int? station;
 
   /// Başlıksız eski biçim: Tarih;KM;Litre;Birim;Tutar;İstasyon
@@ -732,6 +743,14 @@ class _CsvColumns {
           c.contains('dolu') ||
           c.contains('full tank'),
     );
+    final int? fuel = find(
+      (String c) =>
+          c.startsWith('yakıt alt tür') ||
+          c.startsWith('yakıt tür') ||
+          c.startsWith('yakıt tip') ||
+          c.startsWith('fuel type') ||
+          c == 'fueltype',
+    );
     final int? station = find(
       (String c) =>
           !c.contains('id') &&
@@ -752,6 +771,7 @@ class _CsvColumns {
       unitPrice: unit,
       total: total,
       full: full,
+      fuel: fuel,
       station: station,
     );
   }

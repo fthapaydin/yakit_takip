@@ -47,3 +47,10 @@ keyPassword=...
 
 1. Fotoğraf, kayıttaki tam yolda değil uygulamanın bugünkü klasöründe aranır (iPhone her güncellemede klasörü taşır).
 2. Bildirim simgesi tek renk ayrı bir şekildir (`ic_notification`); renkli uygulama simgesi durum çubuğunda beyaz leke olur.
+
+## 6. Aynı durakta iki yakıt
+
+1. LPG + benzinli araçta aynı kilometreye her yakıttan birer dolum girilebilir. Aynı yakıtın ikincisi, daha düşük kilometre ve yakıt türü yazılmamış kayıt eskisi gibi reddedilir. Kural telefonda, web'de, sunucuda ve deneme sitesinde aynıdır.
+2. Aradaki yol bir kez sayılır: ikinci dolumun yolu 0'dır ve ekranda yazılmaz. Tüketim her yakıtın kendi dolumları arasında ölçülür. Yaklaşık km maliyetine ilk duraktaki dolumların ikisi de girmez.
+3. Km karnesi iki yakıtı tutarsızlık saymaz.
+4. Yedek ve tablo içe aktarılırken "zaten var" kararı kilometre ve yakıt türüyle verilir. Tablodaki yakıt türü sütunu LPG + benzinli araca aktarılırken okunur.

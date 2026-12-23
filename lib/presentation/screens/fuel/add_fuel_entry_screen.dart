@@ -12,6 +12,7 @@ import '../../../data/services/odometer_ocr_service.dart';
 import '../../../domain/entities/app_user.dart';
 import '../../../domain/entities/fuel_entry.dart';
 import '../../../domain/entities/vehicle.dart';
+import '../../../domain/services/filled_stops.dart';
 import '../../../domain/services/fuel_analysis_engine.dart';
 import '../../../domain/services/odometer_ocr_parser.dart';
 import '../../providers/fleet_provider.dart';
@@ -146,6 +147,11 @@ class _AddFuelEntryScreenState extends ConsumerState<AddFuelEntryScreen> {
       excludeEntryId: widget.existingEntry?.id,
     );
   }
+
+  SameStop _sameStop(List<FuelEntry> entries, int? km) => FilledStops(
+    _vehicleScopedEntries(entries),
+    excludeEntryId: widget.existingEntry?.id,
+  ).at(km, _fuelSubType);
 
   void _onTripleFieldEdited(_FuelField edited) {
     if (_isAutoCalculating) return;
@@ -418,6 +424,7 @@ class _AddFuelEntryScreenState extends ConsumerState<AddFuelEntryScreen> {
           totalCost: total,
           previousKm: neighbors.previous?.odometerKm,
           nextKm: neighbors.next?.odometerKm,
+          sameStop: _sameStop(currentEntries, km),
           initialKm: widget.vehicle.initialKm,
           vehicleTankCapacityLiters: widget.vehicle.tankCapacityLiters,
         );
@@ -601,6 +608,10 @@ class _AddFuelEntryScreenState extends ConsumerState<AddFuelEntryScreen> {
                   v,
                   previousKm: prev?.odometerKm,
                   nextKm: neighbors.next?.odometerKm,
+                  sameStop: _sameStop(
+                    fleet.entries,
+                    TrFormatters.parseInteger(v),
+                  ),
                 ),
                 decoration: InputDecoration(
                   labelText: tr('Sayaç'),

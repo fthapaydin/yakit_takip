@@ -12,6 +12,7 @@ import 'package:yakit_takip/domain/entities/glovebox_profile.dart';
 import 'package:yakit_takip/domain/entities/vehicle.dart';
 import 'package:yakit_takip/domain/services/analytics_and_export_service.dart';
 import 'package:yakit_takip/domain/services/backup_codec.dart';
+import 'package:yakit_takip/domain/services/filled_stops.dart';
 import 'package:yakit_takip/domain/services/fleet_report_builder.dart';
 import 'package:yakit_takip/domain/services/fuel_analysis_engine.dart';
 import 'package:yakit_takip/domain/services/privacy_policy.dart';
@@ -478,6 +479,10 @@ Object? _fuelCheck(Json p) {
   final String liters = p['liters']! as String;
   final String price = p['price']! as String;
   final String total = p['total']! as String;
+  final SameStop sameStop = FilledStops(
+    fuelEntries(p['entries']),
+    excludeEntryId: p['excludeId'] as String?,
+  ).at(TrFormatters.parseInteger(km), p['fuelSubType'] as String?);
   final FuelEntryValidationSummary s = AppValidators.validateFuelEntry(
     odometerKm: TrFormatters.parseInteger(km),
     liters: TrFormatters.parseDecimal(liters),
@@ -485,6 +490,7 @@ Object? _fuelCheck(Json p) {
     totalCost: TrFormatters.parseDecimal(total),
     previousKm: n.previous?.odometerKm,
     nextKm: n.next?.odometerKm,
+    sameStop: sameStop,
     initialKm: _num(p['initialKm'])?.toInt(),
     vehicleTankCapacityLiters: _num(p['tank']),
   );
@@ -495,6 +501,7 @@ Object? _fuelCheck(Json p) {
         km,
         previousKm: n.previous?.odometerKm,
         nextKm: n.next?.odometerKm,
+        sameStop: sameStop,
       ),
       'liters': AppValidators.validateLitersInput(liters),
       'price': AppValidators.validateUnitPriceInput(price),
@@ -564,6 +571,8 @@ Object? _parseCsv(Json p) {
           'pricePerLiter': x.pricePerLiter,
           'totalCost': x.totalCost,
           'isFullTank': x.isFullTank,
+          if (FuelType.fromCode(p['fuelType'] as String?).isDualFuel)
+            'fuelSubType': x.fuelSubType,
           'stationName': x.stationName,
         },
     ],

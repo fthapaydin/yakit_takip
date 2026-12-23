@@ -12,6 +12,7 @@ import '../../domain/entities/app_user.dart';
 import '../../domain/entities/expense_and_reminder.dart';
 import '../../domain/entities/fleet_overview.dart';
 import '../../domain/entities/fuel_entry.dart';
+import '../../domain/services/filled_stops.dart';
 import '../../domain/entities/glovebox_profile.dart';
 import '../../domain/entities/photo_ref.dart';
 import '../../domain/entities/vehicle.dart';
@@ -585,6 +586,7 @@ class HybridFleetRepository implements FleetRepository {
       vehicleId: vehicleId,
       isoDate: isoDate,
       odometerKm: odometerKm,
+      fuelSubType: fuelSubType,
       liters: liters,
       pricePerLiter: pricePerLiter,
       totalCost: totalCost,
@@ -723,6 +725,7 @@ class HybridFleetRepository implements FleetRepository {
       vehicleId: vehicleId,
       isoDate: isoDate,
       odometerKm: odometerKm,
+      fuelSubType: fuelSubType,
       liters: liters,
       pricePerLiter: pricePerLiter,
       totalCost: totalCost,
@@ -759,6 +762,7 @@ class HybridFleetRepository implements FleetRepository {
     required String vehicleId,
     required String isoDate,
     required int odometerKm,
+    required String? fuelSubType,
     required double liters,
     required double pricePerLiter,
     required double totalCost,
@@ -792,6 +796,17 @@ class HybridFleetRepository implements FleetRepository {
         ? (nextRows.first['odometer_km']! as num).toInt()
         : null;
 
+    final FilledStops stops = FilledStops(const <FuelEntry>[]);
+    for (final Map<String, Object?> row in await db.query(
+      'fuel_entries',
+      columns: <String>['fuel_sub_type'],
+      where:
+          'owner_id = ? AND vehicle_id = ? AND odometer_km = ? $excludeClause',
+      whereArgs: <Object?>[ownerId, vehicleId, odometerKm, ?excludeEntryId],
+    )) {
+      stops.add(odometerKm, row['fuel_sub_type'] as String?);
+    }
+
     final FuelEntryValidationSummary check = AppValidators.validateFuelEntry(
       odometerKm: odometerKm,
       liters: liters,
@@ -799,6 +814,7 @@ class HybridFleetRepository implements FleetRepository {
       totalCost: totalCost,
       previousKm: prevKm,
       nextKm: nextKm,
+      sameStop: stops.at(odometerKm, fuelSubType),
     );
     if (!check.isValid) {
       throw AppException(check.hardErrors.first);

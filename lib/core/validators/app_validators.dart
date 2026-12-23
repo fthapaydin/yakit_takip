@@ -3,6 +3,9 @@ import '../config/app_config.dart';
 import '../formatters/tr_formatters.dart';
 import 'input_limits.dart';
 
+/// Aynı kilometrede başka bir dolum varsa onun yakıtı bu dolumla aynı mı?
+enum SameStop { none, otherFuel, sameFuel }
+
 class PasswordCheckResult {
   const PasswordCheckResult({
     required this.hasMinLength,
@@ -160,6 +163,7 @@ class AppValidators {
     String? raw, {
     int? previousKm,
     int? nextKm,
+    SameStop sameStop = SameStop.none,
   }) {
     final int? km = TrFormatters.parseInteger(raw);
     if (km == null) {
@@ -167,6 +171,10 @@ class AppValidators {
     }
     if (km < 0 || km > 9999999) {
       return tr('Kilometre 0 ile 9.999.999 km arasında olmalıdır.');
+    }
+    if (km == previousKm || km == nextKm) {
+      if (sameStop == SameStop.otherFuel) return null;
+      if (sameStop == SameStop.sameFuel) return _fuelTaken;
     }
     if (previousKm != null && km <= previousKm) {
       return tr(
@@ -182,6 +190,9 @@ class AppValidators {
     }
     return null;
   }
+
+  static String get _fuelTaken =>
+      tr('Bu kilometrede bu yakıtla dolum zaten var.');
 
   static String? validateLitersInput(String? raw) {
     final double? liters = TrFormatters.parseDecimal(raw);
@@ -225,6 +236,7 @@ class AppValidators {
     required double? totalCost,
     int? previousKm,
     int? nextKm,
+    SameStop sameStop = SameStop.none,
     int? initialKm,
     double? vehicleTankCapacityLiters,
   }) {
@@ -237,7 +249,12 @@ class AppValidators {
       if (odometerKm < 0 || odometerKm > 9999999) {
         errors.add(tr('Kilometre 0 ile 9.999.999 km arasında olmalıdır.'));
       }
-      if (previousKm != null && odometerKm <= previousKm) {
+      final bool atNeighbor = odometerKm == previousKm || odometerKm == nextKm;
+      final bool otherFuel = atNeighbor && sameStop == SameStop.otherFuel;
+      if (atNeighbor && sameStop == SameStop.sameFuel) {
+        errors.add(_fuelTaken);
+      }
+      if (previousKm != null && odometerKm <= previousKm && !otherFuel) {
         errors.add(
           tr(
             'Girilen kilometre ({0}), önceki kayıttan ({1}) büyük olmalıdır.',
@@ -245,7 +262,7 @@ class AppValidators {
           ),
         );
       }
-      if (nextKm != null && odometerKm >= nextKm) {
+      if (nextKm != null && odometerKm >= nextKm && !otherFuel) {
         errors.add(
           tr(
             'Girilen kilometre ({0}), sonraki kayıttan ({1}) küçük olmalıdır.',

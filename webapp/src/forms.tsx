@@ -60,7 +60,7 @@ export function FuelForm({ vehicle, fill, onClose }: { vehicle: Vehicle; fill?: 
 
   const rows = useMemo(() => rowsOf(vehicle.id).entries, [rowsOf, vehicle.id]);
   const inspect = (t = total): FuelCheck => core('fuelCheck', {
-    entries: rows, excludeId: fill?.id, tank: vehicle.tank_capacity_liters, km, liters, price, total: t, initialKm: vehicle.initial_km,
+    entries: rows, excludeId: fill?.id, tank: vehicle.tank_capacity_liters, km, liters, price, total: t, initialKm: vehicle.initial_km, fuelSubType: type.dual ? subType : null,
     recordedAt: new Date(when || Date.now()).toISOString(),
   });
   const check = inspect();

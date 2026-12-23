@@ -776,7 +776,8 @@ class _DashboardTab extends ConsumerWidget {
                   Text(
                     <String>[
                       TrFormatters.shortDate(latest.entry.recordedAt),
-                      if (!latest.isBaseline && latest.distanceDeltaKm != null)
+                      if (!latest.isBaseline &&
+                          (latest.distanceDeltaKm ?? 0) > 0)
                         tr('önceki dolumdan beri {0}', <Object?>[
                           TrFormatters.km(latest.distanceDeltaKm!),
                         ]),

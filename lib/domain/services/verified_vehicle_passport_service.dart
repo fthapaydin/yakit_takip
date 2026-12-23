@@ -2,6 +2,7 @@ import '../../core/l10n/l10n.dart';
 import '../../core/formatters/tr_formatters.dart';
 import '../entities/expense_and_reminder.dart';
 import '../entities/fuel_entry.dart';
+import 'filled_stops.dart';
 import '../entities/glovebox_profile.dart';
 import '../entities/vehicle.dart';
 
@@ -53,9 +54,14 @@ class VerifiedVehiclePassportService {
       if (a.anomalies.isEmpty) {
         cleanCount++;
       }
-      if (i > 0 &&
-          a.entry.odometerKm <= analyzedEntries[i - 1].entry.odometerKm) {
-        chronologyOk = false;
+      if (i > 0) {
+        final FuelEntry before = analyzedEntries[i - 1].entry;
+        // LPG'li araçta aynı durakta iki yakıt alınabilir
+        if (a.entry.odometerKm < before.odometerKm ||
+            a.entry.odometerKm == before.odometerKm &&
+                FilledStops.sameFuel(a.entry.fuelSubType, before.fuelSubType)) {
+          chronologyOk = false;
+        }
       }
     }
 
@@ -278,7 +284,9 @@ class VerifiedVehiclePassportService {
                 a.entry.odometerImagePath!.isNotEmpty)
             ? tr(' [Fotoğraflı]')
             : '';
-        final String deltaPart = a.distanceDeltaKm != null
+        final String deltaPart = a.distanceDeltaKm == 0
+            ? ''
+            : a.distanceDeltaKm != null
             ? ' (+${TrFormatters.km(a.distanceDeltaKm!)})'
             : tr(' (Başlangıç)');
         sb.writeln(

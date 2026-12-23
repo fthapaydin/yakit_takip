@@ -194,10 +194,7 @@ bozuk satır;;;
     });
 
     test('Geçersiz dosya anlaşılır hata verir', () {
-      expect(
-        () => BackupFile.parse('merhaba'),
-        throwsA(isA<AppException>()),
-      );
+      expect(() => BackupFile.parse('merhaba'), throwsA(isA<AppException>()));
       expect(
         () => BackupFile.parse('{"schemaVersion": 9, "vehicle": {}}'),
         throwsA(isA<AppException>()),

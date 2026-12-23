@@ -79,6 +79,8 @@ const Map<String, String> kEnglish = <String, String>{
   'Toplam tutar 1,00 ₺ ile 10.000.000,00 ₺ arasında olmalıdır.':
       'Total must be between ₺1.00 and ₺10,000,000.00.',
   'Kadran kilometresi zorunludur.': 'Enter the odometer reading.',
+  'Bu kilometrede bu yakıtla dolum zaten var.':
+      'There is already a fill-up of this fuel at this odometer.',
   'Girilen kilometre ({0}), önceki kayıttan ({1}) büyük olmalıdır.':
       'The odometer ({0}) must be higher than the previous record ({1}).',
   'Girilen kilometre ({0}), sonraki kayıttan ({1}) küçük olmalıdır.':
@@ -893,6 +895,8 @@ const Map<String, String> kEnglishServer = <String, String>{
   'İstek yarıda kesildi.': 'The request was cut off.',
   'Geçersiz istek adresi.': 'Invalid request address.',
   'Uç nokta bulunamadı.': 'The server doesn\'t support this action.',
+  'Bu kilometrede bu yakıtla dolum zaten var.':
+      'There is already a fill-up of this fuel at this odometer.',
   'Girilen kilometre ({0}), önceki kayıttan ({1}) büyük olmalıdır.':
       'The odometer ({0}) must be higher than the previous record ({1}).',
   'Girilen kilometre ({0}), sonraki tarihli kayıttan ({1}) küçük olmalıdır.':

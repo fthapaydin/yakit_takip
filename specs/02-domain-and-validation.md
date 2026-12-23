@@ -33,6 +33,7 @@
    - **Kronolojik Tutarlılık Kuralı:**
      - Kendisinden önceki tarihteki kaydın kilometresinden **büyük olmalıdır** (`odometerKm > prevRecord.odometerKm`). Eşit veya küçükse kayıt engellenir ve açık hata mesajı verilir: *"Girilen kilometre (142.100 km), bir önceki kayıttan (142.300 km) düşük veya eşit olamaz."*
      - Geçmiş tarihli ara kayıt ekleniyorsa kendisinden sonraki kaydın kilometresinden de **küçük olmalıdır** (`odometerKm < nextRecord.odometerKm`).
+     - LPG + benzinli araçta aynı kilometrede öbür yakıtın dolumu kabul edilir (spec 24 §6).
    - **Anomali Uyarısı (Yumuşak Kontrol):** İki yakıt alımı arasındaki fark `2.500 km` üzerindeyse kullanıcıya *"Son alımdan bu yana 3.400 km fark görünüyor. Kadran değerinin doğru olduğundan emin misiniz?"* onay diyaloğu gösterilir.
 2. **Yakıt Miktarı (`liters`):**
    - Zorunlu alan; `0,50 L <= liters <= 1.500,00 L`.

@@ -61,9 +61,14 @@ export function createLocalApi(sample: Sample, storage: Pick<Storage, 'getItem' 
     const others = t.fuel.filter((e) => e.vehicle_id === vehicleId && e.id !== self);
     const time = (e: Row) => Date.parse(e.recorded_at);
     const before = others.filter((e) => time(e) <= at).sort((a, b) => time(b) - time(a) || b.odometer_km - a.odometer_km)[0];
-    if (before && row.odometer_km <= before.odometer_km) throw new Refused(400, `Girilen kilometre (${row.odometer_km}), önceki kayıttan (${before.odometer_km}) büyük olmalıdır.`);
     const after = others.filter((e) => time(e) > at).sort((a, b) => time(a) - time(b) || a.odometer_km - b.odometer_km)[0];
-    if (after && row.odometer_km >= after.odometer_km) throw new Refused(400, `Girilen kilometre (${row.odometer_km}), sonraki tarihli kayıttan (${after.odometer_km}) küçük olmalıdır.`);
+    // LPG'li araçta aynı durakta iki yakıt alınabilir (sunucudaki kural)
+    const here = others.filter((e) => e.odometer_km === row.odometer_km);
+    const atNeighbor = row.odometer_km === before?.odometer_km || row.odometer_km === after?.odometer_km;
+    if (atNeighbor && row.fuel_sub_type && here.some((e) => e.fuel_sub_type === row.fuel_sub_type)) throw new Refused(400, 'Bu kilometrede bu yakıtla dolum zaten var.');
+    const step = atNeighbor && row.fuel_sub_type && here.every((e) => e.fuel_sub_type) ? 0 : 1;
+    if (before && row.odometer_km < before.odometer_km + step) throw new Refused(400, `Girilen kilometre (${row.odometer_km}), önceki kayıttan (${before.odometer_km}) büyük olmalıdır.`);
+    if (after && row.odometer_km > after.odometer_km - step) throw new Refused(400, `Girilen kilometre (${row.odometer_km}), sonraki tarihli kayıttan (${after.odometer_km}) küçük olmalıdır.`);
   }
 
   return function answer(method: string, path: string, body: Row = {}): Row {

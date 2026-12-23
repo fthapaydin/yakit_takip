@@ -132,7 +132,7 @@ class FuelEntryRow extends StatelessWidget {
                     TrFormatters.liters(e.liters, unit: unit),
                     if (analyzed.isBaseline)
                       tr('ilk kayıt')
-                    else if (analyzed.distanceDeltaKm != null)
+                    else if ((analyzed.distanceDeltaKm ?? 0) != 0)
                       TrFormatters.km(analyzed.distanceDeltaKm!),
                   ].join(', '),
                   style: TextStyle(

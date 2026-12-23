@@ -111,6 +111,30 @@ test('CSV ve yedek gerçek sunucuya yüklenir, ikinci kez eklenmez', async () =>
   expect((await loadFleet()).entries).toHaveLength(3);
 });
 
+test('aynı durakta LPG ve benzin: kayıt, tablo ve yedek', async () => {
+  const egea = (await send('vehicle', 'POST', '/vehicles', { ...clio, name: 'Egea', plate: '34 LPG 34', fuelType: 'lpg_gasoline' })).vehicle.id;
+  const at = '2026-10-01T09:00:00.000Z';
+  await send('fuel', 'POST', '/fuel-entries', { ...fuel(1500, { fuelSubType: 'lpg', recordedAt: at }), vehicleId: egea });
+  const again = (fuelSubType: string) => send('fuel', 'POST', '/fuel-entries', { ...fuel(1500, { fuelSubType, recordedAt: at }), vehicleId: egea });
+  await expect(again('lpg')).rejects.toMatchObject({ status: 400, message: 'Bu kilometrede bu yakıtla dolum zaten var.' });
+  await again('gasoline');
+
+  const csv = 'Tarih;Km;Yakıt türü;Litre;Birim fiyat;Tutar\n05.10.2026;2000;LPG;30;25;750\n05.10.2026;2000;Benzin;10;50;500\n';
+  expect(await importCsv(csv, egea, await loadFleet())).toContain('2 kayıt aktarıldı');
+  expect(await importCsv(csv, egea, await loadFleet())).toContain('0 kayıt aktarıldı, 2 zaten vardı');
+  // Tek yakıtlı araçta tür yazılmaz
+  await importCsv(csv.split('\n').slice(0, 2).join('\n'), vehicleId, await loadFleet());
+
+  const source = await loadFleet();
+  const kinds = (rows: { odometer_km: number; fuel_sub_type: string | null }[]) => rows.map((e) => `${e.odometer_km} ${e.fuel_sub_type}`).sort();
+  expect(kinds(source.entries as never)).toEqual(['1500 gasoline', '1500 lpg', '2000 gasoline', '2000 lpg', '2000 null']);
+  const backup = await buildBackup(source);
+  await api('POST', '/auth/logout', {});
+  await api('POST', '/auth/register', { fullName: 'Diğer Hesap', email: `d${++account}@ornek.com`, password: PASSWORD });
+  await restoreBackup(backup, await loadFleet());
+  expect(kinds((await loadFleet()).entries as never)).toEqual(kinds(source.entries as never));
+});
+
 test('hesap sınırı dolunca içe aktarma durur, sayılmış gibi gösterilmez', async () => {
   const { owner_id, id } = (await loadFleet()).vehicles[0];
   const insert = db.prepare(`INSERT INTO fuel_entries (id, vehicle_id, owner_id, odometer_km, liters, price_per_liter, total_cost, recorded_at, created_at)

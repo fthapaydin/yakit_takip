@@ -89,6 +89,10 @@ test('aynı işlemlere sunucuyla aynı yanıt', async () => {
   await both('DELETE', `/expenses/${x}`);
   await both('DELETE', `/expenses/${x}`);
   await same();
+  const lpg = await both('POST', '/vehicles', checked('vehicle', { name: 'Linea', plate: '16 LPG 16', fuelType: 'lpg_gasoline', initialKm: 10, tankCapacityLiters: null, monthlyBudget: null }));
+  const stop = (km: number, fuelSubType: string | null, minute: number) => fill(km, 1, { vehicleId: lpg, driverId: null, fuelSubType, recordedAt: new Date(Date.UTC(2026, 5, 1, 9, minute)).toISOString() });
+  for (const [km, kind, minute] of [[1000, 'lpg', 10], [1000, 'lpg', 12], [1000, 'lpg', 5], [1000, null, 12], [1000, 'gasoline', 5], [1000, 'gasoline', 20], [999, 'gasoline', 20], [1001, 'gasoline', 1]] as const) await both('POST', '/fuel-entries', stop(km, kind, minute));
+  await same();
   await both('DELETE', `/vehicles/${other}`);
   await same();
 });

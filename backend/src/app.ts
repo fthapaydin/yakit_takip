@@ -586,6 +586,16 @@ export function createApiServer(options: ApiServerOptions): http.Server {
     }
   }
 
+  /** Aynı kilometrede dolum varsa: `other` yalnızca başka yakıt (LPG'li araç), `same` aynı yakıt (spec 24 §6). */
+  function sameStop(vehicleId: string, userId: string, input: FuelEntryInput, excludeId: string): 'none' | 'other' | 'same' {
+    const rows = db
+      .prepare('SELECT fuel_sub_type AS fuel FROM fuel_entries WHERE vehicle_id = ? AND owner_id = ? AND id != ? AND odometer_km = ?')
+      .all(vehicleId, userId, excludeId, input.odometerKm) as { fuel: string | null }[];
+    if (!input.fuelSubType || !rows.length) return 'none';
+    if (rows.some((r) => r.fuel === input.fuelSubType)) return 'same';
+    return rows.some((r) => !r.fuel) ? 'none' : 'other';
+  }
+
   function assertChronology(
     vehicleId: string,
     userId: string,
@@ -599,12 +609,6 @@ export function createApiServer(options: ApiServerOptions): http.Server {
          ORDER BY recorded_at DESC, odometer_km DESC LIMIT 1`,
       )
       .get(vehicleId, userId, excludeId, input.recordedAt) as { odometer_km: number } | undefined;
-    if (prevRow && input.odometerKm <= Number(prevRow.odometer_km)) {
-      throw new HttpError(
-        400,
-        `Girilen kilometre (${input.odometerKm}), önceki kayıttan (${prevRow.odometer_km}) büyük olmalıdır.`,
-      );
-    }
     const nextRow = db
       .prepare(
         `SELECT odometer_km FROM fuel_entries
@@ -612,10 +616,22 @@ export function createApiServer(options: ApiServerOptions): http.Server {
          ORDER BY recorded_at ASC, odometer_km ASC LIMIT 1`,
       )
       .get(vehicleId, userId, excludeId, input.recordedAt) as { odometer_km: number } | undefined;
-    if (nextRow && input.odometerKm >= Number(nextRow.odometer_km)) {
+    const previous = prevRow && Number(prevRow.odometer_km);
+    const next = nextRow && Number(nextRow.odometer_km);
+    const stop = input.odometerKm === previous || input.odometerKm === next
+      ? sameStop(vehicleId, userId, input, excludeId)
+      : 'none';
+    if (stop === 'same') throw new HttpError(400, 'Bu kilometrede bu yakıtla dolum zaten var.');
+    if (previous !== undefined && (input.odometerKm < previous || (input.odometerKm === previous && stop !== 'other'))) {
       throw new HttpError(
         400,
-        `Girilen kilometre (${input.odometerKm}), sonraki tarihli kayıttan (${nextRow.odometer_km}) küçük olmalıdır.`,
+        `Girilen kilometre (${input.odometerKm}), önceki kayıttan (${previous}) büyük olmalıdır.`,
+      );
+    }
+    if (next !== undefined && (input.odometerKm > next || (input.odometerKm === next && stop !== 'other'))) {
+      throw new HttpError(
+        400,
+        `Girilen kilometre (${input.odometerKm}), sonraki tarihli kayıttan (${next}) küçük olmalıdır.`,
       );
     }
   }

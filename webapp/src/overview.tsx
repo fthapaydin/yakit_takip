@@ -89,7 +89,7 @@ export function Overview({ go, openFuel, openExpense }: { go: (to: string) => vo
         <Dial />
         <div className="cockpit-km">
           <RollingOdometer key={id} km={km} start={shownKm.get(id) ?? 0} />
-          {latest && <p>{[fmt.shortDate(latest.recordedAt), !latest.isBaseline && latest.distanceDeltaKm !== null ? tr('önceki dolumdan beri {0}', [fmt.km(latest.distanceDeltaKm)]) : null].filter(Boolean).join(', ')}</p>}
+          {latest && <p>{[fmt.shortDate(latest.recordedAt), !latest.isBaseline && latest.distanceDeltaKm ? tr('önceki dolumdan beri {0}', [fmt.km(latest.distanceDeltaKm)]) : null].filter(Boolean).join(', ')}</p>}
           <div className="cockpit-do">
             <button type="button" className="primary" onClick={() => openFuel(vehicle)}><Icon name="fuel" />{tr('Yakıt ekle')}</button>
             <button type="button" className="on-petrol" onClick={openExpense}><Icon name="plus" />{tr('Gider ekle')}</button>

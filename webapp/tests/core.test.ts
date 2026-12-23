@@ -52,6 +52,9 @@ test('özet ekranının ortak hesapları web’e ulaşır', () => {
 test('geri giden kilometre ve zayıf şifre reddedilir', () => {
   const check = core<any>('fuelCheck', { entries, recordedAt: '2026-10-20T09:00:00Z', km: '40.100', liters: '30,00', price: '45,00', total: '1.350,00', tank: 50 });
   expect(check.fields.km).toBeTruthy();
+  const stop = (fuelSubType: string) => core<any>('fuelCheck', { entries: [{ ...entries[0], fuel_sub_type: 'lpg' }], recordedAt: '2027-10-20T09:00:00Z', km: String(entries[0].odometer_km), liters: '30,00', price: '45,00', total: '1.350,00', fuelSubType });
+  expect(stop('gasoline')).toMatchObject({ fields: { km: null }, errors: [] });
+  expect(stop('lpg').fields.km).toBe('Bu kilometrede bu yakıtla dolum zaten var.');
   expect(core('password', { password: 'Sifre123', email: 'a@ornek.com' })).toMatchObject({ digitAndSymbol: false });
 });
 

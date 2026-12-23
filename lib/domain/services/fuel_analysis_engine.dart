@@ -37,7 +37,11 @@ class FuelAnalysisEngine {
     sorted.sort((FuelEntry a, FuelEntry b) {
       final int cmpTime = a.recordedAt.compareTo(b.recordedAt);
       if (cmpTime != 0) return cmpTime;
-      return a.odometerKm.compareTo(b.odometerKm);
+      final int cmpKm = a.odometerKm.compareTo(b.odometerKm);
+      if (cmpKm != 0) return cmpKm;
+      // Aynı durakta iki yakıt: okunma sırası sonucu değiştirmesin
+      final int cmpMade = a.createdAt.compareTo(b.createdAt);
+      return cmpMade != 0 ? cmpMade : a.id.compareTo(b.id);
     });
     return sorted;
   }
@@ -542,7 +546,8 @@ class FuelAnalysisEngine {
       }
       anomalyCount += a.anomalies.length;
 
-      if (i > 0) {
+      // İlk duraktaki dolumlar bilinen yoldan önce alındı
+      if (e.odometerKm > first.entry.odometerKm) {
         litersAfterBaseline += e.liters;
         costAfterBaseline += e.totalCost;
       }

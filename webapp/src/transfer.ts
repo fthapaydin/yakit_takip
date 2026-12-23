@@ -27,20 +27,27 @@ async function post(kind: RecordKind, path: string, body: object, counts: Counts
 const refused = (e: unknown) => (e instanceof ApiError ? e.status === 400 : e instanceof RuleError);
 const iso = (local: string | null) => (local ? new Date(local).toISOString() : null);
 const summary = (counts: Counts, format: string) => core<string>('importSummary', { ...counts, format });
-const kms = (data: FleetData, vehicleId: string) => new Set(data.entries.filter((e) => e.vehicle_id === vehicleId).map((e) => e.odometer_km as number));
+/** Türü yazılmamış kayıt her yakıtla çakışır; LPG'li araçta aynı durakta iki yakıt alınabilir (telefondaki `FilledStops`). */
+class FilledStops {
+  private fuels = new Map<number, (string | null)[]>();
+  constructor(entries: Row[]) { for (const e of entries) this.add(e.odometer_km, e.fuel_sub_type); }
+  add(km: number, fuel?: string | null) { this.fuels.set(km, [...(this.fuels.get(km) ?? []), fuel ?? null]); }
+  has(km: number, fuel?: string | null) { return (this.fuels.get(km) ?? []).some((f) => !f || !fuel || f === fuel); }
+}
+const stopsOf = (data: FleetData, vehicleId: string) => new FilledStops(data.entries.filter((e) => e.vehicle_id === vehicleId));
 
-async function addFills(rows: Row[], vehicleId: string, seen: Set<number>, counts: Counts): Promise<void> {
+async function addFills(rows: Row[], vehicleId: string, seen: FilledStops, counts: Counts): Promise<void> {
   for (const row of rows) {
-    if (seen.has(row.odometerKm)) { counts.duplicates++; continue; }
-    if (await post('fuel', '/fuel-entries', { ...row, vehicleId }, counts)) seen.add(row.odometerKm);
+    if (seen.has(row.odometerKm, row.fuelSubType)) { counts.duplicates++; continue; }
+    if (await post('fuel', '/fuel-entries', { ...row, vehicleId }, counts)) seen.add(row.odometerKm, row.fuelSubType);
   }
 }
 
 export async function importCsv(text: string, vehicleId: string, data: FleetData): Promise<string> {
-  const parsed = core<{ format: string; skipped: number; rows: Row[] }>('parseCsv', { text });
+  const parsed = core<{ format: string; skipped: number; rows: Row[] }>('parseCsv', { text, fuelType: data.vehicles.find((v) => v.id === vehicleId)?.fuel_type });
   if (!parsed.rows.length) throw new UserError(tr('Geçerli yakıt satırı bulunamadı. Fuelio/Drivvo CSV dosyası veya Tarih;KM;Litre;Birim Fiyat;Tutar;İstasyon biçimi desteklenir.'));
   const counts = { imported: 0, duplicates: 0, rejected: parsed.skipped };
-  await addFills(parsed.rows, vehicleId, kms(data, vehicleId), counts);
+  await addFills(parsed.rows, vehicleId, stopsOf(data, vehicleId), counts);
   return summary(counts, parsed.format);
 }
 
@@ -114,7 +121,7 @@ export async function restoreBackup(text: string, data: FleetData): Promise<{ me
     await addFills(source.entries.map((e) => ({
       odometerKm: e.odometerKm, liters: e.liters, pricePerLiter: e.pricePerLiter, totalCost: e.totalCost, isFullTank: e.isFullTank, recordedAt: iso(e.recordedAt), driverId: driverIds.get(e.driverId) ?? null,
       isReserveLightOn: e.isReserveLightOn, isUttsVerified: e.isUttsVerified, drivingCondition: e.drivingCondition, fuelSubType: e.fuelSubType, stationName: e.stationName, notes: e.notes,
-    })), vehicleId, kms(data, vehicleId), counts);
+    })), vehicleId, stopsOf(data, vehicleId), counts);
 
     const hasExpense = existing(mine(data.expenses).map((x) => expenseKey(x.category, x.amount, x.recorded_at)));
     for (const x of source.expenses) {

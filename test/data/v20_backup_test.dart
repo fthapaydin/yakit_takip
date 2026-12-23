@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:yakit_takip/core/config/app_config.dart';
+import 'package:yakit_takip/core/l10n/l10n.dart';
 import 'package:yakit_takip/data/datasources/local/app_database.dart';
 import 'package:yakit_takip/data/datasources/local/secure_session_vault.dart';
 import 'package:yakit_takip/data/repositories/hybrid_auth_repository.dart';
@@ -78,6 +79,90 @@ void main() {
       owner,
     );
   }
+
+  test('aynı durakta iki yakıt: kayıt, yedek ve tablo', () async {
+    final (ProviderContainer old, HybridFleetRepository repo, String me) =
+        await phone();
+    final FleetController f = old.read(fleetControllerProvider.notifier);
+    // Denetleyici açılırken cihazın dili (İngilizce) seçilir
+    L10n.current = AppLanguage.turkish;
+    final Vehicle egea = await repo.createVehicle(
+      ownerId: me,
+      name: 'Egea',
+      plate: '34 LPG 34',
+      fuelType: FuelType.lpgGasoline,
+      initialKm: 0,
+    );
+    Future<FuelEntry> add(int km, String? fuel, int minute) =>
+        repo.addFuelEntry(
+          ownerId: me,
+          vehicleId: egea.id,
+          odometerKm: km,
+          liters: 30,
+          pricePerLiter: 25,
+          totalCost: 750,
+          isFullTank: true,
+          fuelSubType: fuel,
+          recordedAt: DateTime(2026, 10, 1, 9, minute),
+        );
+    Matcher refused(String text) => throwsA(
+      isA<AppException>().having(
+        (AppException e) => e.message,
+        'message',
+        contains(text),
+      ),
+    );
+    const String taken = 'Bu kilometrede bu yakıtla dolum zaten var.';
+    await add(1000, 'lpg', 10);
+    await expectLater(add(1000, 'lpg', 12), refused(taken));
+    await expectLater(add(1000, null, 12), refused('büyük olmalıdır'));
+    final FuelEntry petrol = await add(1000, 'gasoline', 5);
+    await expectLater(add(1000, 'gasoline', 20), refused(taken));
+    await expectLater(add(999, 'gasoline', 20), refused('büyük olmalıdır'));
+    Future<void> edit(String fuel) => repo.updateFuelEntry(
+      ownerId: me,
+      entryId: petrol.id,
+      vehicleId: egea.id,
+      odometerKm: 1000,
+      liters: 31,
+      pricePerLiter: 25,
+      totalCost: 775,
+      isFullTank: true,
+      fuelSubType: fuel,
+      recordedAt: DateTime(2026, 10, 1, 9, 6),
+    );
+    await edit('gasoline');
+    await expectLater(edit('lpg'), refused(taken));
+
+    final String backup = await f.buildBackup();
+    final ImportReport again = await f.restoreBackupJson(backup);
+    expect((again.imported, again.duplicates), (0, 2));
+
+    final (ProviderContainer fresh, HybridFleetRepository repo2, String you) =
+        await phone();
+    final FleetController g = fresh.read(fleetControllerProvider.notifier);
+    final ImportReport moved = await g.restoreBackupJson(backup);
+    expect((moved.imported, moved.duplicates, moved.rejected), (2, 0, 0));
+
+    // Tablo: iki yakıt da gelir, ikinci seferde eklenmez
+    const String csv =
+        'Tarih;Km;Yakıt türü;Litre;Birim fiyat;Tutar\n'
+        '05.10.2026;1500;LPG;30;25;750\n'
+        '05.10.2026;1500;Benzin;10;50;500';
+    final ImportReport table = await g.importFuelCsv(csv);
+    expect((table.imported, table.rejected), (2, 0));
+    expect((await g.importFuelCsv(csv)).duplicates, 2);
+    final List<FuelEntry> all = await repo2.listFuelEntries(
+      ownerId: you,
+      vehicleId: (await repo2.listVehicles(you)).single.id,
+    );
+    expect(all.map((FuelEntry e) => (e.odometerKm, e.fuelSubType)).toSet(), {
+      (1000, 'lpg'),
+      (1000, 'gasoline'),
+      (1500, 'lpg'),
+      (1500, 'gasoline'),
+    });
+  });
 
   test('yedek bütün araçları, sürücüyü ve torpidoyu taşır', () async {
     final (ProviderContainer old, HybridFleetRepository repo, String me) =

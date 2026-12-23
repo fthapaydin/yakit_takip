@@ -323,7 +323,7 @@ class PdfReportService {
           TrFormatters.dateTime(e.recordedAt),
           plate(l.plate),
           TrFormatters.km(e.odometerKm),
-          l.analyzed.distanceDeltaKm == null || l.analyzed.isBaseline
+          (l.analyzed.distanceDeltaKm ?? 0) == 0 || l.analyzed.isBaseline
               ? '—'
               : TrFormatters.km(l.analyzed.distanceDeltaKm!),
           TrFormatters.liters(e.liters),
