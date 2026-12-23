@@ -38,7 +38,8 @@ export const tr = (text: string, args: unknown[] = []): string => bridge().tr(te
 export const trServer = (text: string): string => bridge().trServer(text);
 export const setCoreLanguage = (code: Language): void => bridge().setLanguage(code);
 
-const n = (kind: string) => (value: number, unit?: string) => bridge().number(kind, value, unit ?? null);
+/** Sayı ile birimi ayrı satırlara düşmesin diye aradaki boşluk bölünmezdir. */
+const n = (kind: string) => (value: number, unit?: string) => bridge().number(kind, value, unit ?? null).replaceAll(' ', '\u00a0');
 const d = (kind: string) => (iso: string) => bridge().date(kind, iso);
 export const fmt = {
   integer: n('integer'), km: n('km'), money: n('money'), unitPrice: n('unitPrice'), volume: n('volume'),
@@ -71,8 +72,9 @@ export interface Expense {
 export interface Reminder {
   id: string; type: string; displayTitle: string; targetKm: number | null; targetDate: string | null;
   intervalKm: number | null; intervalMonths: number | null; isCompleted: boolean; status: string;
-  overdue: boolean; dueSoon: boolean;
+  overdue: boolean; dueSoon: boolean; progress: number | null;
 }
+export interface CostShare { category: string | null; label: string; amount: number; share: number }
 export interface Summary {
   entries: number; distanceKm: number; liters: number; fuelCost: number; expenseCost: number;
   uttsCost: number; uttsVat: number; consumption: number | null; cityConsumption: number | null;
@@ -81,7 +83,11 @@ export interface Summary {
 export interface VehicleView {
   currentKm: number; summary: Summary; analyzed: Fill[]; expenses: Expense[]; reminders: Reminder[];
   months: { date: string; fuel: number; expense: number }[];
-  trend: { label: string; km: number; consumption: number }[];
+  trend: { label: string; km: number; value: number }[];
+  prices: { label: string; value: number }[];
+  pace: { current: number; previous: number } | null;
+  shares: CostShare[];
+  rangeKm: number | null;
   stations: { name: string; fills: number; liters: number; unitPrice: number; consumption: number | null }[];
   drivers: { name: string; fills: number; distanceKm: number; liters: number; cost: number; consumption: number | null }[];
   passport: { logs: number; photoPercent: number; ordered: boolean; cleanPercent: number; firstKm: number | null; lastKm: number | null; spanKm: number; maintenance: number };

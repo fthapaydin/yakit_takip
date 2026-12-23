@@ -6,7 +6,7 @@ import { VehicleForm } from './forms';
 import { download } from './photo';
 import { useNewPassword } from './start';
 import { useStore } from './store';
-import { Confirm, Dialog, Field, Form, Icon, Line, Notice, NumberField, pairs, PasswordField, Plate, Section, Switch, Tabs } from './ui';
+import { Board, Confirm, Dialog, Field, Form, Icon, IconTile, Line, Notice, NumberField, pairs, PasswordField, Plate, Section, Switch, Tabs } from './ui';
 
 const orNull = (s: string) => s.trim() || null;
 type Open = { kind: 'vehicle' | 'removeVehicle'; vehicle?: Vehicle } | { kind: 'removeDriver'; driver: Driver }
@@ -19,46 +19,58 @@ export function Garage({ go }: { go: (to: string) => void }) {
   const passport = view?.passport;
   return (
     <>
-      <Section title={tr('Araçlar')} action={vehicles.length ? [tr('Araç ekle'), () => setOpen({ kind: 'vehicle' })] : null}>
-        {!vehicles.length && <Line label={tr('Araç ekle')} onClick={() => setOpen({ kind: 'vehicle' })} />}
-        {vehicles.map((v) => {
-          const m = fleet.find((r) => r.vehicleId === v.id);
-          const type = catalog.fuelTypes.find((f) => f.code === v.fuel_type);
-          const on = vehicles.length > 1 && v.id === vehicle?.id;
-          return (
-            <div className="fleet-row" key={v.id}>
-              <button type="button" className="line" aria-pressed={on} onClick={() => select(v.id)}>
-                <span className="grow"><span className="row"><Plate>{v.plate}</Plate><span className="cut">{v.name}</span>{on && <Icon name="check" size={18} />}</span>
-                  <small>{[type?.label, fmt.km(m?.km ?? v.initial_km), m?.consumption != null ? fmt.per100(m.consumption, type?.unit) : null].filter(Boolean).join(', ')}</small></span>
-              </button>
-              <button type="button" className="link" onClick={() => setOpen({ kind: 'vehicle', vehicle: v })}>{tr('Düzenle')}</button>
-              <button type="button" className="link danger" onClick={() => setOpen({ kind: 'removeVehicle', vehicle: v })}>{tr('Sil')}</button>
-            </div>
-          );
-        })}
-      </Section>
-      {vehicle && passport && (
-        <Section title={vehicles.length > 1 ? plateText(vehicle.plate) : tr('Araç bilgileri')}>
-          <Line label={tr('Torpido')} onClick={() => setOpen({ kind: 'glovebox' })} />
-          <Line label={tr('Km karnesi')} onClick={() => setOpen({ kind: 'passport' })} />
-        </Section>
-      )}
-      <Section title={tr('Sürücüler')} action={drivers.length ? [tr('Sürücü ekle'), () => setOpen({ kind: 'driver' })] : null}>
-        {!drivers.length && <Line label={tr('Sürücü ekle')} onClick={() => setOpen({ kind: 'driver' })} />}
-        {drivers.map((d) => <div className="fleet-row" key={d.id}><Line label={d.full_name} note={[d.phone?.trim(), d.note?.trim()].filter(Boolean).join(', ') || null} /><button type="button" className="link danger" onClick={() => setOpen({ kind: 'removeDriver', driver: d })}>{tr('Sil')}</button></div>)}
-      </Section>
-      <Section title={tr('Görünüm')}><div className="stack"><Tabs value={theme} onChange={setTheme} options={[['light', tr('Açık')], ['dark', tr('Koyu')], ['system', tr('Sistem')]]} /></div></Section>
-      <Section title={tr('Dil')}><div className="stack"><Tabs value={language} onChange={setLanguage} options={[['tr', 'Türkçe'], ['en', 'English']]} /></div></Section>
-      <Section title={tr('Hesap')}>
-        <Line label={user!.fullName} note={user!.email} />
-        <Line label={tr('Şifre değiştir')} onClick={() => setOpen({ kind: 'password' })} />
-        <button type="button" className="line" onClick={() => setOpen({ kind: 'signOut' })}>{tr('Çıkış yap')}</button>
-        <button type="button" className="line danger" onClick={() => setOpen({ kind: 'deleteAccount' })}>{tr('Hesabı sil')}</button>
-      </Section>
-      <Section title={tr('Uygulama')}>
-        <Line label={tr('Yenilikler')} value={catalog.version} onClick={() => setOpen({ kind: 'news' })} />
-        <a className="line" href={language === 'tr' ? '/gizlilik' : '/privacy'} target="_blank" rel="noopener"><span className="grow">{tr('Gizlilik politikası')}</span><Icon name="right" size={18} /></a>
-      </Section>
+      <section className="section">
+        <header><h2>{tr('Araçlar')}</h2><button type="button" className="link" onClick={() => setOpen({ kind: 'vehicle' })}>{tr('Araç ekle')}</button></header>
+        <div className="cars">
+          {vehicles.map((v) => {
+            const m = fleet.find((r) => r.vehicleId === v.id);
+            const type = catalog.fuelTypes.find((f) => f.code === v.fuel_type);
+            const on = vehicles.length > 1 && v.id === vehicle?.id;
+            return (
+              <article className={on ? 'car-card on' : 'car-card'} key={v.id}>
+                <button type="button" className="car-pick" aria-pressed={on} onClick={() => select(v.id)}>
+                  <span className="split"><Plate>{v.plate}</Plate>{on && <span className="chosen"><Icon name="check" size={16} />{tr('Seçili')}</span>}</span>
+                  <b className="cut">{v.name}</b>
+                  <span className="car-facts"><span>{fmt.km(m?.km ?? v.initial_km)}</span><span>{m?.consumption != null ? fmt.per100(m.consumption, type?.unit) : type?.label}</span><span>{fmt.money((m?.fuelCost ?? 0) + (m?.expenseCost ?? 0))}</span></span>
+                  {!!m?.overdue && <small className="danger">{tr('Bakım gecikti')}</small>}
+                </button>
+                <div className="car-do">
+                  <button type="button" className="link" onClick={() => setOpen({ kind: 'vehicle', vehicle: v })}>{tr('Düzenle')}</button>
+                  <button type="button" className="link danger" onClick={() => setOpen({ kind: 'removeVehicle', vehicle: v })}>{tr('Sil')}</button>
+                </div>
+              </article>
+            );
+          })}
+          {!vehicles.length && <button type="button" className="car-card add" onClick={() => setOpen({ kind: 'vehicle' })}><Icon name="plus" />{tr('Araç ekle')}</button>}
+        </div>
+      </section>
+      <Board
+        left={<>
+          {vehicle && passport && (
+            <Section order={1} title={vehicles.length > 1 ? plateText(vehicle.plate) : tr('Araç bilgileri')}>
+              <Line icon="book" label={tr('Torpido')} note={tr('Lastik, yağ, poliçe, yol yardım')} onClick={() => setOpen({ kind: 'glovebox' })} />
+              <Line icon="clipboard" label={tr('Km karnesi')} note={tr('Satışta gösterilecek kayıt özeti')} onClick={() => setOpen({ kind: 'passport' })} />
+            </Section>
+          )}
+          <Section order={2} title={tr('Sürücüler')} action={drivers.length ? [tr('Sürücü ekle'), () => setOpen({ kind: 'driver' })] : null}>
+            {!drivers.length && <Line icon="user" label={tr('Sürücü ekle')} onClick={() => setOpen({ kind: 'driver' })} />}
+            {drivers.map((d) => <div className="fleet-row" key={d.id}><Line icon="user" label={d.full_name} note={[d.phone?.trim(), d.note?.trim()].filter(Boolean).join(', ') || null} /><button type="button" className="link danger" onClick={() => setOpen({ kind: 'removeDriver', driver: d })}>{tr('Sil')}</button></div>)}
+          </Section>
+          <Section order={5} title={tr('Uygulama')}>
+            <Line icon="spark" label={tr('Yenilikler')} value={catalog.version} onClick={() => setOpen({ kind: 'news' })} />
+            <a className="line" href={language === 'tr' ? '/gizlilik' : '/privacy'} target="_blank" rel="noopener"><IconTile name="shield" /><span className="grow">{tr('Gizlilik politikası')}</span><Icon name="right" size={18} /></a>
+          </Section>
+        </>}
+        right={<>
+          <Section order={3} title={tr('Hesap')}>
+            <Line icon="user" label={user!.fullName} note={user!.email} />
+            <Line icon="key" label={tr('Şifre değiştir')} onClick={() => setOpen({ kind: 'password' })} />
+            <button type="button" className="line" onClick={() => setOpen({ kind: 'signOut' })}><IconTile name="exit" /><span className="grow">{tr('Çıkış yap')}</span></button>
+            <button type="button" className="line danger" onClick={() => setOpen({ kind: 'deleteAccount' })}><IconTile name="trash" tone="danger" /><span className="grow">{tr('Hesabı sil')}</span></button>
+          </Section>
+          <Section order={4} title={tr('Görünüm ve dil')}><div className="stack"><Tabs value={theme} onChange={setTheme} options={[['light', tr('Açık')], ['dark', tr('Koyu')], ['system', tr('Sistem')]]} /><Tabs value={language} onChange={setLanguage} options={[['tr', 'Türkçe'], ['en', 'English']]} /></div></Section>
+        </>}
+      />
 
       {open?.kind === 'vehicle' && <VehicleForm vehicle={open.vehicle} onClose={close} />}
       {open?.kind === 'removeVehicle' && (

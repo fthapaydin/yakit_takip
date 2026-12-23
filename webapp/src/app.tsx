@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Landing } from './landing';
 import { Forgot, SignIn, SignUp } from './start';
 import { fmt, tr } from './core';
-import { FuelForm, VehicleForm } from './forms';
+import { ExpenseForm, FuelForm, VehicleForm } from './forms';
 import { Garage } from './garage';
 import { History, Overview } from './overview';
 import { Reports } from './reports';
@@ -58,8 +58,9 @@ function Toast({ message }: { message: string | null }) {
 export type Editing = { vehicle: Vehicle; fill?: Fill } | null;
 
 function Home({ route, go }: { route: string; go: (to: string) => void }) {
-  const { vehicle, vehicles, view, data, error, refresh, recoveryKey, dismissRecoveryKey, toast, fleetMode, catalog, seenVersion, markSeen } = useStore();
+  const { user, vehicle, vehicles, view, data, error, refresh, recoveryKey, dismissRecoveryKey, toast, fleetMode, catalog, seenVersion, markSeen } = useStore();
   const [editing, setEditing] = useState<Editing>(null);
+  const [spending, setSpending] = useState(false);
   const [picker, setPicker] = useState(false);
   const [addVehicle, setAddVehicle] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -70,34 +71,37 @@ function Home({ route, go }: { route: string; go: (to: string) => void }) {
   useEffect(() => { document.title = index ? `${titles[index]} · Kontak` : 'Kontak'; });
   useEffect(() => { scrollTo(0, 0); }, [index]);
 
+  const due = view?.reminders.filter((r) => !r.isCompleted && (r.overdue || r.dueSoon)) ?? [];
   const openFuel = (v: Vehicle | null = vehicle, fill?: Fill) => (v ? setEditing({ vehicle: v, fill }) : setAddVehicle(true));
   return (
     <div className="shell">
       <nav aria-label="Kontak">
         <div className="brand"><BrandMark /><b>Kontak</b></div>
         {TABS.map(([r, icon], i) => (
-          <a key={r} href={`#/${r}`} aria-current={i === index ? 'page' : undefined}><Icon name={icon} size={22} /><span>{names[i]}</span></a>
+          <a key={r} href={`#/${r}`} aria-current={i === index ? 'page' : undefined}><span className="nav-icon"><Icon name={icon} size={22} />{r === 'bakim' && due.length > 0 && <i className={due.some((d) => d.overdue) ? 'late' : ''}><span className="sr">{tr('{0} yaklaşan iş', [due.length])}</span></i>}</span><span>{names[i]}</span></a>
         ))}
+        <a className="who" href="#/garaj"><span className="initials" aria-hidden="true">{initials(user!.fullName)}</span><span className="cut"><b className="cut">{user!.fullName}</b><small className="cut">{user!.email}</small></span></a>
       </nav>
       <div className="page">
         <header className={onHero ? 'top hero-top' : 'top'}>
           {onHero ? (fleetMode ? <h1>{tr('Tüm filo, {0} araç', [vehicles.length])}</h1> : <h1><Plate large>{vehicle.plate}</Plate><span>{vehicle.name}</span></h1>) : <h1>{titles[index]}</h1>}
           {vehicle && <button type="button" className="icon-button" aria-label={tr('Yenile')} title={tr('Yenile')} aria-busy={refreshing} onClick={async () => { setRefreshing(true); await refresh(); setRefreshing(false); }}><Icon name="refresh" /></button>}
-          {vehicle && index !== 4 && <button type="button" className="picker" aria-label={tr('Araç seç')} onClick={() => setPicker(true)}>{!onHero && <Plate>{vehicle.plate}</Plate>}<Icon name="swap" /></button>}
+          {vehicle && index !== 4 && <button type="button" className="picker" aria-label={tr('Araç seç')} onClick={() => setPicker(true)}>{onHero ? <span className="pick-word">{tr('Araç seç')}</span> : <Plate>{vehicle.plate}</Plate>}<Icon name="swap" /></button>}
         </header>
-        <main>
+        <main key={index}>
           {recoveryKey && <RecoveryKey value={recoveryKey} toast={toast} onDone={dismissRecoveryKey} />}
           {error && data && <Notice onClick={() => void refresh()}>{tr('{0} Tekrar denemek için dokunun.', [error])}</Notice>}
-          {!data ? (error ? <Empty title={tr('Veriler yüklenemedi')} text={error} action={[tr('Tekrar dene'), () => void refresh()]} /> : <div className="loading" role="status" aria-label={tr('Bekleyin')} />)
+          {!data ? (error ? <Empty title={tr('Veriler yüklenemedi')} text={error} action={[tr('Tekrar dene'), () => void refresh()]} /> : <div className="skeleton" role="status" aria-label={tr('Bekleyin')}><i /><i /><i /><i /></div>)
             : index === 4 ? <Garage go={go} />
-            : !vehicle || !view ? <Empty title={index ? tr('Araç yok') : tr('Aracınızı ekleyin')} text={index ? null : tr('Plaka ve güncel kilometre yeterli.')} action={[tr('Araç ekle'), () => setAddVehicle(true)]} />
-            : index === 0 ? <Overview go={go} openFuel={openFuel} />
+            : !vehicle || !view ? <Empty icon="garage" title={index ? tr('Araç yok') : tr('Aracınızı ekleyin')} text={index ? null : tr('Plaka ve güncel kilometre yeterli.')} action={[tr('Araç ekle'), () => setAddVehicle(true)]} />
+            : index === 0 ? <Overview go={go} openFuel={openFuel} openExpense={() => setSpending(true)} />
             : index === 1 ? <History key={vehicle.id} openFuel={openFuel} />
             : index === 2 ? <Upkeep key={vehicle.id} />
             : <Reports key={vehicle.id} />}
         </main>
       </div>
       {editing && <FuelForm {...editing} onClose={() => setEditing(null)} />}
+      {spending && vehicle && view && <ExpenseForm vehicle={vehicle} currentKm={view.currentKm} onClose={() => setSpending(false)} />}
       {addVehicle && <VehicleForm onClose={(id) => { setAddVehicle(false); if (id && index === 0) toast(tr('Araç eklendi.')); }} />}
       {picker && <VehiclePicker showFleet={index === 0} onClose={() => setPicker(false)} onAdd={() => { setPicker(false); setAddVehicle(true); }} />}
       {seenVersion && seenVersion !== catalog.version && <WhatsNew onClose={markSeen} since={seenVersion} />}
@@ -105,6 +109,8 @@ function Home({ route, go }: { route: string; go: (to: string) => void }) {
     </div>
   );
 }
+
+const initials = (name: string) => name.trim().split(/\s+/).filter((_, i, all) => i === 0 || i === all.length - 1).map((w) => [...w][0]?.toLocaleUpperCase(document.documentElement.lang)).join('');
 
 /** İlk girişte sürüm notu gösterilmez, yalnızca sürüm yazılır. */
 function Remember({ onDone }: { onDone: () => void }) {

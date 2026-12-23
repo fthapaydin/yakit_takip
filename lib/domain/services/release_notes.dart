@@ -12,6 +12,12 @@ List<AppRelease> get appReleases => <AppRelease>[
     date: DateTime(2026, 12, 23),
     changes: <(String, String)>[
       (
+        tr('Yenilenen ekranlar'),
+        tr(
+          'Özette yaklaşan işler ve bu ayın gideri, raporda gider dağılımı var.',
+        ),
+      ),
+      (
         tr('Gizlilik politikası'),
         tr('Hangi bilginin nerede durduğu Garaj sayfasında yazar.'),
       ),

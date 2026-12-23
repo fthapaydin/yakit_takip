@@ -24,21 +24,22 @@ export function Count({ value, format, duration = 1600 }: { value: number; forma
   return <><span aria-hidden="true">{format(shown)}</span><span className="sr">{format(value)}</span></>;
 }
 
-const DRUMS = 6;
+/** Sayaç en az 6 hanelidir; milyonu geçen araçta uzar. */
+const drumsFor = (km: number) => Math.max(6, String(km).length);
 /** Tamburun geçeceği rakamlar: eskisinden başlar, yenisinde biter; hızlı basamaklar birkaç tur atar. */
-export function drumPath(from: number, to: number, place: number): number[] {
+export function drumPath(from: number, to: number, place: number, drums = 6): number[] {
   const unit = 10 ** place;
   const start = Math.floor(from / unit), end = Math.floor(to / unit);
   const steps = Math.max(0, end - start);
-  const turns = Math.min(Math.floor(steps / 10), DRUMS - place);
+  const turns = Math.min(Math.floor(steps / 10), Math.max(0, drums - place));
   const count = (steps % 10) + turns * 10;
   return Array.from({ length: count + 1 }, (_, i) => (end - count + i) % 10);
 }
 
 /** Kilometre sayacı: tamburlar gerçek sayaç gibi döner, sağdaki en çok döner. */
-export function RollingOdometer({ km }: { km: number }) {
+export function RollingOdometer({ km, start = 0 }: { km: number; start?: number }) {
   const root = useRef<HTMLDivElement>(null);
-  const [trip, setTrip] = useState({ from: 0, to: km });
+  const [trip, setTrip] = useState({ from: Math.min(start, km), to: km });
   if (trip.to !== km) setTrip({ from: Math.min(trip.to, km), to: km });
   useLayoutEffect(() => {
     if (still()) return;
@@ -50,12 +51,12 @@ export function RollingOdometer({ km }: { km: number }) {
     });
     return () => rolls.forEach((r) => r.cancel());
   }, [trip]);
-  const shown = String(trip.to).length;
+  const shown = String(trip.to).length, drums = drumsFor(trip.to);
   return (
     <div className="rolling" ref={root} role="img" aria-label={fmt.km(km)}>
-      {Array.from({ length: DRUMS }, (_, i) => DRUMS - 1 - i).map((place) => (
-        <span className={place >= shown ? 'cell ghost' : 'cell'} key={place}>
-          <span className="roll">{drumPath(trip.from, trip.to, place).map((d, i) => <i key={i}>{d}</i>)}</span>
+      {Array.from({ length: drums }, (_, i) => drums - 1 - i).map((place) => (
+        <span className={`cell${place >= shown ? ' ghost' : ''}${place && place % 3 === 0 ? ' gap' : ''}`} key={place}>
+          <span className="roll">{drumPath(trip.from, trip.to, place, drums).map((d, i) => <i key={i}>{d}</i>)}</span>
         </span>
       ))}
       <small>km</small>

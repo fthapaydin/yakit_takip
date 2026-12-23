@@ -1,10 +1,10 @@
 import { useRef, useState, type ReactNode } from 'react';
-import { MonthChart, LineChart } from './charts';
+import { MonthChart, LineChart, Shares } from './charts';
 import { core, fmt, parseDecimal, parseInteger, tr, UserError } from './core';
 import { download, downloadPdf } from './photo';
 import { useStore } from './store';
 import { fileStem, importCsv, readTextFile, restoreBackup } from './transfer';
-import { Dialog, Empty, Field, Form, Line, NumberField, Section, Select, Switch, Tabs } from './ui';
+import { Board, Dial, Dialog, Empty, Field, Form, Icon, Line, NumberField, Section, Select, Switch, Tabs } from './ui';
 
 export function Reports() {
   const [tab, setTab] = useState<'charts' | 'calculator' | 'transfer'>('charts');
@@ -18,20 +18,28 @@ export function Reports() {
 
 function Charts() {
   const { view, unit } = useStore();
-  const { summary: s, months, trend, stations, drivers, analyzed, expenses } = view!;
-  if (!analyzed.length && !expenses.length) return <Empty title={tr('Henüz kayıt yok')} />;
+  const { summary: s, months, trend, prices, shares, stations, drivers, analyzed, expenses } = view!;
+  if (!analyzed.length && !expenses.length) return <Empty icon="chart" title={tr('Henüz kayıt yok')} />;
   const split = [
     s.cityConsumption !== null && <Line key="c" label={tr('Şehir içi')} value={fmt.per100(s.cityConsumption, unit)} />,
     s.highwayConsumption !== null && <Line key="h" label={tr('Uzun yol')} value={fmt.per100(s.highwayConsumption, unit)} />,
     s.uttsCost > 0 && <Line key="u" label={tr('UTTS indirilebilir KDV')} value={fmt.money(s.uttsVat)} />,
   ].filter(Boolean);
+  const per100 = (v: number) => fmt.per100(v, unit), perUnit = (v: number) => fmt.unitPrice(v, unit);
+  const paid = prices.length ? prices.reduce((a, p) => a + p.value, 0) / prices.length : null;
   return (
-    <>
-      <div className="charts"><Section title={tr('Aylık gider')}><MonthChart months={months} /></Section>
-      {analyzed.length > 0 && <Section title={tr('Tüketim')}><LineChart points={trend} unit={unit} average={s.consumption} />{split}</Section>}</div>
-      {stations.length > 0 && <Section title={tr('İstasyonlar')}>{stations.map((x) => <Line key={x.name} label={x.name} note={tr('{0} dolum, ort. {1}', [x.fills, fmt.unitPrice(x.unitPrice, unit)])} value={x.consumption === null ? null : fmt.per100(x.consumption, unit)} />)}</Section>}
-      {(drivers.length > 1 || (drivers.length === 1 && drivers[0].name !== tr('Şahsi (Kendim)'))) && <Section title={tr('Sürücüler')}>{drivers.map((d) => <Line key={d.name} label={d.name} note={[fmt.km(d.distanceKm), d.consumption !== null ? fmt.per100(d.consumption, unit) : null].filter(Boolean).join(', ')} value={fmt.money(d.cost)} />)}</Section>}
-    </>
+    <Board
+      left={<>
+        <Section order={1} title={tr('Aylık gider')}><MonthChart months={months} /></Section>
+        {prices.length > 1 && <Section order={3} title={tr('Ödenen birim fiyat')}><LineChart name={tr('Ödenen birim fiyat')} tone="expense" points={prices} format={perUnit} average={paid} /></Section>}
+        {stations.length > 0 && <Section order={5} title={tr('İstasyonlar')}>{stations.map((x) => <Line icon="pin" key={x.name} label={x.name} note={tr('{0} dolum, ort. {1}', [x.fills, perUnit(x.unitPrice)])} value={x.consumption === null ? null : per100(x.consumption)} />)}</Section>}
+      </>}
+      right={<>
+        {analyzed.length > 0 && <Section order={2} title={tr('Tüketim')}><LineChart name={tr('Tüketim')} points={trend} format={per100} average={s.consumption} />{split}</Section>}
+        <Section order={4} title={tr('Gider dağılımı')}><Shares rows={shares} total={s.fuelCost + s.expenseCost} /></Section>
+        {(drivers.length > 1 || (drivers.length === 1 && drivers[0].name !== tr('Şahsi (Kendim)'))) && <Section order={6} title={tr('Sürücüler')}>{drivers.map((d) => <Line icon="user" key={d.name} label={d.name} note={[fmt.km(d.distanceKm), d.consumption !== null ? per100(d.consumption) : null].filter(Boolean).join(', ')} value={fmt.money(d.cost)} />)}</Section>}
+      </>}
+    />
   );
 }
 
@@ -76,13 +84,15 @@ function Calculator() {
   const result = calculate(mode, values, Number(passengers), percent, unit);
   return (
     <div className="calculator">
+      <div className="inputs">
       <Tabs kind="chips" value={mode} onChange={setMode} options={[['trip', tr('Yolculuk')], ['range', tr('Menzil')], ['fill', tr('Depo')], ['hike', tr('Zam farkı')], ['job', tr('Sefer kârı')]]} />
       {mode === 'trip' && <>{whole('distance', tr('Mesafe'))}{pair(cons, price)}<Select label={tr('Kişi')} value={passengers} onChange={setPassengers} options={[1, 2, 3, 4, 5, 6, 7, 8].map((n) => [String(n), String(n)] as const)} /></>}
       {mode === 'range' && <>{field('budget', tr('Bütçe'), '₺', 7)}{pair(cons, price)}</>}
       {mode === 'fill' && <>{pair(tank, price)}{slider}</>}
       {mode === 'hike' && <>{pair(tank, field('hike', tr('Beklenen zam'), `₺/${unit}`, 3))}{slider}</>}
       {mode === 'job' && <>{pair(whole('start', tr('Çıkış')), whole('end', tr('Varış')))}{pair(cons, price)}{pair(field('revenue', tr('Gelir'), '₺', 7), field('extra', tr('HGS ve diğer'), '₺', 7))}</>}
-      <output aria-live="polite">{result && <><b>{result[0]}</b><small>{result[1]}</small></>}</output>
+      </div>
+      <output aria-live="polite" className={result ? 'ready' : ''}><Dial />{result ? <><b>{result[0]}</b><small>{result[1]}</small></> : <small>{tr('Değerleri yazınca sonuç burada çıkar.')}</small>}</output>
     </div>
   );
 }
@@ -117,24 +127,25 @@ function Transfer() {
   return (
     <>
       {busy && <div className="progress" role="status" aria-label={tr('Bekleyin')} />}
-      <Section title={tr('PDF rapor')}>
+      <Board left={<Section title={tr('PDF rapor')}>
         <div className="stack">
           <Tabs value={period} onChange={setPeriod} options={[['thisMonth', tr('Bu ay')], ['lastMonth', tr('Geçen ay')], ['year', tr('Bu yıl')]]} />
           {vehicles.length > 1 && <Switch label={tr('Tüm araçlar')} value={all} onChange={setAll} />}
           <Switch label={tr('Dolumları tek tek listele')} value={includeLines} onChange={setLines} />
           <Switch label={tr('Plakayı gizle')} value={maskPlates} onChange={setMask} />
-          <button type="button" className="primary" disabled={busy} onClick={pdf}>{tr('PDF indir')}</button>
+          <button type="button" className="primary" disabled={busy} onClick={pdf}><Icon name="download" />{tr('PDF indir')}</button>
         </div>
-      </Section>
+      </Section>} right={<>
       <Section title={tr('Dışarı aktar')}>
-        <Line label={tr('Excel tablosu')} onClick={() => run(() => download(`kontak_rapor_${stem}.csv`, `\uFEFF${core<string>('csv', payload)}`, 'text/csv'))} />
-        <Line label={tr('Yedek dosyası')} onClick={() => run(() => download(`kontak_yedek_${stem}.json`, core<string>('backup', payload), 'application/json'))} />
+        <Line icon="chart" label={tr('Excel tablosu')} onClick={() => run(() => download(`kontak_rapor_${stem}.csv`, `\uFEFF${core<string>('csv', payload)}`, 'text/csv'))} />
+        <Line icon="download" label={tr('Yedek dosyası')} onClick={() => run(() => download(`kontak_yedek_${stem}.json`, core<string>('backup', payload), 'application/json'))} />
       </Section>
       <Section title={tr('İçeri aktar')}>
-        <Line label={tr('Fuelio, Drivvo veya Excel (CSV)')} onClick={() => csvInput.current!.click()} />
-        <Line label={tr('Kontak yedeği')} onClick={() => backupInput.current!.click()} />
-        <Line label={tr('Metin yapıştır')} onClick={() => setPasting(true)} />
+        <Line icon="upload" label={tr('Fuelio, Drivvo veya Excel (CSV)')} onClick={() => csvInput.current!.click()} />
+        <Line icon="refresh" label={tr('Kontak yedeği')} onClick={() => backupInput.current!.click()} />
+        <Line icon="clipboard" label={tr('Metin yapıştır')} onClick={() => setPasting(true)} />
       </Section>
+      </>} />
       {input(csvInput, '.csv,.txt,text/csv,text/plain', csv)}
       {input(backupInput, '.json,application/json', async (raw) => { let id: string | undefined; try { const r = await restoreBackup(raw, data!); id = r.vehicleId; toast(r.message); } finally { await refresh(id); } })}
       {pasting && (

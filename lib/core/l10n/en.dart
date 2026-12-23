@@ -753,6 +753,28 @@ const Map<String, String> kEnglish = <String, String>{
   '{0} kayıt': '{0} records',
   'Örneğe dolum ekle': 'Add a fill-up to the sample',
   'Örneği başa al': 'Reset the sample',
+  'Bakım, muayene, sigorta': 'Service, inspection, insurance',
+  'Bunları da ekleyin': 'Add these too',
+  'Dağılım': 'Breakdown',
+  'Değerleri yazınca sonuç burada çıkar.':
+      'Fill in the values to see the result here.',
+  'Dolu depoyla {0}': '{0} on a full tank',
+  'Geçen ay bugüne dek {0}': '{0} by this day last month',
+  'Gider dağılımı': 'Cost breakdown',
+  'Görünüm ve dil': 'Appearance and language',
+  'Lastik, yağ, poliçe, yol yardım': 'Tires, oil, policies, roadside help',
+  'Ort. fiyat': 'Avg. price',
+  'Satışta gösterilecek kayıt özeti': 'Record summary to show when selling',
+  'Seçili': 'Selected',
+  'Tüketim ikinci dolu depodan sonra hesaplanır.':
+      'Consumption is calculated after the second full tank.',
+  'Yaklaşan işler': 'Coming up',
+  'Yakıt ve giderler': 'Fuel and expenses',
+  '{0} yaklaşan iş': '{0} coming up',
+  'Ödenen birim fiyat': 'Price paid per unit',
+  'İlk dolumu ekleyin': 'Add your first fill-up',
+  'Yenilenen ekranlar': 'Refreshed screens',
+  'Özette yaklaşan işler ve bu ayın gideri, raporda gider dağılımı var.': 'The overview shows what is coming up and this month\'s spending; reports show a cost breakdown.',
 };
 
 /// Sunucunun döndürdüğü hata metinleri.

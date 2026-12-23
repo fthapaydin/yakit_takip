@@ -6,7 +6,7 @@ import { Count, RollingOdometer, useSeen } from './motion';
 import { FillRow } from './overview';
 import { calculate } from './reports';
 import { useStore } from './store';
-import { BrandMark, Icon, Line, NumberField, Odometer, Plate, Tabs } from './ui';
+import { BrandMark, Dial, Icon, Line, NumberField, Odometer, Plate, Tabs } from './ui';
 
 /** Karşılama sayfası (spec 20 §6): yalnızca uygulamada çalışan özellikler anlatılır. */
 
@@ -42,14 +42,7 @@ function sampleView(catalog: Catalog, extra: number): VehicleView {
 const Sample = () => <small className="sample">{tr('ÖRNEK')}</small>;
 
 /** Göstergenin arkasındaki kadran çizgileri. */
-function Dial() {
-  const ticks = Array.from({ length: 61 }, (_, i) => {
-    const a = Math.PI * (0.85 + i * 1.3 / 60), long = i % 5 === 0;
-    const point = (r: number) => `${(300 + r * Math.cos(a)).toFixed(1)} ${(300 + r * Math.sin(a)).toFixed(1)}`;
-    return `M${point(long ? 252 : 268)}L${point(286)}`;
-  });
-  return <svg className="dial" viewBox="0 0 600 600" aria-hidden="true"><path d={ticks.join('')} /></svg>;
-}
+const per100 = (v: number) => fmt.per100(v, 'L');
 
 function Gauge({ view, extra, addFill }: { view: VehicleView; extra: number; addFill: () => void }) {
   const s = view.summary, last = view.analyzed.at(-1)!;
@@ -88,7 +81,7 @@ function Screen({ tab, view, small }: { tab: View; view: VehicleView; small?: bo
   if (tab === 'overview') return <><div className="screen-km"><Odometer km={view.currentKm} /></div>{small ? <>{reminders(2)}{totals}</> : <div className="screen-pair"><div>{reminders(2)}{totals}</div>{fills(5)}</div>}</>;
   if (tab === 'history') return fills(small ? 7 : 6);
   if (tab === 'service') return <div className={small ? '' : 'screen-pair'}>{reminders(4)}{<div className="ledger">{view.expenses.map((e) => <Line key={e.id} label={e.displayTitle} note={fmt.shortDate(e.recordedAt)} value={fmt.money(e.amount)} />)}</div>}</div>;
-  if (tab === 'reports') return <div className={small ? '' : 'screen-pair'}><MonthChart months={view.months} /><LineChart points={view.trend} unit="L" average={s.consumption} /></div>;
+  if (tab === 'reports') return <div className={small ? '' : 'screen-pair'}><MonthChart months={view.months} /><LineChart name={tr('Tüketim')} points={view.trend} format={per100} average={s.consumption} /></div>;
   return (
     <div className="ledger">
       <Line label={<Plate>34ABC123</Plate>} note="Renault Clio" value={fmt.km(view.currentKm)} />
@@ -199,7 +192,7 @@ function Features({ view }: { view: VehicleView }) {
     <section className="band shade" id="ozellikler">
       <div className="intro"><h2>{tr('Kayıtlarınızdan çıkanlar')}</h2><p>{tr('Buradaki bütün sayılar yukarıdaki örnek araçtan hesaplanır. Örneğe dolum eklerseniz onlar da değişir.')}</p></div>
       <div className="tiles">
-        <Tile size="wide" title={tr('Tüketim')} text={tr('Her dolu depoda hesaplanır, kısmi dolumlar ortalamayı bozmaz.')}><LineChart points={view.trend} unit="L" average={s.consumption} /></Tile>
+        <Tile size="wide" title={tr('Tüketim')} text={tr('Her dolu depoda hesaplanır, kısmi dolumlar ortalamayı bozmaz.')}><LineChart name={tr('Tüketim')} points={view.trend} format={per100} average={s.consumption} /></Tile>
         <Tile size="wide" title={tr('Aylık gider')} text={tr('Yakıt, bakım, sigorta, vergi ve otoyol bir arada.')}><MonthChart months={view.months} /></Tile>
         <Tile title={tr('Yaklaşan bakım')} text={tr('Tarihe veya kilometreye göre hatırlatır, tamamlanınca sıradakini kurar.')}>{view.reminders.slice(0, 3).map((r) => <Line key={r.id} label={r.displayTitle} value={r.status.replaceAll(' • ', ', ')} tone={r.overdue ? 'danger' : r.dueSoon ? 'warning' : ''} />)}</Tile>
         <Tile title={tr('İstasyonlar')} text={tr('Hangi istasyonda litreyi kaça aldığınız ve o yakıtla ne yaktığınız.')}>{view.stations.slice(0, 3).map((x) => <Line key={x.name} label={x.name} note={fmt.unitPrice(x.unitPrice, 'L')} value={x.consumption === null ? null : fmt.per100(x.consumption, 'L')} />)}</Tile>

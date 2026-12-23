@@ -8,6 +8,13 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createApiServer } from '../../backend/src/app.ts';
 import { openDatabase } from '../../backend/src/db.ts';
+import { SAMPLE, seedSample } from './sample-data.mjs';
+
+// İki bölüm ayrı sunucu ve ayrı tarayıcıyla yan yana çalışır: yeni hesap ve dolu hesap.
+if (!process.env.PART) {
+  const codes = await Promise.all(['yeni', 'dolu'].map((PART) => new Promise((done) => spawn(process.execPath, ['--no-warnings', process.argv[1]], { stdio: 'inherit', env: { ...process.env, PART } }).once('exit', done))));
+  process.exit(codes.some(Boolean) ? 1 : 0);
+}
 
 const web = join(dirname(fileURLToPath(import.meta.url)), '..');
 const browserPath = [
@@ -114,6 +121,19 @@ async function step(name, run) {
 }
 const count = (table) => Number(db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get().n);
 const PASSWORD = 'Guclu!Sifre2026';
+
+const fuelInto = async (a, km) => {
+  await a.click('Yakıt ekle');
+  await a.fill('Sayaç', km); await a.fill('Miktar', '40'); await a.fill('Birim fiyat', '45');
+  await a.click('Kaydet');
+};
+const cleanConsole = async (a) => {
+  await step('konsolda hata, dışarıya istek ve sunucu hatası yok', async () => {
+    assert.deepEqual(a.errors, []);
+    assert.deepEqual([...new Set(a.requests.map((r) => r.url).filter((u) => !u.startsWith(base) && !/^(blob|data):/.test(u)))], []);
+    assert.deepEqual(a.responses.filter((r) => r.status >= 500).map((r) => r.url), []);
+  });
+};
 
 const main = async () => {
   const a = await openTab();
@@ -227,11 +247,7 @@ const main = async () => {
     assert.equal(count('vehicles'), 1);
   });
 
-  const addFuel = async (km) => {
-    await a.click('Yakıt ekle');
-    await a.fill('Sayaç', km); await a.fill('Miktar', '40'); await a.fill('Birim fiyat', '45');
-    await a.click('Kaydet');
-  };
+  const addFuel = (km) => fuelInto(a, km);
   await step('yakıt: eklenir, geri giden kilometre reddedilir', async () => {
     await addFuel('40500');
     await a.closed();
@@ -354,15 +370,61 @@ const main = async () => {
     for (const t of ['users', 'vehicles', 'fuel_entries', 'service_reminders']) assert.equal(count(t), 0, t);
   });
 
-  await step('konsolda hata, dışarıya istek ve sunucu hatası yok', async () => {
-    assert.deepEqual(a.errors, []);
-    assert.deepEqual([...new Set(a.requests.map((r) => r.url).filter((u) => !u.startsWith(base) && !/^(blob|data):/.test(u)))], []);
-    assert.deepEqual(a.responses.filter((r) => r.status >= 500).map((r) => r.url), []);
-  });
+  await cleanConsole(a);
 };
 
-const stop = setTimeout(() => { console.log('✖ süre doldu'); chrome.kill(); process.exit(1); }, 90_000);
-try { await main(); } catch (e) { failed++; console.log(`✖ ${e.stack}`); }
+const filled = async () => {
+  const a = await openTab();
+  const addFuel = (km) => fuelInto(a, km);
+  await seedSample(base);
+  await a.goto(base);
+  await step('dolu hesap: bütün ekranlar iki dilde, her genişlikte taşmaz', async () => {
+    await a.route('giris');
+    await a.fill('E-posta', SAMPLE.email); await a.fill('Şifre', SAMPLE.password);
+    await a.click('Giriş yap');
+    await a.until(`document.querySelector('.cockpit .rolling')`);
+    await a.sees('Yaklaşan işler');
+    const tab = (i) => a.run(`document.querySelectorAll('.tabs.page button')[${i}]?.click()`);
+    const screens = [['', 0], ['gecmis', 0], ['bakim', 0], ['bakim', 1], ['rapor', 0], ['rapor', 1], ['rapor', 2], ['garaj', 0]];
+    for (const language of ['English', 'Türkçe']) {
+      await a.route('garaj'); await a.click(language);
+      for (const [hash, i] of screens) {
+        await a.route(hash); await sleep(60); await tab(i);
+        for (const width of [1440, 1000, 900, 375, 320]) {
+          await a.size(width); await sleep(40);
+          const wide = await a.run(`document.documentElement.scrollWidth <= innerWidth ? '' : [...document.querySelectorAll('main *')].filter((e) => e.getBoundingClientRect().right > innerWidth + 1).map((e) => e.className.baseVal ?? (e.className || e.tagName)).join(' ')`);
+          assert.equal(wide, '', `${language} ${hash}/${i} ${width} taşıyor`);
+          assert.ok(!/NaN|undefined|Infinity|\{0\}/.test(await a.run(`document.querySelector('main').innerText`)), `${language} ${hash}/${i}`);
+          if (language === 'Türkçe' ? width !== 1000 && width !== 320 : width === 320) await a.shot(`dolu-${hash || 'ozet'}${i}-${width}${language === 'English' ? '-en' : ''}`);
+        }
+        if (language === 'Türkçe') { await a.size(1440); await a.shot(`dolu-${hash || 'ozet'}${i}-koyu`); }
+      }
+    }
+    await a.size(1280);
+    await a.route('');
+    await a.click('Araç seç'); await a.click('Tüm filo');
+    await a.sees('3 araç');
+    await a.shot('dolu-filo-1280'); await a.size(375); await a.shot('dolu-filo-375'); await a.size(1440);
+  });
+
+  await step('dolum eklenince özetteki sayaç yeni kilometreye döner', async () => {
+    await a.click('Araç seç'); await a.run(`[...document.querySelectorAll('dialog .line')].find((b) => b.textContent.includes('35 EGE 90')).click()`);
+    await a.closed();
+    const before = Number((await a.run(`document.querySelector('.rolling').getAttribute('aria-label')`)).replace(/\D/g, ''));
+    await addFuel(String(before + 400));
+    await a.closed();
+    await a.until(`document.querySelector('.rolling').getAttribute('aria-label').replace(/\\D/g, '') === '${before + 400}'`, 'sayaç güncel');
+    await a.click('Gider ekle');
+    await a.sees('Kategori');
+    await a.click('Geri');
+    await a.closed();
+  });
+
+  await cleanConsole(a);
+};
+
+const stop = setTimeout(() => { console.log('✖ süre doldu'); chrome.kill(); process.exit(1); }, 150_000);
+try { await (process.env.PART === 'dolu' ? filled() : main()); } catch (e) { failed++; console.log(`✖ ${e.stack}`); }
 clearTimeout(stop);
 const gone = new Promise((done) => chrome.once('exit', done));
 chrome.kill();
@@ -370,6 +432,7 @@ await gone;
 server.closeAllConnections();
 server.close();
 db.close();
-rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
-console.log(failed ? `${failed} adım kaldı` : 'Hepsi geçti');
+// Windows'ta Chrome'un alt süreçleri klasörü bir süre daha tutabilir; sonuç bundan etkilenmez
+try { rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); } catch { console.log(`Geçici klasör silinemedi: ${profile}`); }
+console.log(`${process.env.PART} hesap: ${failed ? `${failed} adım kaldı` : 'hepsi geçti'}`);
 process.exit(failed ? 1 : 0);

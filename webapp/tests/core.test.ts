@@ -29,11 +29,24 @@ test('özet mobil motorla hesaplanır', () => {
 });
 
 test('biçimler ve dil', () => {
-  expect(fmt.money(1993.25)).toBe('1.993,25 ₺');
+  expect(fmt.money(1993.25)).toBe('1.993,25\u00a0₺');
   expect(parseDecimal('1.993,25')).toBe(1993.25);
   setCoreLanguage('en');
   expect(tr('Yakıt ekle')).not.toBe('Yakıt ekle');
   setCoreLanguage('tr');
+});
+
+test('özet ekranının ortak hesapları web’e ulaşır', () => {
+  const at = new Date().toISOString();
+  const view = core<any>('view', {
+    vehicle, entries, expenses: [{ id: 'g', vehicle_id: 'v', owner_id: 'o', category: 'tire', title: 'Lastik', amount: 900, recorded_at: at, created_at: at }],
+    reminders: [{ id: 'r', vehicle_id: 'v', owner_id: 'o', type: 'periodic_service', title: 'Yağ', target_km: 45500, interval_km: 10000, is_completed: 0, created_at: at }],
+  });
+  expect(view.pace.current).toBe(900);
+  expect(view.reminders[0].progress).toBeCloseTo(0.5);
+  expect(view.shares.reduce((a: number, s: any) => a + s.share, 0)).toBeCloseTo(1);
+  expect(view.prices).toHaveLength(entries.length);
+  expect(view.rangeKm).toBe(vehicle.tank_capacity_liters ? Math.round(vehicle.tank_capacity_liters / view.summary.consumption * 100) : null);
 });
 
 test('geri giden kilometre ve zayıf şifre reddedilir', () => {
@@ -45,8 +58,8 @@ test('geri giden kilometre ve zayıf şifre reddedilir', () => {
 describe('hesaplama', () => {
   const none = { cons: 0, price: 0, tank: 0, distance: 0, budget: 0, hike: 0, start: 0, end: 0, extra: 0, revenue: 0 };
   test('yolculuk ve sefer kârı', () => {
-    expect(calculate('trip', { ...none, distance: 500, cons: 6, price: 50 }, 1, 25, 'L')![0]).toBe('1.500,00 ₺');
-    expect(calculate('job', { ...none, start: 100, end: 600, cons: 6, price: 50, revenue: 4000, extra: 200 }, 1, 25, 'L')![0]).toBe('2.300,00 ₺');
+    expect(calculate('trip', { ...none, distance: 500, cons: 6, price: 50 }, 1, 25, 'L')![0]).toBe('1.500,00\u00a0₺');
+    expect(calculate('job', { ...none, start: 100, end: 600, cons: 6, price: 50, revenue: 4000, extra: 200 }, 1, 25, 'L')![0]).toBe('2.300,00\u00a0₺');
     expect(calculate('trip', none, 1, 25, 'L')).toBeNull();
   });
 });

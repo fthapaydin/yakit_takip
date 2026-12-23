@@ -16,6 +16,7 @@ import 'package:yakit_takip/domain/services/fleet_report_builder.dart';
 import 'package:yakit_takip/domain/services/fuel_analysis_engine.dart';
 import 'package:yakit_takip/domain/services/privacy_policy.dart';
 import 'package:yakit_takip/domain/services/release_notes.dart';
+import 'package:yakit_takip/domain/services/vehicle_insights.dart';
 import 'package:yakit_takip/domain/services/verified_vehicle_passport_service.dart';
 
 import 'bridge.dart';
@@ -195,6 +196,10 @@ Object? _view(Json p) {
     vehicleTankCapacityLiters: vehicle.tankCapacityLiters,
   );
   final int km = s.latestOdometerKm ?? vehicle.initialKm;
+  final MonthPace? pace = VehicleInsights.monthPace(
+    entries: entries,
+    expenses: expenses,
+  );
   final VerifiedPassportMetrics m =
       VerifiedVehiclePassportService.computeMetrics(
         vehicle: vehicle,
@@ -242,6 +247,7 @@ Object? _view(Json p) {
           'status': st.summaryLabel,
           'overdue': st.isOverdue,
           'dueSoon': st.isDueSoon,
+          'progress': VehicleInsights.reminderProgress(r, currentKm: km),
         },
     ],
     'months': <Json>[
@@ -262,9 +268,38 @@ Object? _view(Json p) {
         <String, Object?>{
           'label': t.dateLabel,
           'km': t.odometerKm,
-          'consumption': t.consumptionPer100Km,
+          'value': t.consumptionPer100Km,
         },
     ],
+    'prices': <Json>[
+      for (final FuelEntry e in VehicleInsights.paidPrices(
+        analyzed,
+        dualFuel: vehicle.fuelType.isDualFuel,
+      ))
+        <String, Object?>{
+          'label': TrFormatters.dayMonth(e.recordedAt),
+          'value': e.pricePerLiter,
+        },
+    ],
+    'pace': pace == null
+        ? null
+        : <String, Object?>{'current': pace.current, 'previous': pace.previous},
+    'shares': <Json>[
+      for (final CostShare x in VehicleInsights.costShares(
+        entries: entries,
+        expenses: expenses,
+      ))
+        <String, Object?>{
+          'category': x.category?.code,
+          'label': x.label,
+          'amount': x.amount,
+          'share': x.share,
+        },
+    ],
+    'rangeKm': VehicleInsights.fullTankRangeKm(
+      tankLiters: vehicle.tankCapacityLiters,
+      per100Km: s.averageConsumptionPer100Km,
+    ),
     'stations': <Json>[
       for (final StationPerformanceSummary x
           in AnalyticsAndExportService.buildStationRankings(analyzed))

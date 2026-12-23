@@ -6,6 +6,7 @@
   "scripts": {
     "core": "node scripts/build-core.mjs",
     "dev": "vite",
+    "demo": "node scripts/demo.mjs",
     "build": "npm run core && npm run bundle",
     "bundle": "tsc --noEmit && vite build",
     "test": "vitest run",

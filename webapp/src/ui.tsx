@@ -13,6 +13,13 @@ const ICONS: Record<string, string> = {
   alert: 'M12 7v6m0 3.5v.5M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z', search: 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13Zm5 11.5L21 21',
   camera: 'M4 8h4l2-3h4l2 3h4v11H4Zm8 2a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z', clock: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm0 4v5l3.5 2',
   pin: 'M12 21s-7-6-7-11.5a7 7 0 0 1 14 0C19 15 12 21 12 21Zm0-14a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Z', block: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM6 6l12 12',
+  shield: 'M12 3l8 3v5.5c0 5-3.4 8.2-8 9.5-4.6-1.3-8-4.5-8-9.5V6Z', shieldCheck: 'M12 3l8 3v5.5c0 5-3.4 8.2-8 9.5-4.6-1.3-8-4.5-8-9.5V6Zm-3.5 9 2.5 2.5 4.5-5',
+  tire: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm0 5a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM12 3v5M12 16v5M3 12h5M16 12h5', road: 'M8 4 4 20M16 4l4 16M12 5v3M12 11v3M12 17v3',
+  clipboard: 'M9 5H6v16h12V5h-3M9 3h6v4H9ZM9 14l2 2 4-4', paper: 'M6 3h8l4 4v14H6ZM14 3v4h4M9 12h6M9 16h6', parking: 'M4 4h16v16H4ZM10 17V7h3a3 3 0 0 1 0 6h-3',
+  gear: 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6ZM12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1', bell: 'M6 17V11a6 6 0 0 1 12 0v6l1.5 1.5h-15ZM10 21h4',
+  fuel: 'M5 21V5a2 2 0 0 1 2-2h5a2 2 0 0 1 2 2v16M3.5 21h12M7.5 6.5h4V10h-4ZM14 12h1.5a2 2 0 0 1 2 2v2.5a1.75 1.75 0 0 0 3.5 0V9l-3-3', dots: 'M6 12h.01M12 12h.01M18 12h.01',
+  user: 'M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM4.5 21c.8-4 3.8-6 7.5-6s6.7 2 7.5 6', book: 'M5 4h14v16H7a2 2 0 0 1-2-2ZM5 17.5h14M9 8h6', key: 'M8 11a4 4 0 1 0 0 8 4 4 0 0 0 0-8Zm3 1.2L19.5 4M16 7.5l2.5 2.5',
+  exit: 'M14 4H5v16h9M10 12h11m-4-4 4 4-4 4', download: 'M12 4v11m-5-4.5 5 5 5-5M5 20h14', upload: 'M12 16V5M7 9.5l5-5 5 5M5 20h14', spark: 'M12 3l2.2 6.3L21 12l-6.8 2.7L12 21l-2.2-6.3L3 12l6.8-2.7Z', edit: 'M4 20l1-4.5L16 4.5 19.5 8 8.5 19Z',
   trash: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13', plus: 'M12 5v14M5 12h14',
   lock: 'M6 11h12v9H6Zm3 0V8a3 3 0 0 1 6 0v3', unlock: 'M6 11h12v9H6Zm3 0V8a3 3 0 0 1 5.8-1',
   eye: 'M2 12s4-6.5 10-6.5S22 12 22 12s-4 6.5-10 6.5S2 12 2 12Zm10-3a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z',
@@ -37,8 +44,31 @@ export function Odometer({ km }: { km: number }) {
   );
 }
 
-export const Section = ({ title, action, trailing, children }: { title?: string; action?: [string, () => void] | null; trailing?: string; children: ReactNode }) => (
-  <section className="section">
+/** Km ve gider kalemlerinin simgesi; telefondaki eşleriyle aynı anlamda. */
+export const CATEGORY_ICONS: Record<string, string> = {
+  maintenance: 'wrench', repair: 'gear', tire: 'tire', inspection: 'clipboard', mtv: 'paper', traffic_insurance: 'shield', kasko: 'shieldCheck', toll: 'road', wash_parking: 'parking', other: 'dots',
+  periodic_service: 'wrench', tuvturk_inspection: 'clipboard', timing_belt: 'gear', tire_change: 'tire', custom: 'bell',
+};
+export const IconTile = ({ name, tone = '' }: { name: string; tone?: string }) => <span className={`icon-tile ${tone}`}><Icon name={name} /></span>;
+/** Dolan çubuk (0-1). Aynı bilgi yanında yazıyla da durur. */
+export const Meter = ({ value, tone = '' }: { value: number; tone?: string }) => (
+  <svg className={`fill-line ${tone}`} aria-hidden="true"><rect width="100%" height="100%" rx="3" /><rect className="on" width={`${Math.max(1.5, value * 100)}%`} height="100%" rx="3" /></svg>
+);
+/** Sayacın arkasındaki kadran çizgileri. */
+export function Dial() {
+  const ticks = Array.from({ length: 61 }, (_, i) => {
+    const a = Math.PI * (0.85 + i * 1.3 / 60), long = i % 5 === 0;
+    const point = (r: number) => `${(300 + r * Math.cos(a)).toFixed(1)} ${(300 + r * Math.sin(a)).toFixed(1)}`;
+    return `M${point(long ? 252 : 268)}L${point(286)}`;
+  });
+  return <svg className="dial" viewBox="0 0 600 600" aria-hidden="true"><path d={ticks.join('')} /></svg>;
+}
+
+/** Geniş ekranda iki sütun, dar ekranda `order` sırasıyla tek sütun. */
+export const Board = ({ left, right }: { left: ReactNode; right: ReactNode }) => <div className="board"><div>{left}</div><div>{right}</div></div>;
+
+export const Section = ({ title, action, trailing, order, children }: { title?: string; action?: [string, () => void] | null; trailing?: string; order?: 1 | 2 | 3 | 4 | 5 | 6; children: ReactNode }) => (
+  <section className={order ? `section o${order}` : 'section'}>
     {title && (
       <header>
         <h2>{title}</h2>
@@ -49,9 +79,10 @@ export const Section = ({ title, action, trailing, children }: { title?: string;
     <div className="ledger">{children}</div>
   </section>
 );
-export function Line({ label, note, value, tone, dense, onClick }: { label: ReactNode; note?: string | null; value?: string | null; tone?: string; dense?: boolean; onClick?: () => void }) {
+export function Line({ label, note, value, tone, dense, icon, onClick }: { icon?: string; label: ReactNode; note?: string | null; value?: string | null; tone?: string; dense?: boolean; onClick?: () => void }) {
   const inner = (
     <>
+      {icon && <IconTile name={icon} />}
       <span className="grow">{label}{note && <small>{note}</small>}</span>
       {value && <span className={`value ${tone ?? ''}`}>{value}</span>}
       {onClick && <Icon name="right" size={18} />}
@@ -76,8 +107,8 @@ export const Notice = ({ children, level = 'warning', onClick }: { children: Rea
   onClick
     ? <button type="button" className={`notice ${level}`} onClick={onClick}><span className="grow">{children}</span><Icon name="right" size={18} /></button>
     : <div className={`notice ${level}`} role={level === 'danger' ? 'alert' : undefined}>{children}</div>;
-export const Empty = ({ title, text, action }: { title: string; text?: string | null; action?: [string, () => void] }) => (
-  <div className="empty"><h2>{title}</h2>{text && <p>{text}</p>}{action && <button type="button" className="primary" onClick={action[1]}>{action[0]}</button>}</div>
+export const Empty = ({ title, text, action, icon }: { icon?: string; title: string; text?: string | null; action?: [string, () => void] }) => (
+  <div className="empty">{icon && <IconTile name={icon} />}<h2>{title}</h2>{text && <p>{text}</p>}{action && <button type="button" className="primary" onClick={action[1]}>{action[0]}</button>}</div>
 );
 
 export function Tabs<T extends string>({ value, onChange, options, kind = 'track' }: { value: T; onChange: (v: T) => void; options: readonly (readonly [T, string])[]; kind?: 'track' | 'page' | 'chips' }) {

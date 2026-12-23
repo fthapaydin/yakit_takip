@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { api } from './api';
 import { core, limit, tr } from './core';
 import { useStore } from './store';
-import { Dialog, Field, Form, Icon, PasswordField } from './ui';
+import { BrandMark, Dialog, Field, Form, Icon, PasswordField } from './ui';
 
 type Go = { go: (to: string) => void };
 const check = (kind: string, value: string, more: object = {}) => core<string | null>('field', { kind, value, ...more });
@@ -35,6 +35,7 @@ export function SignIn({ go }: Go) {
   return (
     <Dialog title={tr('Giriş yap')} onClose={() => go('')}>
       <Form submit={tr('Giriş yap')} onSubmit={async () => { setTried(true); if (errors.some(Boolean)) return; await signIn(email, password); go(''); }}>
+        <div className="welcome"><BrandMark size={44} /><span>{tr('Aracınızın yakıt ve masraf defteri')}</span></div>
         <Field label={tr('E-posta')} type="email" autoComplete="username" value={email} maxLength={limit('email')} onChange={setEmail} error={tried ? errors[0] : null} />
         <PasswordField label={tr('Şifre')} autoComplete="current-password" value={password} onChange={setPassword} error={tried ? errors[1] : null} />
         <div className="actions spread"><button type="button" className="link" onClick={() => go('sifre')}>{tr('Şifremi unuttum')}</button><button type="button" className="link" onClick={() => go('kayit')}>{tr('Hesap oluştur')}</button></div>

@@ -48,6 +48,7 @@ Tüm teknik şartnameler [`specs/`](./specs) klasöründedir:
 - [`18-v14-intro-versions-and-whats-new-spec.md`](./specs/18-v14-intro-versions-and-whats-new-spec.md) — V14 Tanıtım, Sürüm Kontrolü ve Yenilikler
 - [`19-v15-web-app-and-privacy-spec.md`](./specs/19-v15-web-app-and-privacy-spec.md) — V15 Web Uygulaması ve Gizlilik Politikası
 - [`20-v16-limits-web-security-and-landing-spec.md`](./specs/20-v16-limits-web-security-and-landing-spec.md) — V16 Sınırlar, Web Güvenliği ve Karşılama Sayfası
+- [`21-v17-in-app-screens-spec.md`](./specs/21-v17-in-app-screens-spec.md) — V17 Uygulama İçi Ekranlar
 
 ## Çalıştırma ve Testler
 
@@ -67,6 +68,7 @@ npm install
 npm run build                       # Dart kuralları + React -> webapp/dist
 npm test                            # kurallar + web istemcisi gerçek sunucuya karşı
 npm run test:rules                  # telefonun kural testleri, JavaScript'e derlenmiş
+npm run demo                        # örnek hesapla dolu site, http://localhost:4320 (kayıtlar bellekte)
 npm run test:browser                # derlenmiş site, görünmez Chrome/Edge ile baştan sona
 cd ../backend
 WEB_ROOT=../webapp/dist npm start   # http://localhost:4000

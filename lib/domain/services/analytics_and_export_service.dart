@@ -164,8 +164,7 @@ class AnalyticsAndExportService {
       if (!a.isBaseline && a.consumptionPer100Km != null) {
         points.add(
           ConsumptionTrendPoint(
-            dateLabel:
-                '${a.entry.recordedAt.day.toString().padLeft(2, '0')} ${TrFormatters.shortMonth(a.entry.recordedAt)}',
+            dateLabel: TrFormatters.dayMonth(a.entry.recordedAt),
             odometerKm: a.entry.odometerKm,
             consumptionPer100Km: a.consumptionPer100Km!,
             unitPrice: a.entry.pricePerLiter,
