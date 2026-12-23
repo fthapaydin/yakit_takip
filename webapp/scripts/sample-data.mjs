@@ -1,11 +1,14 @@
-// Elle ve tarayıcıyla deneme için örnek hesap. Yalnızca bellekteki deneme sunucusunda kullanılır.
-export const SAMPLE = { fullName: 'Örnek Kullanıcı', email: 'ornek@kontak.test', password: 'Kontak!Dene2026' };
+import { randomUUID } from 'node:crypto';
+import { hashSecret } from '../../backend/src/security.ts';
+
+// Elle ve tarayıcıyla deneme için örnek hesap. Yalnızca bellekteki deneme sunucusunda ve deneme yayınında kullanılır.
+export const SAMPLE = { fullName: 'Örnek Kullanıcı', email: 'ornek@kontak.test', password: '123456' };
 
 const DAY = 86_400_000;
 const STATIONS = [['Opet Çevre Yolu', 0], ['Shell Merkez', 0.9], ['Petrol Ofisi Sanayi', -0.4], ['BP Sahil', 0.5]];
 
 /** Her çalıştırmada aynı kayıtlar oluşur; tarihler bugünden geriye gider. */
-export async function seedSample(base) {
+export async function seedSample(base, db) {
   const post = async (path, body, method = 'POST') => {
     const res = await fetch(`${base}/api/v1${path}`, { method, headers: { 'Content-Type': 'application/json', ...(token && { Authorization: `Bearer ${token}` }) }, body: JSON.stringify(body) });
     const data = await res.json();
@@ -13,7 +16,9 @@ export async function seedSample(base) {
     return data;
   };
   let token;
-  token = (await post('/auth/register', SAMPLE)).token;
+  token = (await post('/auth/register', { ...SAMPLE, password: `Aa1!${randomUUID()}` })).token;
+  // Kayıt kuralları bu kadar kısa şifreyi kabul etmez; söylemesi kolay olsun diye yalnızca örnek hesaba yazılır
+  db.prepare('UPDATE users SET password_hash = ? WHERE email = ?').run(await hashSecret(SAMPLE.password), SAMPLE.email);
   const now = Date.now();
   const at = (daysAgo, hour = 9) => { const d = new Date(now - daysAgo * DAY); d.setHours(hour, 20, 0, 0); return new Date(Math.min(d.getTime(), now - 60_000)).toISOString(); };
   const ayse = (await post('/drivers', { fullName: 'Ayşe Demir', phone: '0532 000 00 01', note: 'Hafta içi' }));

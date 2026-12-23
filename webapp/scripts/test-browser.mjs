@@ -376,7 +376,7 @@ const main = async () => {
 const filled = async () => {
   const a = await openTab();
   const addFuel = (km) => fuelInto(a, km);
-  await seedSample(base);
+  await seedSample(base, db);
   await a.goto(base);
   await step('dolu hesap: bütün ekranlar iki dilde, her genişlikte taşmaz', async () => {
     await a.route('giris');

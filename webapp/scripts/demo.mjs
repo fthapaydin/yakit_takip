@@ -6,8 +6,9 @@ import { openDatabase } from '../../backend/src/db.ts';
 import { SAMPLE, seedSample } from './sample-data.mjs';
 
 const port = Number(process.env.PORT ?? 4320);
-const server = createApiServer({ db: openDatabase(':memory:'), jwtSecret: crypto.randomUUID().repeat(2), webRoot: join(dirname(fileURLToPath(import.meta.url)), '..', 'dist') });
+const db = openDatabase(':memory:');
+const server = createApiServer({ db, jwtSecret: crypto.randomUUID().repeat(2), webRoot: join(dirname(fileURLToPath(import.meta.url)), '..', 'dist') });
 server.listen(port, '127.0.0.1', async () => {
-  await seedSample(`http://127.0.0.1:${port}`);
+  await seedSample(`http://127.0.0.1:${port}`, db);
   console.log(`http://localhost:${port}  ${SAMPLE.email}  ${SAMPLE.password}`);
 });

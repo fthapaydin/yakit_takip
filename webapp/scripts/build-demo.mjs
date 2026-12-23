@@ -27,7 +27,7 @@ writeFileSync(join(out, 'static', 'index.html'), page.replace('</title>', `</tit
 const db = openDatabase(':memory:');
 const server = createApiServer({ db, jwtSecret: randomBytes(48).toString('base64url'), trustedProxies: 0 });
 await new Promise((done) => server.listen(0, '127.0.0.1', done));
-await seedSample(`http://127.0.0.1:${server.address().port}`);
+await seedSample(`http://127.0.0.1:${server.address().port}`, db);
 server.closeAllConnections();
 server.close();
 saveSnapshot(db, join(fn, 'sample.db'));
