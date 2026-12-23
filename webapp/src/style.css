@@ -76,7 +76,7 @@ small { display: block; font-weight: 400; font-size: 13px; color: var(--sub); }
 .fill-line { display: block; flex: 1; width: 100%; min-width: 0; height: 6px; } .fill-line rect { fill: var(--muted); } .fill-line .on { fill: var(--chart-fuel); transform-origin: 0 50%; animation: stretch .7s cubic-bezier(.2, .8, .2, 1) backwards; }
 .fill-line.expense .on { fill: var(--chart-expense); } .fill-line.calm .on { fill: var(--accent); } .fill-line.warning .on { fill: var(--warning); } .fill-line.danger .on { fill: var(--danger); }
 .split { display: flex; align-items: center; justify-content: space-between; gap: 12px; } .split + .split { margin-top: 7px; } .split small { flex: none; white-space: nowrap; }
-.split b { font-weight: 600; } .split .status { flex: none; white-space: nowrap; } .split > .row { flex: 1; flex-wrap: wrap; gap: 4px 10px; min-width: 0; } .split.top-line { align-items: flex-start; }
+.split b { font-weight: 600; } .split .status { flex: none; white-space: nowrap; } .split > .row { flex: 1; flex-wrap: wrap; gap: 4px 10px; min-width: 0; } .split.top-line { align-items: flex-start; flex-wrap: wrap; gap: 0 12px; } .split.top-line > b:first-child { flex: 1 1 8.5em; }
 .fleet-row .fill-line { margin: 10px 0 6px; }
 .primary:has(.icon), .on-petrol:has(.icon) { display: inline-flex; align-items: center; justify-content: center; gap: 9px; }
 @keyframes stretch { from { transform: scaleX(0); } }

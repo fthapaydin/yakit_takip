@@ -1,6 +1,7 @@
 /// Türkçe metin -> İngilizce karşılığı. Yeni metin eklenince buraya da eklenir;
 /// `test/core/l10n_test.dart` eksikleri yakalar.
 const Map<String, String> kEnglish = <String, String>{
+  'Deneme sürümü. Eklediğiniz kayıtlar bir süre sonra silinir, gerçek bilgi yazmayın.': 'Demo version. Records you add are deleted after a while, do not enter real details.',
   'Geçerli bir API adresi giriniz (ör. https://api.ornek.com/api/v1).':
       'Enter a valid API address (e.g. https://api.example.com/api/v1).',
   'Güvenlik için sunucu adresi https:// ile başlamalıdır.':
@@ -770,6 +771,7 @@ const Map<String, String> kEnglish = <String, String>{
 
 /// Sunucunun döndürdüğü hata metinleri.
 const Map<String, String> kEnglishServer = <String, String>{
+  'Örnek hesapta bu işlem kapalı.': 'This is turned off in the demo account.',
   'Şoför adı 2 ile 80 karakter arasında olmalıdır.':
       'The driver name must be 2 to 80 characters.',
   'Telefon yalnızca rakam, boşluk ve + ( ) - . / içerebilir.':

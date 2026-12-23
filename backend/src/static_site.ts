@@ -36,6 +36,17 @@ const CSP = [
   "frame-ancestors 'none'",
 ].join('; ');
 
+/** Sayfa dosyalarının güvenlik başlıkları; Vercel paketinde de aynıları kullanılır. */
+export const SITE_HEADERS: Record<string, string> = {
+  'Content-Security-Policy': CSP,
+  'Permissions-Policy': 'camera=(self), geolocation=(), microphone=()',
+  'Cross-Origin-Opener-Policy': 'same-origin',
+  'Cross-Origin-Resource-Policy': 'same-origin',
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+  'Referrer-Policy': 'no-referrer',
+};
+
 interface CachedFile {
   mtimeMs: number;
   type: string;
@@ -114,10 +125,7 @@ export function createStaticSite(rootDir: string): Handler {
       res.end('404');
       return;
     }
-    res.setHeader('Content-Security-Policy', CSP);
-    res.setHeader('Permissions-Policy', 'camera=(self), geolocation=(), microphone=()');
-    res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
-    res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
+    for (const [name, value] of Object.entries(SITE_HEADERS)) res.setHeader(name, value);
     res.setHeader('Content-Type', file.type);
     // assets/ altındaki adlar içerikten üretilir, hiç değişmez. Diğerlerini tarayıcı her seferinde sorar
     res.setHeader('Cache-Control', file.fixed ? 'public, max-age=31536000, immutable' : 'no-cache');

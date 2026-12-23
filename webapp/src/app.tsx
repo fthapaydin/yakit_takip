@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Landing } from './landing';
-import { Forgot, SignIn, SignUp } from './start';
+import { demo, Forgot, SignIn, SignUp } from './start';
 import { fmt, tr } from './core';
 import { ExpenseForm, FuelForm, VehicleForm } from './forms';
 import { Garage } from './garage';
@@ -34,9 +34,9 @@ export function App() {
       {!ready ? <div className="splash"><BrandMark size={58} /></div> : user ? <Home route={route} go={go} /> : (
         <>
           <Landing go={go} />
-          {route === 'giris' && <SignIn go={go} />}
-          {route === 'kayit' && <SignUp go={go} />}
-          {route === 'sifre' && <Forgot go={go} />}
+          {(route === 'giris' || (demo && (route === 'kayit' || route === 'sifre'))) && <SignIn go={go} />}
+          {!demo && route === 'kayit' && <SignUp go={go} />}
+          {!demo && route === 'sifre' && <Forgot go={go} />}
         </>
       )}
       <Toast message={message} />

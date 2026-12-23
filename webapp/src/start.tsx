@@ -4,6 +4,9 @@ import { core, limit, tr } from './core';
 import { useStore } from './store';
 import { BrandMark, Dialog, Field, Form, Icon, PasswordField } from './ui';
 
+/** Arkadaşa gösterilen deneme yayınında örnek hesap (`npm run demo:build` ekler); başka yerde yoktur. */
+export const demo = document.querySelector<HTMLMetaElement>('meta[name=kontak-demo]')?.content.split(' ') ?? null;
+
 type Go = { go: (to: string) => void };
 const check = (kind: string, value: string, more: object = {}) => core<string | null>('field', { kind, value, ...more });
 function Rules({ password, email }: { password: string; email: string }) {
@@ -28,17 +31,17 @@ export function useNewPassword(email: string, label: string, again: string) {
 
 export function SignIn({ go }: Go) {
   const { signIn } = useStore();
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const [email, setEmail] = useState(demo?.[0] ?? '');
+  const [password, setPassword] = useState(demo?.[1] ?? '');
   const [tried, setTried] = useState(false);
   const errors = [check('email', email), password ? null : tr('Şifre girin.')];
   return (
     <Dialog title={tr('Giriş yap')} onClose={() => go('')}>
       <Form submit={tr('Giriş yap')} onSubmit={async () => { setTried(true); if (errors.some(Boolean)) return; await signIn(email, password); go(''); }}>
-        <div className="welcome"><BrandMark size={44} /><span>{tr('Aracınızın yakıt ve masraf defteri')}</span></div>
+        <div className="welcome"><BrandMark size={44} /><span>{demo ? tr('Deneme sürümü. Eklediğiniz kayıtlar bir süre sonra silinir, gerçek bilgi yazmayın.') : tr('Aracınızın yakıt ve masraf defteri')}</span></div>
         <Field label={tr('E-posta')} type="email" autoComplete="username" value={email} maxLength={limit('email')} onChange={setEmail} error={tried ? errors[0] : null} />
         <PasswordField label={tr('Şifre')} autoComplete="current-password" value={password} onChange={setPassword} error={tried ? errors[1] : null} />
-        <div className="actions spread"><button type="button" className="link" onClick={() => go('sifre')}>{tr('Şifremi unuttum')}</button><button type="button" className="link" onClick={() => go('kayit')}>{tr('Hesap oluştur')}</button></div>
+        {!demo && <div className="actions spread"><button type="button" className="link" onClick={() => go('sifre')}>{tr('Şifremi unuttum')}</button><button type="button" className="link" onClick={() => go('kayit')}>{tr('Hesap oluştur')}</button></div>}
       </Form>
     </Dialog>
   );

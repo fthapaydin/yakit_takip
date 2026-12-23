@@ -95,6 +95,7 @@ void main() {
     final String server = <String>[
       'app',
       'security',
+      'demo',
     ].map((String f) => File('backend/src/$f.ts').readAsStringSync()).join();
     final RegExp call = RegExp(
       r"""(?:HttpError\(\d+,|error:|return)\s*(?:\x27([^\x27\n]+)\x27|`([^`]+)`)""",
