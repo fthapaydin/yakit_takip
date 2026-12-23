@@ -1,48 +1,55 @@
 # Mağaza metni: Türkçe
 
-## Uygulama adı (28/30)
+## Uygulama adı (29/30)
 
 ```text
-Kontak: Yakıt ve Araç Gideri
+Yakıt ve Gider Takibi: Kontak
 ```
 
-## Kısa açıklama (71/80)
+## Kısa açıklama (69/80)
 
 ```text
-Yakıt, gider ve bakım defteri. Fişi çek, tüketimi ve km maliyetini gör.
+Aracın sana kaça mal oluyor? Dolumu gir, tüketimini ve masrafını gör.
 ```
 
-## Uzun açıklama (1373/4000)
+## Uzun açıklama (1757/4000)
 
 ```text
-Kontak, aracının yakıt, gider ve bakım defteridir. Dolumu girersin, tüketimi ve kilometre maliyetini o hesaplar.
+Depoyu doldurdun, fişi cebine koydun. Peki bu ay arabaya toplam ne harcadın? Kilometresi kaça geliyor? Kontak bunların cevabını senin yerine hesaplar.
 
-YAKIT
-• Fişin fotoğrafını çek, litre, birim fiyat ve tutar forma yazılsın. Kaydetmeden önce değerleri kontrol et.
-• Dolu depodan dolu depoya L/100 km hesabı. Arada yapılan kısmi alımlar da hesaba katılır.
-• Benzin, dizel, LPG, hibrit ve elektrik. LPG'li araçta iki yakıtın tüketimi ayrı hesaplanır.
+Yakıt fişinin fotoğrafını çek; litre, birim fiyat ve tutar forma yazılsın. Sen değerlere bir göz at ve kaydet, gerisini uygulama halleder.
 
-GİDER VE BAKIM
-• Bakım, lastik, sigorta, vergi, HGS, otopark ve diğer giderler tek listede.
-• Muayene, sigorta, yağ bakımı ve lastik için tarihe veya kilometreye göre hatırlatıcı.
-• Aylık bütçe: ay bitmeden ne kadar kaldığını gör.
+ARACIN NE YAKIYOR, BİL
+• Dolu depodan dolu depoya, 100 kilometrede kaç litre yaktığını gör.
+• Arada yaptığın kısmi alımlar da hesaba katılır.
+• Benzin, dizel, LPG, hibrit ve elektrikli araçlarda çalışır. LPG'li araçta iki yakıtı ayrı ayrı izler.
 
-RAPOR
-• Aylık gider grafiği, gider dağılımı ve paylaşılabilir yıl özeti.
-• PDF rapor ve Excel'de açılan tablo.
-• Yolculuk maliyeti ve menzil hesaplayıcı.
+PARAN NEREYE GİDİYOR, GÖR
+• Bakım, lastik, sigorta, vergi, HGS ve otopark yakıtla aynı yerde toplanır.
+• Kilometre başına maliyetini ve aylık harcamanı takip et.
+• Aylık bütçe koy, ay bitmeden ne kadar kaldığını bil.
+• Yıl sonunda yolun, giderin ve ortalaman tek kartta. İstersen arkadaşlarınla paylaş.
 
-BİRDEN ÇOK ARAÇ
-• Bütün araçların toplamı tek ekranda.
-• Sürücü kaydı, poliçe ve lastik bilgileri, satışta göstermek için km karnesi.
+MUAYENEYİ, SİGORTAYI UNUTMA
+• Muayene, sigorta, yağ bakımı ve lastik için hatırlatıcı kur.
+• Tarihe göre de kilometreye göre de çalışır.
 
-KAYITLARIN SENDE KALIR
-• Kayıtlar yalnızca telefonunda durur. İnternetsiz çalışır.
-• Fiş telefonda okunur. Kart numarası gibi satırlar kayıttan önce otomatik karartılır.
+EVDEKİ VE İŞTEKİ BÜTÜN ARAÇLAR
+• Aile arabası, ikinci araç veya şirket araçları: hepsinin toplamı tek ekranda.
+• Dolumu hangi sürücünün yaptığını kaydet.
+• Muhasebeye PDF rapor ver veya tabloyu Excel'de aç.
+• Aracını satarken alıcıya kilometre geçmişini göster.
+
+KAYITLARIN TELEFONUNDA KALIR
+• İnternet olmadan çalışır, kayıtların sunucuya gönderilmez.
+• Fişteki kart numarası gibi satırlar kayıttan önce otomatik karartılır.
+• Telefon değiştirirken yedek dosyanı yanında götür.
+• Başka bir uygulamadaki kayıtlarını CSV dosyasıyla içeri al.
 • Reklam yok.
-• Yedek dosyası alıp yeni telefonuna taşıyabilirsin. Başka uygulamadan aldığın CSV dosyasını da içe aktarabilirsin.
 
-Türkçe ve İngilizce, açık ve koyu görünüm.
+Türkçe ve İngilizce kullanabilir, açık veya koyu görünümü seçebilirsin.
+
+Soruların ve önerilerin için: fatalsoft.inc@gmail.com
 
 Kontak bağımsız bir uygulamadır. TÜVTÜRK veya herhangi bir kamu kurumuyla bağlantısı yoktur.
 ```

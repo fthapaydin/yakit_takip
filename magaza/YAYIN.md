@@ -30,7 +30,18 @@ Anahtar dosyasını ve şifresini bilgisayarın dışında da saklayın. Kaybolu
 
 ## 3. Uygulamayı oluştur ve formları doldur
 
-"Uygulama oluştur" deyin, sonra `formlar.md` dosyasındaki cevapları sırayla girin. Metinleri ve görselleri "Ana mağaza girişi" bölümüne koyun, İngilizceyi çeviri olarak ekleyin.
+"Uygulama oluştur" deyin, sonra `formlar.md` dosyasındaki cevapları sırayla girin.
+
+Metinler ve görseller Play Console'da **Grow users → Store presence → Store listing** bölümüne girilir (Türkçe menüde mağaza girişi; adlar biraz farklı olabilir):
+
+| Alan | Nereden kopyalanır | Kullanıcı nerede görür |
+|---|---|---|
+| Uygulama adı | `metin_tr.md` | Aramada ve sayfanın en üstünde, simgenin yanında |
+| Kısa açıklama | `metin_tr.md` | Mağaza sayfasında, sayfayı açınca ilk okunan yazı |
+| Uzun açıklama | `metin_tr.md` | "Bu uygulama hakkında" bölümüne dokununca |
+| Simge, kapak, ekran görüntüleri | `gorsel/` | Aynı sayfada |
+
+İngilizcesi aynı bölümde çeviri olarak eklenir (`metin_en.md`). Bu metinler sonradan yeni paket yüklemeden değiştirilebilir. Telefonda simgenin altında yalnızca "Kontak" yazar.
 
 **Paket adı (`fatalsoft.yakittakip`) bir daha değiştirilemez.** Uygulamanın görünen adı sonradan değişebilir.
 
