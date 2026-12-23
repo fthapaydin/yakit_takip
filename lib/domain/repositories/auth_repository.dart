@@ -3,11 +3,19 @@ import '../entities/app_user.dart';
 abstract class AuthRepository {
   Future<AppUser?> restoreSession();
 
+  /// Sunucu e-posta doğruluyorsa [EmailCodeRequired] fırlatır.
   Future<AuthRegistrationOutcome> register({
     required String fullName,
     required String email,
     required String password,
   });
+
+  Future<AuthRegistrationOutcome> verifyEmail({
+    required String ticket,
+    required String code,
+  });
+
+  Future<void> resendEmailCode(String ticket);
 
   Future<AppUser> signIn({required String email, required String password});
 

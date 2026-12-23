@@ -301,7 +301,7 @@ export function Landing({ go }: { go: (to: string) => void }) {
   const { language, setLanguage, catalog } = useStore();
   const [extra, setExtra] = useState(0);
   const view = useMemo(() => sampleView(catalog, extra), [catalog, extra]);
-  const policy = language === 'tr' ? '/gizlilik' : '/privacy';
+  const policy = `${import.meta.env.BASE_URL}${language === 'tr' ? 'gizlilik' : 'privacy'}`;
   useEffect(() => { document.title = `Kontak: ${tr('Aracınızın yakıt ve masraf defteri')}`; }, [language]);
   return (
     <div className="landing">

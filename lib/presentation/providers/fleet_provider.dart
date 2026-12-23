@@ -19,7 +19,19 @@ import '../../domain/services/backup_codec.dart';
 import '../../domain/services/fleet_report_builder.dart';
 import '../../domain/services/fuel_analysis_engine.dart';
 import '../../domain/services/reminder_notification_planner.dart';
+import '../../domain/services/vehicle_insights.dart';
 import 'auth_provider.dart';
+
+/// Yeni kayıt bütçeyi uyarı sınırına taşıdıysa gösterilecek metin.
+class BudgetNotice extends Notifier<String?> {
+  @override
+  String? build() => null;
+
+  void show(String? text) => state = text;
+}
+
+final NotifierProvider<BudgetNotice, String?> budgetNoticeProvider =
+    NotifierProvider<BudgetNotice, String?>(BudgetNotice.new);
 
 final Provider<FleetRepository> fleetRepositoryProvider =
     Provider<FleetRepository>((Ref ref) {
@@ -343,6 +355,7 @@ class FleetController extends Notifier<FleetState> {
     required FuelType fuelType,
     required int initialKm,
     double? tankCapacityLiters,
+    double? monthlyBudget,
   }) async {
     final AppUser? user = _currentUser;
     if (user == null) throw AppException(tr('Oturum açık değil.'));
@@ -355,6 +368,7 @@ class FleetController extends Notifier<FleetState> {
           fuelType: fuelType,
           initialKm: initialKm,
           tankCapacityLiters: tankCapacityLiters,
+          monthlyBudget: monthlyBudget,
         );
     await refreshAll(preferredVehicleId: created.id);
     return created;
@@ -367,6 +381,7 @@ class FleetController extends Notifier<FleetState> {
     required FuelType fuelType,
     required int initialKm,
     double? tankCapacityLiters,
+    double? monthlyBudget,
   }) async {
     final AppUser? user = _currentUser;
     if (user == null) throw AppException(tr('Oturum açık değil.'));
@@ -380,6 +395,7 @@ class FleetController extends Notifier<FleetState> {
           fuelType: fuelType,
           initialKm: initialKm,
           tankCapacityLiters: tankCapacityLiters,
+          monthlyBudget: monthlyBudget,
         );
     await refreshAll(preferredVehicleId: vehicleId);
   }
@@ -425,6 +441,32 @@ class FleetController extends Notifier<FleetState> {
     await refreshAll();
   }
 
+  /// [save] bütçeyi bir üst basamağa taşırsa uyarı bırakır.
+  Future<void> _watchBudget(
+    String vehicleId,
+    Future<void> Function() save,
+  ) async {
+    BudgetStatus? now() {
+      final Vehicle? v = state.selectedVehicle;
+      return v == null || v.id != vehicleId || state.isLoading
+          ? null
+          : VehicleInsights.budgetStatus(
+              budget: v.monthlyBudget,
+              entries: state.entries,
+              expenses: state.expenses,
+            );
+    }
+
+    final BudgetStatus? before = now();
+    await save();
+    await refreshAll(preferredVehicleId: vehicleId);
+    if (before == null) return;
+    final String? warning = now()?.warningAfter(before.level);
+    if (warning != null) {
+      ref.read(budgetNoticeProvider.notifier).show(warning);
+    }
+  }
+
   Future<void> addFuelEntry({
     required String vehicleId,
     required int odometerKm,
@@ -445,30 +487,32 @@ class FleetController extends Notifier<FleetState> {
   }) async {
     final AppUser? user = _currentUser;
     if (user == null) throw AppException(tr('Oturum açık değil.'));
-    await ref
-        .read(fleetRepositoryProvider)
-        .addFuelEntry(
-          ownerId: user.id,
-          vehicleId: vehicleId,
-          odometerKm: odometerKm,
-          liters: liters,
-          pricePerLiter: pricePerLiter,
-          totalCost: totalCost,
-          isFullTank: isFullTank,
-          recordedAt: recordedAt,
-          isReserveLightOn: isReserveLightOn,
-          isUttsVerified: isUttsVerified,
-          drivingCondition: drivingCondition,
-          imageCapturedAt: imageCapturedAt,
-          fuelSubType: fuelSubType,
-          driverId: driverId,
-          stationName: stationName,
-          notes: notes,
-          odometerImagePath: odometerImagePath,
-        );
     final bool sameVehicle = state.selectedVehicle?.id == vehicleId;
     final int previousKm = state.currentVehicleKm;
-    await refreshAll(preferredVehicleId: vehicleId);
+    await _watchBudget(
+      vehicleId,
+      () => ref
+          .read(fleetRepositoryProvider)
+          .addFuelEntry(
+            ownerId: user.id,
+            vehicleId: vehicleId,
+            odometerKm: odometerKm,
+            liters: liters,
+            pricePerLiter: pricePerLiter,
+            totalCost: totalCost,
+            isFullTank: isFullTank,
+            recordedAt: recordedAt,
+            isReserveLightOn: isReserveLightOn,
+            isUttsVerified: isUttsVerified,
+            drivingCondition: drivingCondition,
+            imageCapturedAt: imageCapturedAt,
+            fuelSubType: fuelSubType,
+            driverId: driverId,
+            stationName: stationName,
+            notes: notes,
+            odometerImagePath: odometerImagePath,
+          ),
+    );
     if (sameVehicle && state.selectedVehicle?.id == vehicleId) {
       unawaited(_notifyKmThresholds(previousKm, state.currentVehicleKm));
     }
@@ -516,29 +560,31 @@ class FleetController extends Notifier<FleetState> {
   }) async {
     final AppUser? user = _currentUser;
     if (user == null) throw AppException(tr('Oturum açık değil.'));
-    await ref
-        .read(fleetRepositoryProvider)
-        .updateFuelEntry(
-          ownerId: user.id,
-          entryId: entryId,
-          vehicleId: vehicleId,
-          odometerKm: odometerKm,
-          liters: liters,
-          pricePerLiter: pricePerLiter,
-          totalCost: totalCost,
-          isFullTank: isFullTank,
-          recordedAt: recordedAt,
-          isReserveLightOn: isReserveLightOn,
-          isUttsVerified: isUttsVerified,
-          drivingCondition: drivingCondition,
-          imageCapturedAt: imageCapturedAt,
-          fuelSubType: fuelSubType,
-          driverId: driverId,
-          stationName: stationName,
-          notes: notes,
-          odometerImagePath: odometerImagePath,
-        );
-    await refreshAll(preferredVehicleId: vehicleId);
+    await _watchBudget(
+      vehicleId,
+      () => ref
+          .read(fleetRepositoryProvider)
+          .updateFuelEntry(
+            ownerId: user.id,
+            entryId: entryId,
+            vehicleId: vehicleId,
+            odometerKm: odometerKm,
+            liters: liters,
+            pricePerLiter: pricePerLiter,
+            totalCost: totalCost,
+            isFullTank: isFullTank,
+            recordedAt: recordedAt,
+            isReserveLightOn: isReserveLightOn,
+            isUttsVerified: isUttsVerified,
+            drivingCondition: drivingCondition,
+            imageCapturedAt: imageCapturedAt,
+            fuelSubType: fuelSubType,
+            driverId: driverId,
+            stationName: stationName,
+            notes: notes,
+            odometerImagePath: odometerImagePath,
+          ),
+    );
   }
 
   Future<void> removeFuelEntry(String entryId) async {
@@ -562,20 +608,22 @@ class FleetController extends Notifier<FleetState> {
   }) async {
     final AppUser? user = _currentUser;
     if (user == null) throw AppException(tr('Oturum açık değil.'));
-    await ref
-        .read(fleetRepositoryProvider)
-        .addExpense(
-          ownerId: user.id,
-          vehicleId: vehicleId,
-          category: category,
-          title: title,
-          amount: amount,
-          recordedAt: recordedAt,
-          odometerKm: odometerKm,
-          notes: notes,
-          receiptImagePath: receiptImagePath,
-        );
-    await refreshAll(preferredVehicleId: vehicleId);
+    await _watchBudget(
+      vehicleId,
+      () => ref
+          .read(fleetRepositoryProvider)
+          .addExpense(
+            ownerId: user.id,
+            vehicleId: vehicleId,
+            category: category,
+            title: title,
+            amount: amount,
+            recordedAt: recordedAt,
+            odometerKm: odometerKm,
+            notes: notes,
+            receiptImagePath: receiptImagePath,
+          ),
+    );
   }
 
   Future<void> updateExpense({
@@ -590,19 +638,21 @@ class FleetController extends Notifier<FleetState> {
   }) async {
     final AppUser? user = _currentUser;
     if (user == null) throw AppException(tr('Oturum açık değil.'));
-    await ref
-        .read(fleetRepositoryProvider)
-        .updateExpense(
-          ownerId: user.id,
-          expenseId: expenseId,
-          category: category,
-          title: title,
-          amount: amount,
-          recordedAt: recordedAt,
-          odometerKm: odometerKm,
-          notes: notes,
-        );
-    await refreshAll(preferredVehicleId: vehicleId);
+    await _watchBudget(
+      vehicleId,
+      () => ref
+          .read(fleetRepositoryProvider)
+          .updateExpense(
+            ownerId: user.id,
+            expenseId: expenseId,
+            category: category,
+            title: title,
+            amount: amount,
+            recordedAt: recordedAt,
+            odometerKm: odometerKm,
+            notes: notes,
+          ),
+    );
   }
 
   Future<void> removeExpense(String expenseId) async {
@@ -833,6 +883,7 @@ class FleetController extends Notifier<FleetState> {
       fuelType: backup.vehicle.fuelType,
       initialKm: backup.vehicle.initialKm,
       tankCapacityLiters: backup.vehicle.tankCapacityLiters,
+      monthlyBudget: backup.vehicle.monthlyBudget,
     );
 
     final Set<int> existingKms = (await repo.listFuelEntries(

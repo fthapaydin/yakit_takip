@@ -18,6 +18,7 @@ class AuthState {
     this.isSubmitting = false,
     this.errorMessage,
     this.pendingRecoveryKey,
+    this.emailCode,
   });
 
   final AppUser? user;
@@ -28,7 +29,11 @@ class AuthState {
   /// Yeni kayıt sonrasında kullanıcının not etmesi için tek seferlik gösterilen kurtarma anahtarı.
   final String? pendingRecoveryKey;
 
+  /// Kayıt tamamlanmadı, e-postayla gönderilen kod bekleniyor.
+  final EmailCodeRequired? emailCode;
+
   AuthState copyWith({
+    EmailCodeRequired? emailCode,
     AppUser? user,
     bool clearUser = false,
     bool? isInitializing,
@@ -46,6 +51,7 @@ class AuthState {
       pendingRecoveryKey: clearRecoveryKey
           ? null
           : (pendingRecoveryKey ?? this.pendingRecoveryKey),
+      emailCode: emailCode ?? this.emailCode,
     );
   }
 }
@@ -146,6 +152,9 @@ class AuthController extends Notifier<AuthState> {
         pendingRecoveryKey: outcome.recoveryKey,
       );
       return outcome.recoveryKey;
+    } on EmailCodeRequired catch (pending) {
+      state = state.copyWith(isSubmitting: false, emailCode: pending);
+      return null;
     } on AppException catch (e) {
       state = state.copyWith(isSubmitting: false, errorMessage: e.message);
       return null;
@@ -156,6 +165,39 @@ class AuthController extends Notifier<AuthState> {
       );
       return null;
     }
+  }
+
+  Future<bool> verifyEmail({required String ticket, required String code}) =>
+      _step(() async {
+        final AuthRegistrationOutcome outcome = await ref
+            .read(authRepositoryProvider)
+            .verifyEmail(ticket: ticket, code: code);
+        state = AuthState(
+          user: outcome.user,
+          isInitializing: false,
+          pendingRecoveryKey: outcome.recoveryKey,
+        );
+      });
+
+  Future<bool> resendCode(String ticket) => _step(() async {
+    await ref.read(authRepositoryProvider).resendEmailCode(ticket);
+    state = state.copyWith(isSubmitting: false);
+  });
+
+  Future<bool> _step(Future<void> Function() run) async {
+    state = state.copyWith(isSubmitting: true, clearError: true);
+    try {
+      await run();
+      return true;
+    } on AppException catch (e) {
+      state = state.copyWith(isSubmitting: false, errorMessage: e.message);
+    } catch (_) {
+      state = state.copyWith(
+        isSubmitting: false,
+        errorMessage: tr('Kayıt işlemi sırasında bir hata oluştu.'),
+      );
+    }
+    return false;
   }
 
   /// Başarılıysa kullanıcıya gösterilmesi gereken YENİ kurtarma anahtarını döndürür.

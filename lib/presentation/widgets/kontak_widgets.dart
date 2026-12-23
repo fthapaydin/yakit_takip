@@ -475,6 +475,20 @@ class LedgerRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final KontakTokens t = KontakTokens.of(context);
+    // Büyük yazıda değer yarım sütuna sığmaz, tutar ortadan bölünürdü
+    final bool below = value != null && isBigText(context);
+    final Widget? amount = value == null
+        ? null
+        : Text(
+            value!,
+            textAlign: below ? TextAlign.left : TextAlign.right,
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
+              color: valueColor ?? t.ink,
+              fontFeatures: AppTheme.tabularNums,
+            ),
+          );
     final Widget row = Padding(
       padding: EdgeInsets.symmetric(
         horizontal: kPageInset,
@@ -515,23 +529,13 @@ class LedgerRow extends StatelessWidget {
                       ),
                     ),
                   ),
+                if (below) amount!,
               ],
             ),
           ),
-          if (value != null) ...<Widget>[
+          if (amount != null && !below) ...<Widget>[
             const SizedBox(width: 14),
-            Expanded(
-              child: Text(
-                value!,
-                textAlign: TextAlign.right,
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                  color: valueColor ?? t.ink,
-                  fontFeatures: AppTheme.tabularNums,
-                ),
-              ),
-            ),
+            Expanded(child: amount),
           ],
           if (onTap != null)
             Padding(

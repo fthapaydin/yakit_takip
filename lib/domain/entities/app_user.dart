@@ -32,6 +32,20 @@ class AppUser {
   }
 }
 
+/// Sunucu adresi doğrulamadan hesap açmaz: kod e-postayla gider, hesap
+/// [ticket] ve kodla açılır.
+class EmailCodeRequired implements Exception {
+  const EmailCodeRequired({
+    required this.ticket,
+    required this.email,
+    required this.minutes,
+  });
+
+  final String ticket;
+  final String email;
+  final int minutes;
+}
+
 class AuthRegistrationOutcome {
   const AuthRegistrationOutcome({
     required this.user,

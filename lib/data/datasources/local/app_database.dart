@@ -20,7 +20,7 @@ class AppDatabase {
     _db = await activeFactory.openDatabase(
       path,
       options: OpenDatabaseOptions(
-        version: 4,
+        version: 5,
         onConfigure: (Database db) async {
           await db.execute('PRAGMA foreign_keys = ON');
         },
@@ -43,6 +43,7 @@ class AppDatabase {
           await _applyV2Schema(db, isFreshCreate: true);
           await _applyV3Schema(db);
           await _applyV4Schema(db);
+          await _applyV5Schema(db);
         },
         onUpgrade: (Database db, int oldVersion, int newVersion) async {
           if (oldVersion < 2) {
@@ -53,6 +54,9 @@ class AppDatabase {
           }
           if (oldVersion < 4) {
             await _applyV4Schema(db);
+          }
+          if (oldVersion < 5) {
+            await _applyV5Schema(db);
           }
         },
       ),
@@ -201,6 +205,9 @@ class AppDatabase {
       'ALTER TABLE fuel_entries ADD COLUMN image_captured_at TEXT',
     );
   }
+
+  Future<void> _applyV5Schema(Database db) =>
+      db.execute('ALTER TABLE vehicles ADD COLUMN monthly_budget REAL');
 
   Future<void> _applyV4Schema(Database db) async {
     await db.execute('''

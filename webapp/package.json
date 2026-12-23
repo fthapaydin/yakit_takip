@@ -8,6 +8,7 @@
     "dev": "vite",
     "demo": "node scripts/demo.mjs",
     "demo:build": "node --no-warnings scripts/build-demo.mjs",
+    "pages:build": "node --no-warnings scripts/build-pages.mjs",
     "build": "npm run core && npm run bundle",
     "bundle": "tsc --noEmit && vite build",
     "test": "vitest run",

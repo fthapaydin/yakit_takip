@@ -150,6 +150,29 @@ class HybridAuthRepository implements AuthRepository {
     return AppUser.fromMap(rows.first);
   }
 
+  Future<AuthRegistrationOutcome> _opened(Map<String, Object?> res) async =>
+      AuthRegistrationOutcome(
+        user: await _keepSession(res),
+        recoveryKey: res['recoveryKey']! as String,
+      );
+
+  @override
+  Future<AuthRegistrationOutcome> verifyEmail({
+    required String ticket,
+    required String code,
+  }) async => _opened(
+    await _remote.postJson(
+      '/auth/verify-email',
+      body: <String, Object?>{'ticket': ticket, 'code': code},
+    ),
+  );
+
+  @override
+  Future<void> resendEmailCode(String ticket) => _remote.postJson(
+    '/auth/resend-code',
+    body: <String, Object?>{'ticket': ticket, 'language': L10n.current.code},
+  );
+
   @override
   Future<AuthRegistrationOutcome> register({
     required String fullName,
@@ -178,12 +201,17 @@ class HybridAuthRepository implements AuthRepository {
           'fullName': cleanName,
           'email': cleanEmail,
           'password': password,
+          'language': L10n.current.code,
         },
       );
-      return AuthRegistrationOutcome(
-        user: await _keepSession(res),
-        recoveryKey: res['recoveryKey']! as String,
-      );
+      if (res['verificationRequired'] == true) {
+        throw EmailCodeRequired(
+          ticket: res['ticket']! as String,
+          email: res['email']! as String,
+          minutes: (res['minutes']! as num).toInt(),
+        );
+      }
+      return _opened(res);
     }
 
     final Database db = await database.database;

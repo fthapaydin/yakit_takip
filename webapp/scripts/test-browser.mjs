@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -12,7 +13,7 @@ import { SAMPLE, seedSample } from './sample-data.mjs';
 
 // İki bölüm ayrı sunucu ve ayrı tarayıcıyla yan yana çalışır: yeni hesap ve dolu hesap.
 if (!process.env.PART) {
-  const codes = await Promise.all(['yeni', 'dolu'].map((PART) => new Promise((done) => spawn(process.execPath, ['--no-warnings', process.argv[1]], { stdio: 'inherit', env: { ...process.env, PART } }).once('exit', done))));
+  const codes = await Promise.all(['yeni', 'dolu', ...(existsSync('pages') ? ['sayfa'] : [])].map((PART) => new Promise((done) => spawn(process.execPath, ['--no-warnings', process.argv[1]], { stdio: 'inherit', env: { ...process.env, PART } }).once('exit', done))));
   process.exit(codes.some(Boolean) ? 1 : 0);
 }
 
@@ -31,7 +32,17 @@ const mails = [];
 const sendCode = process.env.PART === 'yeni' ? async (email, code, language) => { mails.push({ email, code, language }); } : undefined;
 const server = createApiServer({ db, jwtSecret: 't'.repeat(48), webRoot: join(web, 'dist'), sendCode });
 await new Promise((done) => server.listen(0, '127.0.0.1', done));
-const base = `http://127.0.0.1:${server.address().port}`;
+/** PART=sayfa: aynı ekranlar sunucusuz deneme sitesinde (pages/), GitHub Pages gibi bir alt klasörde. */
+const PAGES = process.env.PART === 'sayfa';
+const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript', css: 'text/css', json: 'application/json', png: 'image/png', ttf: 'font/ttf', gz: 'application/octet-stream' };
+const files = PAGES && createServer((req, res) => {
+  const name = decodeURIComponent(new URL(req.url, 'http://x').pathname).replace(/^\/yakit_takip\//, '');
+  const file = [name || 'index.html', `${name}.html`].map((n) => join(web, 'pages', n)).find((f) => /\.\w+$/.test(f) && existsSync(f));
+  res.writeHead(file && req.url.startsWith('/yakit_takip/') ? 200 : 404, { 'Content-Type': TYPES[file?.split('.').at(-1)] ?? 'text/plain' });
+  res.end(file ? readFileSync(file) : '');
+});
+if (files) await new Promise((done) => files.listen(0, '127.0.0.1', done));
+const base = files ? `http://127.0.0.1:${files.address().port}/yakit_takip/` : `http://127.0.0.1:${server.address().port}`;
 
 const profile = mkdtempSync(join(tmpdir(), 'kontak-test-'));
 const chrome = spawn(browserPath, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', '--lang=tr', 'about:blank'], { stdio: 'ignore' });
@@ -392,7 +403,7 @@ const main = async () => {
 const filled = async () => {
   const a = await openTab();
   const addFuel = (km) => fuelInto(a, km);
-  await seedSample(base, db);
+  if (!PAGES) await seedSample(base, db);
   await a.goto(base);
   await step('dolu hesap: bütün ekranlar iki dilde, her genişlikte taşmaz', async () => {
     await a.route('giris');
@@ -447,17 +458,31 @@ const filled = async () => {
     await a.closed();
   });
 
+  if (PAGES) await step('sunucusuz site: kayıt yenilemede durur, hiçbir istek dışarı çıkmaz', async () => {
+    const km = await a.run(`document.querySelector('.rolling').getAttribute('aria-label')`);
+    await a.goto(`${base}?a=1`);
+    await a.until(`document.querySelector('.cockpit .rolling')`);
+    await a.click('Araç seç'); await a.run(`[...document.querySelectorAll('dialog .line')].find((b) => b.textContent.includes('35 EGE 90')).click()`);
+    await a.closed();
+    await a.until(`document.querySelector('.rolling').getAttribute('aria-label') === ${JSON.stringify(km)}`, 'kayıt duruyor');
+    assert.deepEqual(a.requests.map((r) => r.url).filter((u) => u.includes('/api/') || (!u.startsWith(base) && !/^(blob|data):/.test(u))), []);
+    await a.route('garaj');
+    await a.click('Çıkış yap');
+    await a.until(`!document.querySelector('.tabs.page, .cockpit')`);
+  });
+
   await cleanConsole(a);
 };
 
 const stop = setTimeout(() => { console.log('✖ süre doldu'); chrome.kill(); process.exit(1); }, 150_000);
-try { await (process.env.PART === 'dolu' ? filled() : main()); } catch (e) { failed++; console.log(`✖ ${e.stack}`); }
+try { await (process.env.PART !== 'yeni' ? filled() : main()); } catch (e) { failed++; console.log(`✖ ${e.stack}`); }
 clearTimeout(stop);
 const gone = new Promise((done) => chrome.once('exit', done));
 chrome.kill();
 await gone;
 server.closeAllConnections();
 server.close();
+if (files) { files.closeAllConnections(); files.close(); }
 db.close();
 // Windows'ta Chrome'un alt süreçleri klasörü bir süre daha tutabilir; sonuç bundan etkilenmez
 try { rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); } catch { console.log(`Geçici klasör silinemedi: ${profile}`); }

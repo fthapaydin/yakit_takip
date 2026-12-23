@@ -86,6 +86,11 @@ class _HomeShellScreenState extends ConsumerState<HomeShellScreen> {
     final String? recoveryKey = ref.watch(
       authControllerProvider.select((AuthState s) => s.pendingRecoveryKey),
     );
+    ref.listen(budgetNoticeProvider, (_, String? text) {
+      if (text == null) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+      ref.read(budgetNoticeProvider.notifier).show(null);
+    });
     final KontakTokens t = KontakTokens.of(context);
     final bool wide = isWideLayout(context);
     void go(int i) => setState(() => _tabIndex = i);
@@ -691,6 +696,11 @@ class _DashboardTab extends ConsumerWidget {
       currentKm: km,
       onTap: onOpenRemindersTap,
     );
+    final BudgetStatus? budget = VehicleInsights.budgetStatus(
+      budget: vehicle.monthlyBudget,
+      entries: fleet.entries,
+      expenses: fleet.expenses,
+    );
     final Widget monthly = Section(
       title: tr('Aylık gider'),
       action: (tr('Rapor'), onOpenReportTap),
@@ -807,7 +817,11 @@ class _DashboardTab extends ConsumerWidget {
                   flex: 11,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: <Widget>[if (any) monthly, fills],
+                    children: <Widget>[
+                      if (budget != null) _BudgetSection(budget),
+                      if (any) monthly,
+                      fills,
+                    ],
                   ),
                 ),
                 Expanded(
@@ -819,7 +833,13 @@ class _DashboardTab extends ConsumerWidget {
                 ),
               ],
             )
-          else ...<Widget>[upcoming, if (any) monthly, fills, if (any) totals],
+          else ...<Widget>[
+            upcoming,
+            if (budget != null) _BudgetSection(budget),
+            if (any) monthly,
+            fills,
+            if (any) totals,
+          ],
         ],
       ),
     );
@@ -840,7 +860,9 @@ class _DashboardTab extends ConsumerWidget {
           tr('Ortalama tüketim'),
           s.averageConsumptionPer100Km!,
           (double v) => TrFormatters.per100(v, unit: unit),
-          note: range == null
+          note: s.isAverageEstimated
+              ? tr('Yaklaşık, tam dolum yok')
+              : range == null
               ? null
               : tr('Dolu depoyla {0}', <Object?>[TrFormatters.km(range)]),
         ),
@@ -870,6 +892,68 @@ class _DashboardTab extends ConsumerWidget {
             ),
             HeroFigures(figures),
           ];
+  }
+}
+
+/// Bu ay harcanan ve kalan.
+class _BudgetSection extends StatelessWidget {
+  const _BudgetSection(this.status);
+
+  final BudgetStatus status;
+
+  @override
+  Widget build(BuildContext context) {
+    final KontakTokens t = KontakTokens.of(context);
+    final Color? tone = switch (status.level) {
+      BudgetLevel.calm => null,
+      BudgetLevel.near => t.warning,
+      BudgetLevel.over => t.danger,
+    };
+    return Section(
+      title: tr('Aylık bütçe'),
+      children: <Widget>[
+        Padding(
+          padding: const EdgeInsets.fromLTRB(kPageInset, 14, kPageInset, 18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 12,
+                runSpacing: 2,
+                children: <Widget>[
+                  Text(
+                    status.headline,
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: -0.4,
+                      color: status.level == BudgetLevel.over
+                          ? t.danger
+                          : t.ink,
+                      fontFeatures: AppTheme.tabularNums,
+                    ),
+                  ),
+                  Text(
+                    tr('{0} üzerinden', <Object?>[
+                      TrFormatters.currency(status.budget),
+                    ]),
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      color: t.subInk,
+                      fontFeatures: AppTheme.tabularNums,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Meter(status.ratio, color: tone),
+            ],
+          ),
+        ),
+      ],
+    );
   }
 }
 

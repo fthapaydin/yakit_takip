@@ -28,7 +28,7 @@ export const Icon = ({ name, size = 20 }: { name: string; size?: number }) => (
   <svg className="icon" width={size} height={size} viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS[name]} /></svg>
 );
 
-export const BrandMark = ({ size = 36 }: { size?: number }) => <img src="/icons/Icon-192.png" width={size} height={size} alt="" className="brand-mark" />;
+export const BrandMark = ({ size = 36 }: { size?: number }) => <img src={`${import.meta.env.BASE_URL}icons/Icon-192.png`} width={size} height={size} alt="" className="brand-mark" />;
 export const Plate = ({ children, large }: { children: string; large?: boolean }) => (
   <span className={large ? 'plate large' : 'plate'}><i>TR</i><b>{plateText(children)}</b></span>
 );

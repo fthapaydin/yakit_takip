@@ -47,6 +47,8 @@ Kuralların gerekçesi şartnamelerdedir ([11](../specs/11-v7-nearby-prices-and-
 | Oturum | 12 saat; şifre değişince eskileri geçersiz | [`security.ts`](../backend/src/security.ts) |
 | Şifre saklama | PBKDF2-SHA512, 210.000 tur | `security.ts` |
 | Yetki | Her sorgu hesabın kendi kayıtlarıyla sınırlı | `app.ts` (`owner_id`) |
+| E-posta doğrulaması | Hesap ancak adrese giden 6 haneli kodla açılır; 15 dakika geçerli. `SMTP_*` boşsa **kapalıdır** | [`mailer.ts`](../backend/src/mailer.ts), `app.ts` |
+| Günlük yedek | Kayıtlar ve fotoğraflar, son 14 gün. `BACKUP_DIR` boşsa **aynı diskte** durur, disk bozulursa o da gider | [`backup.ts`](../backend/src/backup.ts), geri dönüş `npm run restore` |
 | Fotoğraf | Yalnızca gerçek JPEG, içindeki konum ve cihaz bilgisi sunucuda da silinir | [`jpeg.ts`](../backend/src/jpeg.ts) |
 
 ## Henüz olmayanlar
@@ -54,6 +56,4 @@ Kuralların gerekçesi şartnamelerdedir ([11](../specs/11-v7-nearby-prices-and-
 1. Mağaza imzası: Android sürümü hâlâ deneme anahtarıyla imzalanıyor ([`build.gradle.kts`](../android/app/build.gradle.kts)). Yayından önce şart.
 2. Uygulama kilidi (parmak izi, yüz, PIN) yok; telefonu açık bulan kayıtları görür.
 3. Telefondaki veritabanı ve dışa aktarılan yedek dosyası şifreli değil.
-4. E-posta doğrulaması yok; başkasının adresiyle hesap açılabilir.
-5. Sunucuda otomatik yedekleme yok.
-6. Deneme sayaçları bellekte: sunucu yeniden başlayınca sıfırlanır.
+4. Deneme sayaçları bellekte: sunucu yeniden başlayınca sıfırlanır.

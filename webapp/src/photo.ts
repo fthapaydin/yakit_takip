@@ -67,7 +67,7 @@ export async function readPhoto(file: File, minimumKm: number | null): Promise<{
   if (file.size > MAX_FILE) throw new UserError(tr('Fotoğraf çok büyük.'));
   const original = new Uint8Array(await file.arrayBuffer());
   if (!isPhoto(original)) throw new UserError(tr('Bu dosya fotoğraf değil. JPEG veya PNG seçin.'));
-  await Promise.all([load('/ocr/reader.js'), load('/core/media.js')]);
+  await Promise.all([load(`${import.meta.env.BASE_URL}ocr/reader.js`), load(`${import.meta.env.BASE_URL}core/media.js`)]);
   const scan = await window.kontakReadPhoto!(original);
   const media = window.kontakMedia!;
   const reading = JSON.parse(media.readLines(scan.lines, minimumKm ?? -1)).ok as PhotoReading;
@@ -90,10 +90,10 @@ export function download(fileName: string, content: BlobPart, type: string): voi
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
-const font = async (name: string) => new Uint8Array(await (await fetch(`/fonts/${name}.ttf`)).arrayBuffer());
+const font = async (name: string) => new Uint8Array(await (await fetch(`${import.meta.env.BASE_URL}fonts/${name}.ttf`)).arrayBuffer());
 export async function downloadPdf(payload: object, language: Language): Promise<void> {
   if (core<{ empty: boolean }>('report', payload).empty) throw new UserError(tr('Bu dönemde kayıt yok.'));
-  const [regular, bold] = await Promise.all([font('PTSans-Regular'), font('PTSans-Bold'), load('/core/media.js')]);
+  const [regular, bold] = await Promise.all([font('PTSans-Regular'), font('PTSans-Bold'), load(`${import.meta.env.BASE_URL}core/media.js`)]);
   const pdf = await window.kontakMedia!.buildPdf(regular, bold, JSON.stringify({ ...payload, language }));
   download(pdf.fileName, pdf.bytes as BlobPart, 'application/pdf');
 }

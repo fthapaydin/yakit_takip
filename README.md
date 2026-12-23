@@ -50,6 +50,7 @@ Tüm teknik şartnameler [`specs/`](./specs) klasöründedir:
 - [`20-v16-limits-web-security-and-landing-spec.md`](./specs/20-v16-limits-web-security-and-landing-spec.md) — V16 Sınırlar, Web Güvenliği ve Karşılama Sayfası
 - [`21-v17-in-app-screens-spec.md`](./specs/21-v17-in-app-screens-spec.md) — V17 Uygulama İçi Ekranlar
 - [`22-v18-shared-demo-spec.md`](./specs/22-v18-shared-demo-spec.md) — V18 Paylaşılan Deneme Yayını
+- [`23-v19-verification-backup-budget-and-year-spec.md`](./specs/23-v19-verification-backup-budget-and-year-spec.md) — V19 E-posta Doğrulaması, Yedek, Aylık Bütçe ve Yıl Özeti
 
 Bütün korumalar ve sınırlar tek sayfada: [`docs/KORUMALAR.md`](./docs/KORUMALAR.md)
 
@@ -96,4 +97,8 @@ cd backend
 cp .env.example .env   # JWT_SECRET doldurun
 npm test
 npm start
+npm run restore        # günlük yedekleri listeler, seçileni geri yükler
 ```
+
+- **E-posta doğrulaması:** `.env` içindeki `SMTP_*` dolunca hesaplar e-postaya giden kodla açılır. Gmail için hesabın normal şifresi değil, Google hesabından alınan 16 harfli uygulama şifresi yazılır. Boş bırakılırsa doğrulama yapılmaz.
+- **Yedek:** Her gün alınır, 14 gün saklanır. `BACKUP_DIR` ile başka bir diske yönlendirin; varsayılan klasör veritabanıyla aynı disktedir.

@@ -69,6 +69,7 @@ FleetState _state({bool fleetMode = false, bool empty = false}) {
     fuelType: FuelType.gasoline,
     initialKm: 38000,
     tankCapacityLiters: 45,
+    monthlyBudget: 5000,
     createdAt: DateTime(2026),
   );
   final Vehicle clio = car('v', 'Renault Clio', '34ABC123');

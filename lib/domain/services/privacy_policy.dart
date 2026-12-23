@@ -51,6 +51,7 @@ const List<PolicySection> _turkish = <PolicySection>[
     title: 'Kimlerle paylaşılır',
     paragraphs: <String>[
       'Bilgileriniz reklam veya analiz şirketleriyle paylaşılmaz. Yetkili bir makam yasal olarak isterse verilmesi gerekebilir.',
+      'Sunucuda hesap açarken adresinize doğrulama kodu gönderilir. Bu e-postayı taşıyan sağlayıcı (Gmail kullanılıyorsa Google) adresinizi ve kodu görür.',
       'PDF, tablo ve yedek dosyalarını siz oluşturur, kime göndereceğinize siz karar verirsiniz.',
       'Telefonda başka birinin sunucu adresini yazarsanız oradaki kayıtlardan o sunucuyu işleten sorumludur.',
     ],
@@ -67,6 +68,7 @@ const List<PolicySection> _turkish = <PolicySection>[
     paragraphs: <String>[
       'Kayıtlar siz silene kadar durur. Bir kaydı silince fotoğrafı da silinir.',
       'Garaj sayfasında "Hesabı sil" hesabınızı, araçlarınızı, bütün kayıtları ve fotoğrafları kaldırır. Bu işlem geri alınamaz.',
+      'Sunucu her gün yedek alır. Sildiğiniz bilgiler yedeklerde yaklaşık 14 gün daha durur, sonra yedekle birlikte silinir.',
       'Kayıtlar telefonunuzdaysa uygulamayı kaldırmak da onları siler. iPhone\'da iCloud yedeği açıksa Apple uygulama verilerini de yedekleyebilir.',
     ],
   ),
@@ -123,6 +125,7 @@ const List<PolicySection> _english = <PolicySection>[
     title: 'Who it is shared with',
     paragraphs: <String>[
       'Your data is not shared with advertising or analytics companies. We may have to hand it over if an authority with the legal power to do so requires it.',
+      'When you open an account on the server, a verification code is sent to your address. The provider that carries this email (Google, if Gmail is used) sees your address and the code.',
       'You create PDF, spreadsheet and backup files yourself, and you decide who receives them.',
       'If you enter someone else\'s server address on your phone, whoever runs that server is responsible for the records on it.',
     ],
@@ -139,6 +142,7 @@ const List<PolicySection> _english = <PolicySection>[
     paragraphs: <String>[
       'Records stay until you delete them. Deleting a record also deletes its photo.',
       '"Delete account" on the Garage page removes your account, vehicles, all records and photos. This cannot be undone.',
+      'The server makes a backup every day. Data you delete stays in the backups for about 14 more days and is then removed with them.',
       'If records are kept on your phone, uninstalling the app deletes them too. On iPhone, Apple may include app data in your iCloud backup if that is turned on.',
     ],
   ),

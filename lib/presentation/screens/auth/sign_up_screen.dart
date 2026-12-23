@@ -5,11 +5,13 @@ import '../../../core/formatters/tr_input_formatters.dart';
 import '../../../core/validators/input_limits.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/validators/app_validators.dart';
+import '../../../domain/entities/app_user.dart';
 import '../../providers/auth_provider.dart';
 import '../../widgets/kontak_widgets.dart';
 import '../../widgets/password_policy_checklist.dart';
 import '../../widgets/wide_layout.dart';
 import '../start/privacy_screen.dart';
+import 'verify_email_screen.dart';
 
 class SignUpScreen extends ConsumerStatefulWidget {
   const SignUpScreen({super.key});
@@ -41,15 +43,25 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
     FocusScope.of(context).unfocus();
     if (!(_formKey.currentState?.validate() ?? false)) return;
 
-    final String? recoveryKey = await ref
-        .read(authControllerProvider.notifier)
-        .register(
-          fullName: _nameCtrl.text,
-          email: _emailCtrl.text,
-          password: _passwordCtrl.text,
-        );
+    final AuthController auth = ref.read(authControllerProvider.notifier);
+    final EmailCodeRequired? before = ref
+        .read(authControllerProvider)
+        .emailCode;
+    final String? recoveryKey = await auth.register(
+      fullName: _nameCtrl.text,
+      email: _emailCtrl.text,
+      password: _passwordCtrl.text,
+    );
 
-    if (!mounted || recoveryKey == null) return;
+    if (!mounted) return;
+    final EmailCodeRequired? pending = ref
+        .read(authControllerProvider)
+        .emailCode;
+    if (pending != null && !identical(pending, before)) {
+      await openPage<void>(context, VerifyEmailScreen(pending: pending));
+      return;
+    }
+    if (recoveryKey == null) return;
     Navigator.of(context).popUntil((Route<dynamic> r) => r.isFirst);
   }
 

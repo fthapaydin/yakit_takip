@@ -14,6 +14,19 @@ const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
  * başlığını başka site ekleyemez; sunucu çerezi yalnızca onunla kabul eder.
  */
 export async function api<T = Row>(method: string, path: string, body?: object): Promise<T> {
+  // Sunucusuz deneme yayını; asıl derlemede bu bölüm dosyaya hiç girmez
+  if (import.meta.env.MODE === 'pages') {
+    const { localAnswer, Refused } = await import('./local_api');
+    try {
+      const data = await localAnswer(method, path, body);
+      if (path !== '/auth/me') session.onActivity();
+      return data as T;
+    } catch (e) {
+      if (!(e instanceof Refused)) throw new UserError(tr('Sunucuya ulaşılamadı. Bağlantınızı kontrol edin.'));
+      if (e.code === 'session_expired' && path !== '/auth/me') session.onExpired();
+      throw new ApiError(e.status, trServer(e.message));
+    }
+  }
   for (let attempt = 0; ; attempt++) {
     let res: Response;
     try {

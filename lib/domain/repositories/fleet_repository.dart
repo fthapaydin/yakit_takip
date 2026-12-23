@@ -19,6 +19,7 @@ abstract class FleetRepository {
     required FuelType fuelType,
     required int initialKm,
     double? tankCapacityLiters,
+    double? monthlyBudget,
   });
 
   Future<void> updateVehicle({
@@ -29,6 +30,7 @@ abstract class FleetRepository {
     required FuelType fuelType,
     required int initialKm,
     double? tankCapacityLiters,
+    double? monthlyBudget,
   });
 
   Future<void> deleteVehicle({

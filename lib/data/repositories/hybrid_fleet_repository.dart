@@ -212,6 +212,7 @@ class HybridFleetRepository implements FleetRepository {
     required FuelType fuelType,
     required int initialKm,
     double? tankCapacityLiters,
+    double? monthlyBudget,
   }) async {
     final Map<String, Object?> body = RecordRules.check(
       'vehicle',
@@ -221,6 +222,7 @@ class HybridFleetRepository implements FleetRepository {
         'fuelType': fuelType.code,
         'initialKm': initialKm,
         'tankCapacityLiters': tankCapacityLiters,
+        'monthlyBudget': monthlyBudget,
       },
     );
     final String cleanName = body['name']! as String;
@@ -248,6 +250,7 @@ class HybridFleetRepository implements FleetRepository {
       'fuel_type': fuelType.code,
       'initial_km': initialKm,
       'tank_capacity_liters': tankCapacityLiters,
+      'monthly_budget': monthlyBudget,
       'created_at': now.toIso8601String(),
     });
 
@@ -259,6 +262,7 @@ class HybridFleetRepository implements FleetRepository {
       fuelType: fuelType,
       initialKm: initialKm,
       tankCapacityLiters: tankCapacityLiters,
+      monthlyBudget: monthlyBudget,
       createdAt: now,
     );
   }
@@ -272,6 +276,7 @@ class HybridFleetRepository implements FleetRepository {
     required FuelType fuelType,
     required int initialKm,
     double? tankCapacityLiters,
+    double? monthlyBudget,
   }) async {
     final Map<String, Object?> body = RecordRules.check(
       'vehicle',
@@ -281,6 +286,7 @@ class HybridFleetRepository implements FleetRepository {
         'fuelType': fuelType.code,
         'initialKm': initialKm,
         'tankCapacityLiters': tankCapacityLiters,
+        'monthlyBudget': monthlyBudget,
       },
     );
     final String cleanName = body['name']! as String;
@@ -316,6 +322,7 @@ class HybridFleetRepository implements FleetRepository {
         'fuel_type': fuelType.code,
         'initial_km': initialKm,
         'tank_capacity_liters': tankCapacityLiters,
+        'monthly_budget': monthlyBudget,
       },
       where: 'id = ? AND owner_id = ?',
       whereArgs: <Object?>[vehicleId, ownerId],

@@ -25,3 +25,12 @@ npx vercel deploy --prebuilt --prod --yes --project kontak-demo
 ## 3. Deneme
 
 `backend/tests/v18_demo.test.ts`: iki kopyada ortak oturum, kapalı uçlar, ileri alınan tarihler.
+
+## 4. Sunucusuz yayın (GitHub Pages)
+
+Türkiye'de bazı internet sağlayıcıları `*.vercel.app` adreslerini açmıyor. Bu yüzden aynı deneme, sunucu istemeyen bir site olarak da üretilir (`npm run pages:build` → `webapp/pages/`) ve `gh-pages` dalından yayınlanır.
+
+1. Sunucunun yanıtlarını `webapp/src/local_api.ts` tarayıcıda verir. Bu dosya asıl siteye girmez.
+2. Kayıtlar yalnızca o sekmede durur (`sessionStorage`): kimse başkasının yazdığını görmez, sekme kapanınca silinir.
+3. Site alt klasörde de çalışır; adresler sayfaya göredir. Sayfa kuralları (CSP) sayfanın içindedir.
+4. `webapp/tests/local_api.test.ts` aynı işlemleri gerçek sunucuya ve yerel yanıtlara yapar, farkta kırılır. `PART=sayfa npm run test:browser` bütün ekranları bu sitede dolaşır.

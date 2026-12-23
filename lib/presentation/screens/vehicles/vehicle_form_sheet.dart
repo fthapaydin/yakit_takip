@@ -40,6 +40,7 @@ class _VehicleFormSheetState extends ConsumerState<_VehicleFormSheet> {
   late final TextEditingController _plateCtrl;
   late final TextEditingController _initialKmCtrl;
   late final TextEditingController _capacityCtrl;
+  late final TextEditingController _budgetCtrl;
   late FuelType _fuelType;
   bool _saving = false;
   String? _error;
@@ -60,6 +61,11 @@ class _VehicleFormSheetState extends ConsumerState<_VehicleFormSheet> {
           ? ''
           : TrFormatters.decimal(v!.tankCapacityLiters!),
     );
+    _budgetCtrl = TextEditingController(
+      text: v?.monthlyBudget == null
+          ? ''
+          : TrFormatters.decimal(v!.monthlyBudget!),
+    );
     _fuelType = v?.fuelType ?? FuelType.diesel;
   }
 
@@ -69,6 +75,7 @@ class _VehicleFormSheetState extends ConsumerState<_VehicleFormSheet> {
     _plateCtrl.dispose();
     _initialKmCtrl.dispose();
     _capacityCtrl.dispose();
+    _budgetCtrl.dispose();
     super.dispose();
   }
 
@@ -78,6 +85,7 @@ class _VehicleFormSheetState extends ConsumerState<_VehicleFormSheet> {
     final double? capacity = _capacityCtrl.text.trim().isEmpty
         ? null
         : TrFormatters.parseDecimal(_capacityCtrl.text);
+    final double? budget = TrFormatters.parseDecimal(_budgetCtrl.text);
 
     if (_saving) return;
     setState(() {
@@ -95,6 +103,7 @@ class _VehicleFormSheetState extends ConsumerState<_VehicleFormSheet> {
           fuelType: _fuelType,
           initialKm: initialKm,
           tankCapacityLiters: capacity,
+          monthlyBudget: budget,
         );
         if (!mounted) return;
         Navigator.of(context).pop(existing);
@@ -106,6 +115,7 @@ class _VehicleFormSheetState extends ConsumerState<_VehicleFormSheet> {
         fuelType: _fuelType,
         initialKm: initialKm,
         tankCapacityLiters: capacity,
+        monthlyBudget: budget,
       );
       if (!mounted) return;
       Navigator.of(context).pop(created);
@@ -205,6 +215,15 @@ class _VehicleFormSheetState extends ConsumerState<_VehicleFormSheet> {
                 ),
               ),
             ],
+          ),
+          TextFormField(
+            controller: _budgetCtrl,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            inputFormatters: [TrDecimalInputFormatter(maxIntegerDigits: 8)],
+            decoration: InputDecoration(
+              labelText: tr('Aylık bütçe (isteğe bağlı)'),
+              suffixText: '₺',
+            ),
           ),
         ],
       ),

@@ -11,6 +11,7 @@ import '../../providers/fleet_provider.dart';
 import '../../widgets/cards.dart';
 import '../../widgets/kontak_widgets.dart';
 import '../../widgets/wide_layout.dart';
+import '../../widgets/year_card.dart';
 import '../reports/data_portability_card.dart';
 import '../reports/pdf_report_card.dart';
 import '../vehicles/vehicle_form_sheet.dart';
@@ -134,6 +135,11 @@ class _ReportView extends StatelessWidget {
       key: ValueKey<String>(vehicle.id),
       padding: tabListPadding(context),
       children: <Widget>[
+        YearSection(
+          vehicle: vehicle,
+          entries: fleet.entries,
+          expenses: fleet.expenses,
+        ),
         Section(
           title: tr('Aylık gider'),
           children: <Widget>[
