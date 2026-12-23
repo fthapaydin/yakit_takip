@@ -54,20 +54,13 @@ Soruların ve önerilerin için: fatalsoft.inc@gmail.com
 Kontak bağımsız bir uygulamadır. TÜVTÜRK veya herhangi bir kamu kurumuyla bağlantısı yoktur.
 ```
 
-## Sürüm notu (422/500)
+## Sürüm notu (161/500)
 
 ```text
-Kontak'ın ilk sürümüne hoş geldin! Aracının gerçek masrafını görmek artık çok kolay.
+Kontak yola çıktı.
 
-⛽ Fişin fotoğrafını çek, değerler forma yazılsın
-📊 Tüketimini ve kilometre maliyetini gör
-🔔 Muayene, sigorta ve bakım günlerini kaçırma
-💰 Aylık bütçeni belirle, kalanı takip et
-🚗 Bütün araçlarını tek yerden yönet
+Yakıt fişini çek, aracının ne kadar yaktığını ve sana kaça mal olduğunu gör. Muayene ve bakım gününü de Kontak hatırlatsın.
 
-Kayıtların telefonunda kalır, reklam yok.
-
-Aklına gelen her öneriyi bize yaz: fatalsoft.inc@gmail.com
 İyi yolculuklar!
 ```
 
