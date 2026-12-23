@@ -51,6 +51,8 @@ Tüm teknik şartnameler [`specs/`](./specs) klasöründedir:
 - [`21-v17-in-app-screens-spec.md`](./specs/21-v17-in-app-screens-spec.md) — V17 Uygulama İçi Ekranlar
 - [`22-v18-shared-demo-spec.md`](./specs/22-v18-shared-demo-spec.md) — V18 Paylaşılan Deneme Yayını
 
+Bütün korumalar ve sınırlar tek sayfada: [`docs/KORUMALAR.md`](./docs/KORUMALAR.md)
+
 ## Çalıştırma ve Testler
 
 ### Mobil Uygulama (Android / iOS)
