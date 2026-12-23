@@ -48,7 +48,7 @@ export async function seedSample(base, db) {
     return id;
   };
 
-  const clio = await vehicle({ name: 'Renault Clio', plate: '34 ABC 123', fuelType: 'diesel', initialKm: 31200, tankCapacityLiters: 45 }, {
+  const clio = await vehicle({ name: 'Renault Clio', plate: '34 ABC 123', fuelType: 'diesel', initialKm: 31200, tankCapacityLiters: 45, monthlyBudget: 12000 }, {
     fills: 24, every: 14, step: 640, per100: 5.4, price: 57.4, shift: 0,
     expenses: [['maintenance', 'Periyodik bakım', 6850, 21], ['wash_parking', 'Araç yıkama', 450, 6], ['tire', 'Kışlık lastik', 14800, 48], ['traffic_insurance', 'Trafik sigortası', 7900, 110], ['toll', 'HGS yükleme', 1000, 33], ['wash_parking', 'Otopark', 380, 12]],
     reminders: [['tuvturk_inspection', 'TÜVTÜRK Araç Muayenesi', null, 6, null, 24], ['periodic_service', 'Periyodik Yağ & Filtre Bakımı', 7400, 260, 10000, 12], ['traffic_insurance', 'Zorunlu Trafik Sigortası', null, 88, null, 12]],

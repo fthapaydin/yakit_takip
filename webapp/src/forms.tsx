@@ -124,7 +124,7 @@ export function FuelForm({ vehicle, fill, onClose }: { vehicle: Vehicle; fill?: 
       imageCapturedAt: capturedAt, recordedAt: notFuture(when), ...(photo !== undefined && { odometerImageBase64: photo?.base64 ?? null }),
     };
     await (fill ? sendRecord('fuel', 'PUT', `/fuel-entries/${fill.id}`, body) : sendRecord('fuel', 'POST', '/fuel-entries', body));
-    await refresh(vehicle.id);
+    await refresh(vehicle.id, true);
     onClose();
   };
   const submit = async () => {
@@ -209,7 +209,7 @@ export function ExpenseForm({ vehicle, currentKm, expense, onClose }: { vehicle:
       recordedAt: notFuture(`${when}T${localInput(expense ? new Date(expense.recordedAt) : new Date()).slice(11)}`), ...(photo && { receiptImageBase64: photo.base64 }),
     };
     await (expense ? sendRecord('expense', 'PUT', `/expenses/${expense.id}`, body) : sendRecord('expense', 'POST', '/expenses', body));
-    await refresh(vehicle.id);
+    await refresh(vehicle.id, true);
     onClose();
   };
   return (
@@ -275,6 +275,7 @@ export function VehicleForm({ vehicle, onClose }: { vehicle?: Vehicle; onClose: 
   const [fuel, setFuel] = useState(vehicle?.fuel_type ?? 'diesel');
   const [km, setKm] = useState(vehicle ? fmt.integer(vehicle.initial_km) : '');
   const [tank, setTank] = useState(vehicle?.tank_capacity_liters ? fmt.decimal(vehicle.tank_capacity_liters) : '');
+  const [budget, setBudget] = useState(vehicle?.monthly_budget ? fmt.decimal(vehicle.monthly_budget) : '');
   const [tried, setTried] = useState(false);
   const errors = {
     plate: plate.trim().length < 4 ? tr('Geçerli bir plaka girin.') : null,
@@ -284,7 +285,7 @@ export function VehicleForm({ vehicle, onClose }: { vehicle?: Vehicle; onClose: 
   const submit = async () => {
     setTried(true);
     if (Object.values(errors).some(Boolean)) return;
-    const body = { name: name.trim(), plate: plate.trim(), fuelType: fuel, initialKm: parseInteger(km), tankCapacityLiters: parseDecimal(tank) };
+    const body = { name: name.trim(), plate: plate.trim(), fuelType: fuel, initialKm: parseInteger(km), tankCapacityLiters: parseDecimal(tank), monthlyBudget: parseDecimal(budget) };
     const id = vehicle ? (await sendRecord('vehicle', 'PUT', `/vehicles/${vehicle.id}`, body), vehicle.id) : (await sendRecord('vehicle', 'POST', '/vehicles', body)).vehicle.id;
     await refresh(id);
     onClose(id);
@@ -299,6 +300,7 @@ export function VehicleForm({ vehicle, onClose }: { vehicle?: Vehicle; onClose: 
           <NumberField label={vehicle ? tr('Başlangıç km') : tr('Sayaç')} value={km} onChange={setKm} suffix="km" error={tried ? errors.km : null} />
           <NumberField label={fuel === 'electric' ? tr('Batarya') : tr('Depo')} value={tank} onChange={setTank} digits={4} decimals={2} suffix={catalog.fuelTypes.find((f) => f.code === fuel)!.unit} />
         </div>
+        <NumberField label={tr('Aylık bütçe (isteğe bağlı)')} value={budget} onChange={setBudget} digits={8} decimals={2} suffix="₺" />
       </Form>
     </Dialog>
   );

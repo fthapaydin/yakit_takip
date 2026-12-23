@@ -39,7 +39,6 @@ class YearSummary {
   final int topStationFills;
 
   double get totalCost => fuelCost + expenseCost;
-  double? get costPerKm => distanceKm > 0 ? totalCost / distanceKm : null;
 
   /// Kaydı olan yıllar, yeniden eskiye.
   static List<int> years({
@@ -151,19 +150,15 @@ class YearSummary {
       (tr('Bakım ve gider'), TrFormatters.currency(expenseCost)),
     if (consumption != null)
       (tr('Ortalama tüketim'), TrFormatters.per100(consumption!, unit: unit)),
-    if (costPerKm != null)
-      (tr('Km maliyeti'), TrFormatters.costPerKm(costPerKm!)),
     (
       tr('En pahalı ay'),
       '${TrFormatters.monthYear(DateTime(year, topMonth)).split(' ').first}, '
           '${TrFormatters.currency(topMonthCost)}',
     ),
-    if (fills > 0)
-      (
-        tr('Dolum'),
-        '${TrFormatters.integer(fills)}, '
-            '${TrFormatters.liters(liters, unit: unit)}',
-      ),
+    if (fills > 0) ...<(String, String)>[
+      (tr('Alınan yakıt'), TrFormatters.liters(liters, unit: unit)),
+      (tr('Dolum'), TrFormatters.integer(fills)),
+    ],
     if (topStation != null && topStationFills > 1)
       (tr('En çok gidilen istasyon'), topStation!),
   ];

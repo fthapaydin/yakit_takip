@@ -72,14 +72,14 @@ export function Overview({ go, openFuel, openExpense }: { go: (to: string) => vo
   const id = vehicle!.id, km = view!.currentKm;
   useEffect(() => { shownKm.set(id, km); }, [id, km]);
   if (fleetMode) return <Fleet openFuel={openFuel} />;
-  const { summary: s, analyzed, reminders, months, pace, rangeKm } = view!;
+  const { summary: s, analyzed, reminders, months, pace, rangeKm, budget } = view!;
   const latest = analyzed.at(-1);
   const recent = analyzed.slice(-6).reverse();
   const flagged = analyzed.filter((a) => a.anomalies.length).length;
   const active = reminders.filter((r) => !r.isCompleted);
   const figure = (label: string, value: number, format: (v: number) => string, note?: string | null) => <div key={label}><dt>{label}</dt><dd><Count value={value} format={format} duration={900} /></dd>{note && <dd className="note">{note}</dd>}</div>;
   const figures = [
-    s.consumption !== null && figure(tr('Ortalama tüketim'), s.consumption, (v) => fmt.per100(v, unit), rangeKm === null ? null : tr('Dolu depoyla {0}', [fmt.km(rangeKm)])),
+    s.consumption !== null && figure(tr('Ortalama tüketim'), s.consumption, (v) => fmt.per100(v, unit), s.estimated ? tr('Yaklaşık, tam dolum yok') : rangeKm === null ? null : tr('Dolu depoyla {0}', [fmt.km(rangeKm)])),
     s.ownershipPerKm !== null && figure(tr('Km maliyeti'), s.ownershipPerKm, fmt.costPerKm, tr('Yakıt ve giderler')),
     pace && figure(tr('Bu ay'), pace.current, fmt.money, tr('Geçen ay bugüne dek {0}', [fmt.money(pace.previous)])),
   ].filter(Boolean);
@@ -100,6 +100,11 @@ export function Overview({ go, openFuel, openExpense }: { go: (to: string) => vo
       {flagged > 0 && <Notice onClick={() => go('gecmis')}>{tr('{0} kayıtta uyarı var', [flagged])}</Notice>}
       <Board
         left={<>
+          {budget && (
+            <Section order={2} title={tr('Aylık bütçe')}>
+              <div className="budget"><span className="split"><b className={budget.level === 'over' ? 'danger' : ''}>{budget.headline}</b><small>{tr('{0} üzerinden', [fmt.money(budget.amount)])}</small></span><Meter value={Math.min(1, budget.ratio)} tone={{ calm: 'calm', near: 'warning', over: 'danger' }[budget.level]} /></div>
+            </Section>
+          )}
           {(s.entries > 0 || s.expenseCost > 0) && <Section order={2} title={tr('Aylık gider')} action={[tr('Rapor'), () => go('rapor')]}><MonthChart months={months} /></Section>}
           {recent.length > 0
             ? <Section order={3} title={tr('Son dolumlar')} action={analyzed.length > recent.length ? [tr('Tümü'), () => go('gecmis')] : null}>{recent.map((f) => <FillRow key={f.id} fill={f} unit={unit} onEdit={() => openFuel(vehicle, f)} />)}</Section>

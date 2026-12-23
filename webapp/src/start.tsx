@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { api } from './api';
-import { core, limit, tr } from './core';
-import { useStore } from './store';
+import { core, limit, tr, UserError } from './core';
+import { useStore, type Ticket } from './store';
 import { BrandMark, Dialog, Field, Form, Icon, PasswordField } from './ui';
 
 /** Arkadaşa gösterilen deneme yayınında örnek hesap (`npm run demo:build` ekler); başka yerde yoktur. */
@@ -49,18 +49,40 @@ export function SignIn({ go }: Go) {
 
 export function SignUp({ go }: Go) {
   const { signUp, language } = useStore();
+  const [pending, setPending] = useState<Ticket | null>(null);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [tried, setTried] = useState(false);
   const pass = useNewPassword(email, tr('Şifre'), tr('Şifre (tekrar)'));
   const errors = [check('name', name), check('email', email)];
+  if (pending) return <EnterCode pending={pending} go={go} />;
   return (
     <Dialog title={tr('Hesap oluştur')} onClose={() => go('')}>
-      <Form submit={tr('Hesap oluştur')} onSubmit={async () => { setTried(true); if (errors.some(Boolean) || !pass.valid) return; await signUp(name.trim(), email, pass.password); go(''); }}>
+      <Form submit={tr('Hesap oluştur')} onSubmit={async () => { setTried(true); if (errors.some(Boolean) || !pass.valid) return; const wait = await signUp(name.trim(), email, pass.password); if (wait) setPending(wait); else go(''); }}>
         <Field label={tr('Ad soyad')} autoComplete="name" value={name} maxLength={limit('personName')} onChange={setName} error={tried ? errors[0] : null} />
         <Field label={tr('E-posta')} type="email" autoComplete="username" value={email} maxLength={limit('email')} onChange={setEmail} error={tried ? errors[1] : null} />
         {pass.fields(tried)}
         <a className="link start" href={language === 'tr' ? '/gizlilik' : '/privacy'} target="_blank" rel="noopener">{tr('Gizlilik politikası')}</a>
+      </Form>
+    </Dialog>
+  );
+}
+
+/** Adresin sahibi olduğunu gösteren 6 haneli kod; girilene kadar hesap açılmaz. */
+function EnterCode({ pending, go }: Go & { pending: Ticket }) {
+  const { verifyEmail, language, toast } = useStore();
+  const [code, setCode] = useState('');
+  const [tried, setTried] = useState(false);
+  const bad = code.length !== 6;
+  const resend = async () => {
+    try { await api('POST', '/auth/resend-code', { ticket: pending.ticket, language }); setCode(''); setTried(false); toast(tr('Yeni kod gönderildi.')); } catch (e) { toast(e instanceof UserError ? e.message : tr('İşlem tamamlanamadı. Tekrar deneyin.')); }
+  };
+  return (
+    <Dialog title={tr('E-postanızı doğrulayın')} onClose={() => go('')}>
+      <Form submit={tr('Doğrula')} onSubmit={async () => { setTried(true); if (bad) return; await verifyEmail(pending.ticket, code); go(''); }}>
+        <p>{tr('{0} adresine 6 haneli bir kod gönderdik. {1} dakika geçerli.', [pending.email, pending.minutes])}</p>
+        <Field label={tr('Kod')} value={code} inputMode="numeric" autoComplete="one-time-code" maxLength={12} onChange={(v) => setCode(v.replace(/\D/g, '').slice(0, 6))} error={tried && bad ? tr('6 haneyi yazın.') : null} />
+        <button type="button" className="link start" onClick={() => void resend()}>{tr('Kodu yeniden gönder')}</button>
       </Form>
     </Dialog>
   );

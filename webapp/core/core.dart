@@ -16,6 +16,7 @@ import 'package:yakit_takip/domain/services/fleet_report_builder.dart';
 import 'package:yakit_takip/domain/services/fuel_analysis_engine.dart';
 import 'package:yakit_takip/domain/services/privacy_policy.dart';
 import 'package:yakit_takip/domain/services/release_notes.dart';
+import 'package:yakit_takip/domain/services/trip_calculator.dart';
 import 'package:yakit_takip/domain/services/vehicle_insights.dart';
 import 'package:yakit_takip/domain/services/year_summary.dart';
 import 'package:yakit_takip/domain/services/verified_vehicle_passport_service.dart';
@@ -75,6 +76,7 @@ String _call(String name, String payload) => encodeResult(() {
     'fleet' => _fleet(p),
     'year' => _year(p),
     'budgetWarning' => _budgetWarning(p),
+    'trip' => _trip(p),
     'password' => _password(p),
     'field' => _field(p),
     'fuelCheck' => _fuelCheck(p),
@@ -231,6 +233,7 @@ Object? _view(Json p) {
       'uttsVat': s.uttsDeductibleVat,
       'uttsBase': s.uttsNetTaxBase,
       'consumption': s.averageConsumptionPer100Km,
+      'estimated': s.isAverageEstimated,
       'cityConsumption': s.cityConsumptionPer100Km,
       'highwayConsumption': s.highwayConsumptionPer100Km,
       'costPerKm': s.averageCostPerKm,
@@ -375,11 +378,36 @@ Object? _year(Json p) {
 }
 
 /// Kayıttan sonra bütçe bir basamak ilerlediyse uyarı metni.
-Object? _budgetWarning(Json p) => VehicleInsights.budgetStatus(
-  budget: vehicleOf(p['vehicle']).monthlyBudget,
-  entries: fuelEntries(p['entries']),
-  expenses: expenseList(p['expenses']),
-)?.warningAfter(BudgetLevel.values.byName(p['before']! as String));
+Object? _budgetWarning(Json p) {
+  BudgetStatus? of(Object? rows) => VehicleInsights.budgetStatus(
+    budget: vehicleOf(p['vehicle']).monthlyBudget,
+    entries: fuelEntries((rows! as Json)['entries']),
+    expenses: expenseList((rows as Json)['expenses']),
+  );
+  final BudgetStatus? before = of(p['before']);
+  return before == null ? null : of(p['after'])!.warningAfter(before.level);
+}
+
+/// Hesaplayıcı: telefondaki formüllerin aynısı.
+Object? _trip(Json p) {
+  double d(String key) => _num(p[key])?.toDouble() ?? 0;
+  final (String value, String note)? r = TripCalculator(
+    consumption: d('cons'),
+    price: d('price'),
+    tank: d('tank'),
+    tankPercent: d('percent'),
+    distanceKm: d('distance').round(),
+    passengers: d('passengers').round(),
+    budget: d('budget'),
+    hike: d('hike'),
+    startKm: d('start').round(),
+    endKm: d('end').round(),
+    revenue: d('revenue'),
+    extra: d('extra'),
+    unit: p['unit']! as String,
+  ).result(TripMode.values.byName(p['mode']! as String));
+  return r == null ? null : <String>[r.$1, r.$2];
+}
 
 /// Araç listesindeki kısa özet.
 Object? _fleet(Json p) => <Json>[

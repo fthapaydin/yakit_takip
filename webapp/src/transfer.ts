@@ -55,8 +55,8 @@ const plateKey = (plate: string) => plate.replaceAll(' ', '').toUpperCase();
 export async function restoreBackup(text: string, data: FleetData): Promise<{ message: string; vehicleId: string }> {
   const b = core<{ vehicle: Row; entries: Row[]; expenses: Row[]; reminders: Row[]; invalid: number }>('parseBackup', { text });
   const known = data.vehicles.find((v) => plateKey(v.plate) === plateKey(b.vehicle.plate));
-  const { name, plate, fuelType, initialKm, tankCapacityLiters } = b.vehicle;
-  const vehicleId: string = known?.id ?? (await send('vehicle', 'POST', '/vehicles', { name, plate, fuelType, initialKm, tankCapacityLiters })).vehicle.id;
+  const { name, plate, fuelType, initialKm, tankCapacityLiters, monthlyBudget } = b.vehicle;
+  const vehicleId: string = known?.id ?? (await send('vehicle', 'POST', '/vehicles', { name, plate, fuelType, initialKm, tankCapacityLiters, monthlyBudget })).vehicle.id;
   const counts = { imported: 0, duplicates: 0, rejected: b.invalid };
 
   const mine = (rows: Row[]) => rows.filter((r) => r.vehicle_id === vehicleId);

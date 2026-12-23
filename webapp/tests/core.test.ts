@@ -162,3 +162,40 @@ test('sayaç tamburu doğru rakamda başlar ve biter', () => {
     }
   }
 });
+
+/** Elle hesaplanmış örnekler: telefon testleriyle aynı dosya (`v19_calculations_test.dart`). */
+describe('hesaplar telefondakiyle aynı', () => {
+  const cases = JSON.parse(readFileSync('../specs/cases/calculation_cases.json', 'utf8')) as any[];
+  const near = (got: number | null, want: number | null | undefined) => (want == null ? expect(got).toBeNull() : expect(got).toBeCloseTo(want, 2));
+  test.each(cases.map((c) => [c.name, c]))('%s', (_name, c) => {
+    const row = (f: any, i: number) => ({
+      id: `f${i}`, vehicle_id: 'v1', owner_id: 'u1', odometer_km: f.km, liters: f.l, price_per_liter: f.tl / f.l, total_cost: f.tl, is_full_tank: f.partial ? 0 : 1, is_reserve_light: f.light ? 1 : 0,
+      driving_condition: f.road ?? 'mixed', fuel_sub_type: f.fuel ?? null, recorded_at: `${f.day}T09:00:00`, created_at: `${f.day}T09:00:00`,
+    });
+    const mine = c.fills.map(row);
+    const spent = (c.expenses ?? []).map((e: any, i: number) => ({ id: `e${i}`, vehicle_id: 'v1', owner_id: 'u1', category: 'repair', title: 'x', amount: e.tl, recorded_at: `${e.day}T00:00:00`, created_at: `${e.day}T00:00:00` }));
+    const { summary: s, analyzed } = core<any>('view', { vehicle, entries: mine, expenses: spent, reminders: [] });
+    c.expect.rows.forEach((want: number | null, i: number) => near(analyzed[i].consumption, want));
+    near(s.consumption, c.expect.average);
+    near(s.costPerKm, c.expect.fuelPerKm);
+    near(s.ownershipPerKm, c.expect.totalPerKm);
+    near(s.cityConsumption, c.expect.city);
+    expect(s.distanceKm).toBe(c.expect.km);
+    expect(s.estimated).toBe(c.expect.estimated ?? false);
+    const [f] = core<any[]>('fleet', { vehicles: [{ vehicle, entries: mine, expenses: spent, reminders: [] }] });
+    expect([f.consumption, f.distanceKm]).toEqual([s.consumption, s.distanceKm]);
+  });
+});
+
+test('bütçe ve yıl özeti', () => {
+  const at = new Date().toISOString();
+  const v = { ...vehicle, monthly_budget: 1000 };
+  const spend = (amount: number) => [{ id: 'g', vehicle_id: 'v1', owner_id: 'u1', category: 'tire', title: 'Lastik', amount, recorded_at: at, created_at: at }];
+  expect(core<any>('view', { vehicle: v, entries: [], expenses: spend(700), reminders: [] }).budget).toMatchObject({ level: 'calm', headline: '300,00 ₺ kaldı' });
+  const after = (n: number) => core<string | null>('budgetWarning', { vehicle: v, before: { entries: [], expenses: spend(700) }, after: { entries: [], expenses: spend(n) } });
+  expect(after(750)).toBeNull();
+  expect(after(1200)).toBe('Aylık bütçe aşıldı: 200,00 ₺ fazla.');
+  const y = core<any>('year', { vehicle, entries, expenses: [], year: 2026 });
+  expect(y).toMatchObject({ year: 2026, distanceKm: 500, totalCost: 3150 });
+  expect(JSON.stringify(y)).not.toContain('34ABC');
+});

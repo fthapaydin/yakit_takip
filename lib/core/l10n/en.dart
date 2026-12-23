@@ -1,6 +1,31 @@
 /// Türkçe metin -> İngilizce karşılığı. Yeni metin eklenince buraya da eklenir;
 /// `test/core/l10n_test.dart` eksikleri yakalar.
 const Map<String, String> kEnglish = <String, String>{
+  '6 haneyi yazın.': 'Enter the 6 digits.',
+  'Alınan yakıt': 'Fuel bought',
+  'Aylık bütçe': 'Monthly budget',
+  'Aylık bütçe (isteğe bağlı)': 'Monthly budget (optional)',
+  'Doğrula': 'Verify',
+  'E-postanızı doğrulayın': 'Verify your email',
+  'Görsel al': 'Get image',
+  'Görsel hazırlanamadı.': 'The image could not be created.',
+  'Görsel indirildi.': 'Image downloaded.',
+  'Kod': 'Code',
+  'Kodu yeniden gönder': 'Send the code again',
+  'Yaklaşık, tam dolum yok': 'Approximate, no full tank yet',
+  'Yeni kod gönderildi.': 'A new code was sent.',
+  'Yıl özeti': 'Year in review',
+  'harcandı': 'spent',
+  '{0} adresine 6 haneli bir kod gönderdik. {1} dakika geçerli.':
+      'We sent a 6-digit code to {0}. It is valid for {1} minutes.',
+  '{0} gideri': '{0} costs',
+  '{0} harcandı': '{0} spent',
+  '{0} yılında, {1}': 'in {0}, {1}',
+  '{0} üzerinden': 'of {0}',
+  'Ay bitmeden ne kadar kaldığını özette görürsünüz.':
+      'The overview shows how much is left this month.',
+  'Yolunuz, gideriniz ve en pahalı ayınız paylaşılabilir tek kartta.':
+      'Your distance, costs and most expensive month on one shareable card.',
   '{0} aşıldı': '{0} over',
   'Aylık bütçe aşıldı: {0} fazla.': 'Monthly budget exceeded by {0}.',
   'Aylık bütçenin %{0} kadarı harcandı, {1} kaldı.':

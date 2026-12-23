@@ -53,7 +53,7 @@ export const parseDecimal = (raw: string): number | null => bridge().parse('deci
 
 export interface Vehicle {
   id: string; owner_id: string; name: string; plate: string; fuel_type: string;
-  initial_km: number; tank_capacity_liters: number | null; created_at: string;
+  initial_km: number; tank_capacity_liters: number | null; monthly_budget?: number | null; created_at: string;
 }
 export interface Driver { id: string; full_name: string; phone: string | null; note: string | null }
 export interface Anomaly { title: string; detail: string; critical: boolean }
@@ -77,7 +77,7 @@ export interface Reminder {
 export interface CostShare { category: string | null; label: string; amount: number; share: number }
 export interface Summary {
   entries: number; distanceKm: number; liters: number; fuelCost: number; expenseCost: number;
-  uttsCost: number; uttsVat: number; consumption: number | null; cityConsumption: number | null;
+  uttsCost: number; uttsVat: number; consumption: number | null; estimated: boolean; cityConsumption: number | null;
   highwayConsumption: number | null; costPerKm: number | null; ownershipPerKm: number | null;
 }
 export interface VehicleView {
@@ -85,6 +85,8 @@ export interface VehicleView {
   months: { date: string; fuel: number; expense: number }[];
   trend: { label: string; km: number; value: number }[];
   prices: { label: string; value: number }[];
+  budget: { amount: number; ratio: number; level: 'calm' | 'near' | 'over'; headline: string } | null;
+  years: number[];
   pace: { current: number; previous: number } | null;
   shares: CostShare[];
   rangeKm: number | null;

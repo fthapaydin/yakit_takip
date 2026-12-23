@@ -26,7 +26,10 @@ const shots = process.env.SHOTS;
 if (shots) mkdirSync(shots, { recursive: true });
 
 const db = openDatabase(':memory:');
-const server = createApiServer({ db, jwtSecret: 't'.repeat(48), webRoot: join(web, 'dist') });
+/** Yeni hesap bölümünde e-posta doğrulaması açıktır; posta yerine kod buraya düşer. */
+const mails = [];
+const sendCode = process.env.PART === 'yeni' ? async (email, code, language) => { mails.push({ email, code, language }); } : undefined;
+const server = createApiServer({ db, jwtSecret: 't'.repeat(48), webRoot: join(web, 'dist'), sendCode });
 await new Promise((done) => server.listen(0, '127.0.0.1', done));
 const base = `http://127.0.0.1:${server.address().port}`;
 
@@ -225,6 +228,17 @@ const main = async () => {
     assert.equal(count('users'), 0);
     await a.fill('Şifre', PASSWORD); await a.fill('Şifre (tekrar)', PASSWORD);
     await a.click('Hesap oluştur');
+    await a.sees('deneme@ornek.com adresine 6 haneli');
+    await a.shot('dogrulama');
+    assert.deepEqual([count('users'), mails.length, mails[0].email, mails[0].language], [0, 1, 'deneme@ornek.com', 'tr'], 'kod girilene kadar hesap yok');
+    await a.click('Doğrula');
+    await a.sees('6 haneyi yazın.');
+    await a.fill('Kod', mails[0].code === '000000' ? '111111' : '000000'); await a.click('Doğrula');
+    await a.sees('Kod hatalı.');
+    assert.equal(count('users'), 0);
+    await a.click('Kodu yeniden gönder');
+    await a.sees('bir dakika bekleyin');
+    await a.fill('Kod', mails[0].code); await a.click('Doğrula');
     await a.sees('Kurtarma anahtarı');
     await a.click('Yazdım');
     assert.equal(await a.run('document.cookie'), '', 'oturum çerezi betikten okunamaz');
@@ -239,7 +253,7 @@ const main = async () => {
     await a.click('Kaydet');
     await a.sees('Depo kapasitesi 5 ile 1.500 L');
     assert.equal(count('vehicles'), 0);
-    await a.fill('Depo', '50');
+    await a.fill('Depo', '50'); await a.fill('Aylık bütçe', '2000');
     await a.run(`(() => { const b = $t.button('Kaydet'); b.click(); b.click(); b.form.requestSubmit(); })()`);
     await a.closed();
     await a.sees('<img src=x');
@@ -252,6 +266,8 @@ const main = async () => {
     await addFuel('40500');
     await a.closed();
     await a.sees('40.500');
+    await a.sees('Aylık bütçenin %90 kadarı harcandı');
+    await a.sees('200,00 ₺ kaldı');
     await addFuel('40100');
     await sleep(200);
     assert.equal(count('fuel_entries'), 1);
@@ -406,6 +422,17 @@ const filled = async () => {
     await a.sees('3 araç');
     await a.shot('dolu-filo-1280'); await a.size(375); await a.shot('dolu-filo-375'); await a.size(1440);
   });
+  await step('yıl özeti görseli: 1080×1350, plaka yok', async () => {
+    await a.route('rapor');
+    await a.run(`(() => { const make = URL.createObjectURL; URL.createObjectURL = (b) => { window.lastFile = b; return make.call(URL, b); }; })()`);
+    await a.click('Görsel al');
+    await a.sees('Görsel indirildi.');
+    assert.deepEqual(await a.run(`createImageBitmap(window.lastFile).then((b) => [b.width, b.height])`), [1080, 1350]);
+    assert.ok(!(await a.run(`document.querySelector('.year-top').parentElement.innerText`)).includes('34 ABC'));
+    if (shots) writeFileSync(join(shots, 'yil-gorseli.png'), Buffer.from(await a.run(`new Promise((done) => { const r = new FileReader(); r.onload = () => done(r.result.split(',')[1]); r.readAsDataURL(window.lastFile); })`), 'base64'));
+    await a.route('');
+  });
+
 
   await step('dolum eklenince özetteki sayaç yeni kilometreye döner', async () => {
     await a.click('Araç seç'); await a.run(`[...document.querySelectorAll('dialog .line')].find((b) => b.textContent.includes('35 EGE 90')).click()`);

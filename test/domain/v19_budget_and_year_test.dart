@@ -145,7 +145,6 @@ void main() {
           year: year,
         );
     expect(of(2025)!.distanceKm, 0);
-    expect(of(2025)!.costPerKm, isNull);
     expect(of(2024)!.fills, 0);
     expect(of(2024)!.lines.length, 2);
     expect(of(2023), isNull);

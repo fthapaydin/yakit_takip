@@ -77,6 +77,10 @@ small { display: block; font-weight: 400; font-size: 13px; color: var(--sub); }
 .fill-line.expense .on { fill: var(--chart-expense); } .fill-line.calm .on { fill: var(--accent); } .fill-line.warning .on { fill: var(--warning); } .fill-line.danger .on { fill: var(--danger); }
 .split { display: flex; align-items: center; justify-content: space-between; gap: 12px; } .split + .split { margin-top: 7px; } .split small { flex: none; white-space: nowrap; }
 .split b { font-weight: 600; } .split .status { flex: none; white-space: nowrap; } .split > .row { flex: 1; flex-wrap: wrap; gap: 4px 10px; min-width: 0; } .split.top-line { align-items: flex-start; flex-wrap: wrap; gap: 0 12px; } .split.top-line > b:first-child { flex: 1 1 8.5em; }
+.budget { padding: 14px var(--inset) 18px; } .budget .split { margin-bottom: 10px; flex-wrap: wrap; } .budget b { font-size: 20px; }
+.year-pick { padding: 12px var(--inset) 0; }
+.year-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 16px var(--inset) 12px; }
+.year-top b { font-size: 26px; letter-spacing: -.02em; } .year-top button { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; }
 .fleet-row .fill-line { margin: 10px 0 6px; }
 .primary:has(.icon), .on-petrol:has(.icon) { display: inline-flex; align-items: center; justify-content: center; gap: 9px; }
 @keyframes stretch { from { transform: scaleX(0); } }

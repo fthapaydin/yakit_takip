@@ -4,6 +4,7 @@ import { core, fmt, parseDecimal, parseInteger, tr, UserError } from './core';
 import { download, downloadPdf } from './photo';
 import { useStore } from './store';
 import { fileStem, importCsv, readTextFile, restoreBackup } from './transfer';
+import { YearCard } from './year';
 import { Board, Dial, Dialog, Empty, Field, Form, Icon, Line, NumberField, Section, Select, Switch, Tabs } from './ui';
 
 export function Reports() {
@@ -30,6 +31,7 @@ function Charts() {
   return (
     <Board
       left={<>
+        <YearCard />
         <Section order={1} title={tr('Aylık gider')}><MonthChart months={months} /></Section>
         {prices.length > 1 && <Section order={3} title={tr('Ödenen birim fiyat')}><LineChart name={tr('Ödenen birim fiyat')} tone="expense" points={prices} format={perUnit} average={paid} /></Section>}
         {stations.length > 0 && <Section order={5} title={tr('İstasyonlar')}>{stations.map((x) => <Line icon="pin" key={x.name} label={x.name} note={tr('{0} dolum, ort. {1}', [x.fills, perUnit(x.unitPrice)])} value={x.consumption === null ? null : per100(x.consumption)} />)}</Section>}
@@ -47,21 +49,10 @@ type Mode = 'trip' | 'range' | 'fill' | 'hike' | 'job';
 const NAMES = ['cons', 'price', 'tank', 'distance', 'budget', 'hike', 'start', 'end', 'extra', 'revenue'] as const;
 type Name = (typeof NAMES)[number];
 
-export function calculate(mode: Mode, d: Record<Name, number>, passengers: number, percent: number, unit: string): [string, string] | null {
-  const missing = d.tank * (100 - percent) / 100;
-  const qty = (v: number) => fmt.volume(v, unit);
-  if (mode === 'trip') {
-    const l = d.distance * d.cons / 100, cost = l * d.price;
-    if (cost <= 0) return null;
-    return [fmt.money(cost), passengers > 1 ? tr('{0}, kişi başı {1}', [qty(l), fmt.money(cost / passengers)]) : qty(l)];
-  }
-  if (mode === 'range') return d.cons > 0 && d.price > 0 && d.budget > 0 ? [fmt.km(Math.round(d.budget / d.price / d.cons * 100)), qty(d.budget / d.price)] : null;
-  if (mode === 'fill') return missing > 0 && d.price > 0 ? [fmt.money(missing * d.price), qty(missing)] : null;
-  if (mode === 'hike') return missing > 0 && d.hike > 0 ? [fmt.money(missing * d.hike), tr('Zamdan önce {0} alırsanız', [qty(missing)])] : null;
-  const km = d.end - d.start;
-  if (km <= 0 || d.cons <= 0 || d.price <= 0) return null;
-  const fuel = km * d.cons / 100 * d.price;
-  return [fmt.money(d.revenue - fuel - d.extra), tr('{0}, yakıt {1}', [fmt.km(km), fmt.money(fuel)])];
+/** Formüller telefonla ortaktır (`trip_calculator.dart`). */
+export function calculate(mode: Mode, values: Record<Name, number>, passengers: number, percent: number, unit: string): [string, string] | null {
+  const r = core<[string, string] | null>('trip', { ...values, mode, passengers, percent, unit });
+  return r && [r[0].replaceAll(' ', '\u00a0'), r[1]];
 }
 
 function Calculator() {

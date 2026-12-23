@@ -12,6 +12,14 @@ List<AppRelease> get appReleases => <AppRelease>[
     date: DateTime(2026, 12, 23),
     changes: <(String, String)>[
       (
+        tr('Aylık bütçe'),
+        tr('Ay bitmeden ne kadar kaldığını özette görürsünüz.'),
+      ),
+      (
+        tr('Yıl özeti'),
+        tr('Yolunuz, gideriniz ve en pahalı ayınız paylaşılabilir tek kartta.'),
+      ),
+      (
         tr('Yenilenen ekranlar'),
         tr(
           'Özette yaklaşan işler ve bu ayın gideri, raporda gider dağılımı var.',

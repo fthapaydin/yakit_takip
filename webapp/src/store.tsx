@@ -27,12 +27,16 @@ export function deviceLanguage(): Language {
   return navigator.language.toLowerCase().startsWith('tr') ? 'tr' : 'en';
 }
 
+export interface Ticket { ticket: string; email: string; minutes: number }
+
 interface Store {
   ready: boolean; user: User | null; recoveryKey: string | null; dismissRecoveryKey(): void;
   signIn(email: string, password: string): Promise<void>;
-  signUp(fullName: string, email: string, password: string): Promise<void>;
+  /** Sunucu e-posta doğruluyorsa kod beklenir ve bilet döner. */
+  signUp(fullName: string, email: string, password: string): Promise<Ticket | null>;
+  verifyEmail(ticket: string, code: string): Promise<void>;
   signOut(): Promise<void>; forgetSession(): void;
-  data: FleetData | null; error: string | null; refresh(select?: string): Promise<void>;
+  data: FleetData | null; error: string | null; refresh(select?: string, watchBudget?: boolean): Promise<void>;
   vehicles: Vehicle[]; drivers: Driver[]; vehicle: Vehicle | null; view: VehicleView | null; unit: string;
   fleet: FleetRow[]; fleetMode: boolean; setFleetMode(on: boolean): void; select(id: string): void;
   rowsOf(vehicleId: string): Omit<FleetData, 'vehicles' | 'drivers'>;
@@ -77,17 +81,26 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setUser(next);
   }, []);
 
-  const refresh = useCallback(async (select?: string) => {
+  const latest = useRef<FleetData | null>(null);
+  useEffect(() => { latest.current = data; }, [data]);
+  const refresh = useCallback(async (select?: string, watchBudget = false) => {
     const mine = ++generation.current;
     try {
       const next = await loadFleet();
       if (mine !== generation.current) return;
+      const before = latest.current;
       setData(next); setError(null);
       if (select) setSelected(select);
+      const v = watchBudget && before && next.vehicles.find((x) => x.id === select);
+      if (v) {
+        const of = (d: FleetData) => ({ entries: d.entries.filter((e) => e.vehicle_id === v.id), expenses: d.expenses.filter((e) => e.vehicle_id === v.id) });
+        const warning = core<string | null>('budgetWarning', { vehicle: v, before: of(before), after: of(next) });
+        if (warning) toast(warning);
+      }
     } catch (e) {
       if (mine === generation.current) setError(e instanceof UserError ? e.message : tr('Veriler yüklenirken bir sorun oluştu.'));
     }
-  }, []);
+  }, [toast]);
 
   useEffect(() => {
     session.onExpired = forgetSession;
@@ -160,7 +173,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     ready, user, recoveryKey, dismissRecoveryKey: () => setRecoveryKey(null), forgetSession,
     signIn: async (email, password) => { enter((await api('POST', '/auth/login', { email, password })).user as User); },
     signUp: async (fullName, email, password) => {
-      const r = await api('POST', '/auth/register', { fullName, email, password });
+      const r = await api('POST', '/auth/register', { fullName, email, password, language });
+      if (r.verificationRequired) return r as Ticket;
+      setRecoveryKey(r.recoveryKey); enter(r.user as User);
+      return null;
+    },
+    verifyEmail: async (ticket, code) => {
+      const r = await api('POST', '/auth/verify-email', { ticket, code });
       setRecoveryKey(r.recoveryKey); enter(r.user as User);
     },
     signOut: async () => { await api('POST', '/auth/logout', {}); forgetSession(); },
