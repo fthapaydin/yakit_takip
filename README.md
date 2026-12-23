@@ -70,7 +70,7 @@ npm run build                       # Dart kuralları + React -> webapp/dist
 npm test                            # kurallar + web istemcisi gerçek sunucuya karşı
 npm run test:rules                  # telefonun kural testleri, JavaScript'e derlenmiş
 npm run demo                        # örnek hesapla dolu site, http://localhost:4320 (kayıtlar bellekte)
-npm run demo:build                  # aynı örnek siteyi Vercel paketi yapar, sonra: npx vercel deploy --prebuilt --prod
+npm run demo:build                  # aynı örnek siteyi Vercel paketi yapar, sonra: npx vercel deploy --prebuilt --prod --yes --project kontak-demo
 npm run test:browser                # derlenmiş site, görünmez Chrome/Edge ile baştan sona
 cd ../backend
 WEB_ROOT=../webapp/dist npm start   # http://localhost:4000

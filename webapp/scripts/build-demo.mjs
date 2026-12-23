@@ -54,4 +54,4 @@ json(join(out, 'config.json'), {
     { handle: 'filesystem' },
   ],
 });
-console.log(`Hazır: ${out}\nYüklemek için: npx vercel deploy --prebuilt --prod`);
+console.log(`Hazır: ${out}\nYüklemek için: npx vercel deploy --prebuilt --prod --yes --project kontak-demo`);

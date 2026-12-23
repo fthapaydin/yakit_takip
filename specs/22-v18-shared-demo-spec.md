@@ -19,7 +19,7 @@ Gerçek kullanıcılar için uygun değildir. Onun için diski kalıcı bir sunu
 cd webapp
 npm run build
 npm run demo:build
-npx vercel deploy --prebuilt --prod
+npx vercel deploy --prebuilt --prod --yes --project kontak-demo
 ```
 
 ## 3. Deneme
