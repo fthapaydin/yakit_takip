@@ -6,64 +6,50 @@
 Yakıt ve Gider Takibi: Kontak
 ```
 
-## Kısa açıklama (69/80)
+## Kısa açıklama (74/80)
 
 ```text
-Aracın sana kaça mal oluyor? Dolumu gir, tüketimini ve masrafını gör.
+Aracınızın yakıt, bakım ve diğer giderlerini kaydedin, tüketimini izleyin.
 ```
 
-## Uzun açıklama (1757/4000)
+## Uzun açıklama (1954/4000)
 
 ```text
-Depoyu doldurdun, fişi cebine koydun. Peki bu ay arabaya toplam ne harcadın? Kilometresi kaça geliyor? Kontak bunların cevabını senin yerine hesaplar.
+Kontak, aracınızın yakıt alımlarını, bakımlarını ve diğer giderlerini kaydedebileceğiniz bir takip uygulamasıdır. Girdiğiniz kayıtlara göre ortalama tüketimi, kilometre başına maliyeti ve aylık harcamanızı hesaplar.
 
-Yakıt fişinin fotoğrafını çek; litre, birim fiyat ve tutar forma yazılsın. Sen değerlere bir göz at ve kaydet, gerisini uygulama halleder.
+Yakıt takibi
+Yakıt alımlarınızı elle girebilir veya fişin fotoğrafını çekebilirsiniz. Fişteki miktar, birim fiyat ve tutar forma aktarılır; kaydetmeden önce bu değerleri kontrol etmenizi öneririz. Tüketim, iki dolu depo arasındaki yakıta göre hesaplanır ve aradaki kısmi alımlar hesaba katılır. Benzinli, dizel, LPG'li, hibrit ve elektrikli araçlar desteklenir. LPG'li araçlarda her iki yakıtın tüketimi ayrı hesaplanır.
 
-ARACIN NE YAKIYOR, BİL
-• Dolu depodan dolu depoya, 100 kilometrede kaç litre yaktığını gör.
-• Arada yaptığın kısmi alımlar da hesaba katılır.
-• Benzin, dizel, LPG, hibrit ve elektrikli araçlarda çalışır. LPG'li araçta iki yakıtı ayrı ayrı izler.
+Giderler ve bütçe
+Bakım, lastik, sigorta, vergi, HGS ve otopark gibi giderlerinizi yakıt kayıtlarınızla birlikte tutabilirsiniz. Aylık bütçe belirleyerek harcamanızı ay içinde izleyebilirsiniz.
 
-PARAN NEREYE GİDİYOR, GÖR
-• Bakım, lastik, sigorta, vergi, HGS ve otopark yakıtla aynı yerde toplanır.
-• Kilometre başına maliyetini ve aylık harcamanı takip et.
-• Aylık bütçe koy, ay bitmeden ne kadar kaldığını bil.
-• Yıl sonunda yolun, giderin ve ortalaman tek kartta. İstersen arkadaşlarınla paylaş.
+Hatırlatıcılar
+Muayene, sigorta, yağ bakımı ve lastik değişimi için tarihe veya kilometreye göre hatırlatıcı oluşturabilirsiniz.
 
-MUAYENEYİ, SİGORTAYI UNUTMA
-• Muayene, sigorta, yağ bakımı ve lastik için hatırlatıcı kur.
-• Tarihe göre de kilometreye göre de çalışır.
+Raporlar
+Aylık giderlerinizi grafik üzerinde inceleyebilir, yıl özetinizi görüntüleyebilirsiniz. Kayıtlarınızı PDF raporu veya Excel'de açılabilen bir tablo olarak paylaşabilirsiniz.
 
-EVDEKİ VE İŞTEKİ BÜTÜN ARAÇLAR
-• Aile arabası, ikinci araç veya şirket araçları: hepsinin toplamı tek ekranda.
-• Dolumu hangi sürücünün yaptığını kaydet.
-• Muhasebeye PDF rapor ver veya tabloyu Excel'de aç.
-• Aracını satarken alıcıya kilometre geçmişini göster.
+Birden fazla araç
+Kişisel araçlarınızı veya şirket araçlarınızı aynı uygulamada takip edebilir, toplam giderlerini tek ekranda görebilirsiniz. Yakıt alımlarına sürücü bilgisi ekleyebilirsiniz.
 
-KAYITLARIN TELEFONUNDA KALIR
-• İnternet olmadan çalışır, kayıtların sunucuya gönderilmez.
-• Fişteki kart numarası gibi satırlar kayıttan önce otomatik karartılır.
-• Telefon değiştirirken yedek dosyanı yanında götür.
-• Başka bir uygulamadaki kayıtlarını CSV dosyasıyla içeri al.
-• Reklam yok.
+Gizlilik ve yedekleme
+Kayıtlarınız telefonunuzda saklanır ve bir sunucuya gönderilmez. Uygulama internet bağlantısı olmadan da çalışır. Fiş fotoğraflarındaki kart numarası gibi bilgiler kayıttan önce otomatik olarak karartılır. Yedek dosyası oluşturarak kayıtlarınızı yeni telefonunuza taşıyabilir, başka uygulamalardaki kayıtlarınızı CSV dosyasıyla içe aktarabilirsiniz.
 
-Türkçe ve İngilizce kullanabilir, açık veya koyu görünümü seçebilirsin.
+Uygulamada reklam bulunmaz. Türkçe ve İngilizce dilleri ile açık ve koyu görünüm desteklenir.
 
-Soruların ve önerilerin için: fatalsoft.inc@gmail.com
+Soru ve önerileriniz için: fatalsoft.inc@gmail.com
 
 Kontak bağımsız bir uygulamadır. TÜVTÜRK veya herhangi bir kamu kurumuyla bağlantısı yoktur.
 ```
 
-## Sürüm notu (442/500)
+## Sürüm notu (431/500)
 
 ```text
-Kontak'ın ilk sürümü yayında.
+Kontak'ın ilk sürümü yayınlandı.
 
-Yakıt fişinin fotoğrafını çek; litre, birim fiyat ve tutar forma yazılsın. Kontak, dolumlarına bakarak aracının 100 kilometrede ne kadar yaktığını ve kilometresinin kaça geldiğini hesaplar.
+Bu sürümde yakıt alımlarınızı ve araç giderlerinizi kaydedebilir, fiş fotoğrafından bilgileri forma aktarabilir, ortalama tüketiminizi ve kilometre başına maliyetinizi görebilirsiniz. Muayene ve bakım tarihleri için hatırlatıcı oluşturabilir, aylık bütçe belirleyebilir ve kayıtlarınızı PDF raporu olarak paylaşabilirsiniz.
 
-Bakım, sigorta ve vergi gibi giderlerini de ekleyebilir, aylık bütçe koyabilirsin. Muayene ve bakım günü yaklaşınca uygulama sana hatırlatır.
-
-Kayıtların telefonunda kalır. Önerilerini bekliyoruz: fatalsoft.inc@gmail.com
+Görüş ve önerilerinizi fatalsoft.inc@gmail.com adresine iletebilirsiniz.
 ```
 
 ## Görsellerin alternatif metni
