@@ -1,6 +1,9 @@
 import crypto from 'node:crypto';
-import { createApiServer } from './app.ts';
+import path from 'node:path';
+import { CODE_MINUTES, createApiServer } from './app.ts';
+import { scheduleBackups } from './backup.ts';
 import { openDatabase } from './db.ts';
+import { mailConfigFromEnv, sendMail, verificationMail } from './mailer.ts';
 
 const isProduction = process.env.NODE_ENV === 'production';
 const port = Number(process.env.PORT ?? 4000);
@@ -24,7 +27,26 @@ function resolveJwtSecret(): string {
 }
 
 const db = openDatabase(dbPath);
-const server = createApiServer({ db, jwtSecret: resolveJwtSecret() });
+const mail = mailConfigFromEnv(process.env);
+if (!mail) console.warn('[uyarı] SMTP_* ayarları yok: hesaplar e-posta doğrulaması olmadan açılır.');
+const server = createApiServer({
+  db,
+  jwtSecret: resolveJwtSecret(),
+  sendCode: mail
+    ? async (email, code, language) => {
+        const { subject, text } = verificationMail(code, CODE_MINUTES, language);
+        await sendMail(mail, email, subject, text);
+      }
+    : undefined,
+});
+
+const keep = Number(process.env.BACKUP_KEEP ?? 14);
+if (!Number.isInteger(keep) || keep < 0 || keep > 3650) throw new Error('BACKUP_KEEP 0 ile 3650 arasında olmalıdır.');
+if (keep > 0) {
+  scheduleBackups({ db, dir: process.env.BACKUP_DIR?.trim() || path.join(path.dirname(dbPath), 'yedek'), keep });
+} else {
+  console.warn('[uyarı] BACKUP_KEEP=0: otomatik yedek kapalı.');
+}
 
 server.listen(port, () => {
   console.log(`Yakıt Takip Güvenli API çalışıyor: http://localhost:${port}/api/v1/health`);

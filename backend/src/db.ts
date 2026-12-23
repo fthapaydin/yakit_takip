@@ -164,6 +164,24 @@ export function openDatabase(dbFilePath: string): DatabaseSync {
     );
     CREATE INDEX IF NOT EXISTS idx_vehicle_expenses_owner_image ON vehicle_expenses(owner_id, image_bytes);
   `);
+  // V19 göçü: aylık bütçe ve e-posta doğrulaması bekleyen kayıtlar
+  const vehicleColumns = db.prepare('PRAGMA table_info(vehicles)').all() as Array<{ name: string }>;
+  if (!vehicleColumns.some((c) => c.name === 'monthly_budget')) {
+    db.exec('ALTER TABLE vehicles ADD COLUMN monthly_budget REAL;');
+  }
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS pending_registrations (
+      ticket_hash TEXT PRIMARY KEY,
+      email TEXT NOT NULL,
+      full_name TEXT NOT NULL,
+      password_hash TEXT NOT NULL,
+      code_hash TEXT NOT NULL,
+      attempts INTEGER NOT NULL DEFAULT 0,
+      sent_at INTEGER NOT NULL,
+      expires_at INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_pending_registrations_email ON pending_registrations(email);
+  `);
   db.exec(`
     CREATE INDEX IF NOT EXISTS idx_fuel_entries_owner_image ON fuel_entries(owner_id, image_bytes);
     CREATE INDEX IF NOT EXISTS idx_revoked_tokens_expiry ON revoked_tokens(expires_at);

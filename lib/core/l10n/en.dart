@@ -771,6 +771,19 @@ const Map<String, String> kEnglish = <String, String>{
 
 /// Sunucunun döndürdüğü hata metinleri.
 const Map<String, String> kEnglishServer = <String, String>{
+  'Aylık bütçe 1,00 ₺ ile 10.000.000,00 ₺ arasında olmalıdır.':
+      'The monthly budget must be between ₺1.00 and ₺10,000,000.00.',
+  'Çok fazla kod istendi. Lütfen bir saat sonra tekrar deneyiniz.':
+      'Too many codes requested. Please try again in an hour.',
+  'Doğrulama e-postası gönderilemedi. Biraz sonra tekrar deneyin.':
+      'The verification email could not be sent. Try again shortly.',
+  'Kodun süresi doldu. Yeniden kayıt olun.':
+      'The code has expired. Please sign up again.',
+  'Yeni kod için bir dakika bekleyin.': 'Wait a minute for a new code.',
+  'Çok fazla hatalı kod girildi. Yeni kod isteyin.':
+      'Too many wrong codes. Request a new code.',
+  'Kod hatalı. E-postanızdaki 6 haneyi yazın.':
+      'Wrong code. Enter the 6 digits from your email.',
   'Örnek hesapta bu işlem kapalı.': 'This is turned off in the demo account.',
   'Şoför adı 2 ile 80 karakter arasında olmalıdır.':
       'The driver name must be 2 to 80 characters.',

@@ -37,7 +37,14 @@ export interface ApiServerOptions {
   appVersions?: AppVersions;
   /** Derlenmiş web uygulamasının klasörü (`webapp/dist`); verilmezse yalnızca API sunulur. */
   webRoot?: string;
+  /** Doğrulama kodunu e-postayla gönderir; verilmezse hesap doğrulamasız açılır. */
+  sendCode?: (email: string, code: string, language: 'tr' | 'en') => Promise<void>;
 }
+
+/** Kayıt kodunun ömrü ve deneme hakkı (spec 23 §1). */
+export const CODE_MINUTES = 15;
+const CODE_ATTEMPTS = 5;
+const RESEND_WAIT_MS = 60_000;
 
 export interface AppVersions {
   latest: string | null;
@@ -147,6 +154,8 @@ interface VehicleInput {
   fuelType: string;
   initialKm: number;
   tankCapacity: number | null;
+  /** undefined: istemci bütçeyi bilmiyor, kayıtlı değer korunur. */
+  monthlyBudget: number | null | undefined;
 }
 
 function validateVehicle(body: Record<string, unknown>): VehicleInput {
@@ -166,7 +175,11 @@ function validateVehicle(body: Record<string, unknown>): VehicleInput {
   if (tankCapacity != null && (!Number.isFinite(tankCapacity) || tankCapacity < 5 || tankCapacity > 1500)) {
     throw new HttpError(400, 'Depo kapasitesi 5 ile 1.500 L arasında olmalıdır.');
   }
-  return { name, plate, fuelType, initialKm, tankCapacity };
+  const monthlyBudget = body.monthlyBudget == null ? (body.monthlyBudget as null | undefined) : num(body.monthlyBudget);
+  if (monthlyBudget != null && (!Number.isFinite(monthlyBudget) || monthlyBudget < 1 || monthlyBudget > 10_000_000)) {
+    throw new HttpError(400, 'Aylık bütçe 1,00 ₺ ile 10.000.000,00 ₺ arasında olmalıdır.');
+  }
+  return { name, plate, fuelType, initialKm, tankCapacity, monthlyBudget };
 }
 
 interface ExpenseInput {
@@ -339,16 +352,18 @@ export function createApiServer(options: ApiServerOptions): http.Server {
 
   const pageBuckets = new Map<string, RateWindow>();
   const generalBuckets = new Map<string, RateWindow>();
+  const mailBuckets = new Map<string, RateWindow>();
   const authGuard = new AuthGuard();
 
   // Süresi dolmuş limit pencerelerini ve iptal edilmiş jetonları periyodik temizle
   const janitor = setInterval(() => {
     const now = Date.now();
-    for (const buckets of [generalBuckets, pageBuckets]) {
+    for (const buckets of [generalBuckets, pageBuckets, mailBuckets]) {
       for (const [k, v] of buckets) if (v.resetAt <= now) buckets.delete(k);
     }
     authGuard.sweep(now);
     db.prepare('DELETE FROM revoked_tokens WHERE expires_at < ?').run(Math.floor(now / 1000));
+    db.prepare('DELETE FROM pending_registrations WHERE expires_at < ?').run(now);
   }, 5 * 60_000);
   janitor.unref();
 
@@ -611,6 +626,53 @@ export function createApiServer(options: ApiServerOptions): http.Server {
     sendJson(res, 200, { deleted: true });
   }
 
+  const keyed = (value: string): string => crypto.createHmac('sha256', jwtSecret).update(`kayit:${value}`).digest('base64url');
+
+  /** Bir adrese saatte 5, bir ağdan saatte 20 ileti: başkasının kutusu doldurulamaz. */
+  function assertMailAllowed(ip: string, email: string): void {
+    if (!hit(mailBuckets, `ip:${ip}`, 20, 3_600_000) || !hit(mailBuckets, `to:${email}`, 5, 3_600_000)) {
+      throw new HttpError(429, 'Çok fazla kod istendi. Lütfen bir saat sonra tekrar deneyiniz.');
+    }
+  }
+
+  async function mailCode(email: string, code: string, language: unknown): Promise<void> {
+    try {
+      await options.sendCode!(email, code, language === 'en' ? 'en' : 'tr');
+    } catch (err) {
+      console.error('[e-posta] kod gönderilemedi:', err instanceof Error ? err.message : err);
+      throw new HttpError(502, 'Doğrulama e-postası gönderilemedi. Biraz sonra tekrar deneyin.');
+    }
+  }
+
+  const newCode = (): string => String(crypto.randomInt(0, 1_000_000)).padStart(6, '0');
+  const ACCOUNT_EXISTS = 'Bu e-posta adresi ile kayıtlı bir hesap zaten mevcut.';
+
+  /** Hesabı açar ve oturum verir. Kurtarma anahtarı yalnızca bu yanıtta görünür. */
+  async function openAccount(
+    req: http.IncomingMessage,
+    res: http.ServerResponse,
+    ip: string,
+    account: { fullName: string; email: string; passwordHash: string },
+  ): Promise<void> {
+    const { fullName, email, passwordHash } = account;
+    const id = crypto.randomUUID();
+    const recoveryKey = generateRecoveryKey();
+    const recoveryHash = await hashSecret(normalizeRecoveryKey(recoveryKey));
+    const createdAt = new Date().toISOString();
+    // INSERT OR IGNORE: eşzamanlı aynı e-posta kaydında ham UNIQUE hatası sızmaz
+    const result = db
+      .prepare(
+        `INSERT OR IGNORE INTO users (id, full_name, email, password_hash, recovery_hash, created_at)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+      )
+      .run(id, fullName, email, passwordHash, recoveryHash, createdAt);
+    if (Number(result.changes) === 0) throw new HttpError(409, ACCOUNT_EXISTS);
+    db.prepare('DELETE FROM pending_registrations WHERE email = ?').run(email);
+    authGuard.succeed(ip, email);
+    const signed = signJwt(id, email, jwtSecret, 0);
+    sendJson(res, 201, { user: { id, fullName, email, createdAt }, ...issueToken(req, res, signed), recoveryKey });
+  }
+
   const server = http.createServer(async (req, res) => {
     setSecurityHeaders(req, res);
     if (req.method === 'OPTIONS') {
@@ -673,28 +735,60 @@ export function createApiServer(options: ApiServerOptions): http.Server {
         const pwErr = validatePasswordPolicy(password, email);
         if (pwErr) throw new HttpError(400, pwErr);
 
-        const id = crypto.randomUUID();
-        const recoveryKey = generateRecoveryKey();
-        const [passwordHash, recoveryHash] = await Promise.all([
-          hashSecret(password),
-          hashSecret(normalizeRecoveryKey(recoveryKey)),
-        ]);
-        const createdAt = new Date().toISOString();
+        if (!options.sendCode) {
+          await openAccount(req, res, ip, { fullName, email, passwordHash: await hashSecret(password) });
+          return;
+        }
+        if (db.prepare('SELECT 1 FROM users WHERE email = ?').get(email)) throw new HttpError(409, ACCOUNT_EXISTS);
+        assertMailAllowed(ip, email);
+        // Kod girilene kadar hesap yoktur: adres başkasınca tutulamaz, girilen şifre yalnızca bu bilete bağlıdır
+        const ticket = crypto.randomBytes(32).toString('base64url');
+        const code = newCode();
+        const passwordHash = await hashSecret(password);
+        await mailCode(email, code, body.language);
+        const now = Date.now();
+        db.prepare(
+          `INSERT INTO pending_registrations (ticket_hash, email, full_name, password_hash, code_hash, sent_at, expires_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        ).run(keyed(ticket), email, fullName, passwordHash, keyed(`${ticket}:${code}`), now, now + CODE_MINUTES * 60_000);
+        sendJson(res, 202, { verificationRequired: true, ticket, email, minutes: CODE_MINUTES });
+        return;
+      }
 
-        // INSERT OR IGNORE: eşzamanlı aynı e-posta kaydında ham UNIQUE hatası sızmaz
-        const result = db
-          .prepare(
-            `INSERT OR IGNORE INTO users (id, full_name, email, password_hash, recovery_hash, created_at)
-             VALUES (?, ?, ?, ?, ?, ?)`,
-          )
-          .run(id, fullName, email, passwordHash, recoveryHash, createdAt);
-        if (Number(result.changes) === 0) {
-          throw new HttpError(409, 'Bu e-posta adresi ile kayıtlı bir hesap zaten mevcut.');
+      if (method === 'POST' && (pathname === '/api/v1/auth/verify-email' || pathname === '/api/v1/auth/resend-code')) {
+        const body = await readJsonBody(req);
+        assertAllowed(authGuard.allowRegistration(ip));
+        const ticket = typeof body.ticket === 'string' && body.ticket.length === 43 ? body.ticket : '';
+        const row = db
+          .prepare('SELECT * FROM pending_registrations WHERE ticket_hash = ? AND expires_at > ?')
+          .get(keyed(ticket), Date.now()) as Record<string, unknown> | undefined;
+        if (!row || !options.sendCode) throw new HttpError(410, 'Kodun süresi doldu. Yeniden kayıt olun.');
+        const email = String(row.email);
+
+        if (pathname.endsWith('/resend-code')) {
+          if (Date.now() - Number(row.sent_at) < RESEND_WAIT_MS) {
+            throw new HttpError(429, 'Yeni kod için bir dakika bekleyin.');
+          }
+          assertMailAllowed(ip, email);
+          const code = newCode();
+          await mailCode(email, code, body.language);
+          const now = Date.now();
+          db.prepare('UPDATE pending_registrations SET code_hash = ?, attempts = 0, sent_at = ?, expires_at = ? WHERE ticket_hash = ?')
+            .run(keyed(`${ticket}:${code}`), now, now + CODE_MINUTES * 60_000, String(row.ticket_hash));
+          sendJson(res, 200, { sent: true, minutes: CODE_MINUTES });
+          return;
         }
 
-        authGuard.succeed(ip, email);
-        const signed = signJwt(id, email, jwtSecret, 0);
-        sendJson(res, 201, { user: { id, fullName, email, createdAt }, ...issueToken(req, res, signed), recoveryKey });
+        // Hak karşılaştırmadan önce düşer: aynı anda gelen istekler sınırı aşamaz
+        const counted = db
+          .prepare('UPDATE pending_registrations SET attempts = attempts + 1 WHERE ticket_hash = ? AND attempts < ?')
+          .run(String(row.ticket_hash), CODE_ATTEMPTS);
+        if (Number(counted.changes) === 0) throw new HttpError(429, 'Çok fazla hatalı kod girildi. Yeni kod isteyin.');
+        const given = Buffer.from(keyed(`${ticket}:${String(body.code ?? '').replace(/\s/g, '')}`));
+        if (!crypto.timingSafeEqual(given, Buffer.from(String(row.code_hash)))) {
+          throw new HttpError(400, 'Kod hatalı. E-postanızdaki 6 haneyi yazın.');
+        }
+        await openAccount(req, res, ip, { fullName: String(row.full_name), email, passwordHash: String(row.password_hash) });
         return;
       }
 
@@ -898,15 +992,15 @@ export function createApiServer(options: ApiServerOptions): http.Server {
         inTransaction(() => {
           assertRoom('vehicles', auth.userId);
           db.prepare(
-            `INSERT INTO vehicles (id, owner_id, name, plate, fuel_type, initial_km, tank_capacity_liters, created_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-          ).run(id, auth.userId, v.name, v.plate, v.fuelType, v.initialKm, v.tankCapacity, createdAt);
+            `INSERT INTO vehicles (id, owner_id, name, plate, fuel_type, initial_km, tank_capacity_liters, monthly_budget, created_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          ).run(id, auth.userId, v.name, v.plate, v.fuelType, v.initialKm, v.tankCapacity, v.monthlyBudget ?? null, createdAt);
         });
 
         sendJson(res, 201, {
           vehicle: {
             id, ownerId: auth.userId, name: v.name, plate: v.plate, fuelType: v.fuelType,
-            initialKm: v.initialKm, tankCapacityLiters: v.tankCapacity, createdAt,
+            initialKm: v.initialKm, tankCapacityLiters: v.tankCapacity, monthlyBudget: v.monthlyBudget ?? null, createdAt,
           },
         });
         return;
@@ -924,9 +1018,10 @@ export function createApiServer(options: ApiServerOptions): http.Server {
             throw new HttpError(400, 'Başlangıç kilometresi ilk yakıt kaydının kilometresinden büyük olamaz.');
           }
           db.prepare(
-            `UPDATE vehicles SET name = ?, plate = ?, fuel_type = ?, initial_km = ?, tank_capacity_liters = ?
+            `UPDATE vehicles SET name = ?, plate = ?, fuel_type = ?, initial_km = ?, tank_capacity_liters = ?,
+               monthly_budget = CASE WHEN ? THEN ? ELSE monthly_budget END
              WHERE id = ? AND owner_id = ?`,
-          ).run(v.name, v.plate, v.fuelType, v.initialKm, v.tankCapacity, vehicleId, auth.userId);
+          ).run(v.name, v.plate, v.fuelType, v.initialKm, v.tankCapacity, v.monthlyBudget === undefined ? 0 : 1, v.monthlyBudget ?? null, vehicleId, auth.userId);
         });
         sendJson(res, 200, { updated: true });
         return;

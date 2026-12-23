@@ -7,6 +7,8 @@ const DAY = 86_400;
 /** Herkes aynı örnek hesabı kullanır: hesabı değiştiren veya yeni kişi bilgisi toplayan uçlar kapalıdır. */
 const CLOSED = new Set([
   'POST /api/v1/auth/register',
+  'POST /api/v1/auth/verify-email',
+  'POST /api/v1/auth/resend-code',
   'POST /api/v1/auth/forgot-password',
   'POST /api/v1/auth/change-password',
   'DELETE /api/v1/account',

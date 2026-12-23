@@ -55,6 +55,8 @@ build/
 backend/node_modules/
 backend/dist/
 backend/data/*.db
+backend/data/yedek/
+backend/data/*.onceki-*
 backend/data/*.db-journal
 backend/data/*.db-wal
 backend/data/*.db-shm
