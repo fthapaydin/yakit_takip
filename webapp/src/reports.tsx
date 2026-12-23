@@ -3,7 +3,7 @@ import { MonthChart, LineChart, Shares } from './charts';
 import { core, fmt, parseDecimal, parseInteger, tr, UserError } from './core';
 import { download, downloadPdf } from './photo';
 import { useStore } from './store';
-import { fileStem, importCsv, readTextFile, restoreBackup } from './transfer';
+import { BACKUP_MB, buildBackup, fileStem, importCsv, readTextFile, restoreBackup } from './transfer';
 import { YearCard } from './year';
 import { Board, Dial, Dialog, Empty, Field, Form, Icon, Line, NumberField, Section, Select, Switch, Tabs } from './ui';
 
@@ -112,8 +112,8 @@ function Transfer() {
   const pdf = () => run(() => downloadPdf({
     vehicles: (all ? vehicles : [vehicle!]).map((v) => ({ vehicle: v, ...rowsOf(v.id) })), period, ownerName: user!.fullName, includeLines, maskPlates,
   }, language), tr('PDF raporu oluşturulamadı.'));
-  const input = (ref: typeof csvInput, accept: string, use: (t: string) => Promise<void>) => (
-    <input ref={ref} type="file" hidden accept={accept} onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ''; if (file) void run(async () => use(await readTextFile(file))); }} />
+  const input = (ref: typeof csvInput, accept: string, use: (t: string) => Promise<void>, megabytes?: number) => (
+    <input ref={ref} type="file" hidden accept={accept} onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ''; if (file) void run(async () => use(await readTextFile(file, megabytes))); }} />
   );
   return (
     <>
@@ -129,7 +129,7 @@ function Transfer() {
       </Section>} right={<>
       <Section title={tr('Dışarı aktar')}>
         <Line icon="chart" label={tr('Excel tablosu')} onClick={() => run(() => download(`kontak_rapor_${stem}.csv`, `\uFEFF${core<string>('csv', payload)}`, 'text/csv'))} />
-        <Line icon="download" label={tr('Yedek dosyası')} onClick={() => run(() => download(`kontak_yedek_${stem}.json`, core<string>('backup', payload), 'application/json'))} />
+        <Line icon="download" label={tr('Yedek dosyası')} note={tr('Tüm araçlar, fotoğraflar hariç')} onClick={() => run(async () => download(`kontak_yedek_${new Date().toLocaleDateString('sv')}.json`, await buildBackup(data!), 'application/json'))} />
       </Section>
       <Section title={tr('İçeri aktar')}>
         <Line icon="upload" label={tr('Fuelio, Drivvo veya Excel (CSV)')} onClick={() => csvInput.current!.click()} />
@@ -138,7 +138,7 @@ function Transfer() {
       </Section>
       </>} />
       {input(csvInput, '.csv,.txt,text/csv,text/plain', csv)}
-      {input(backupInput, '.json,application/json', async (raw) => { let id: string | undefined; try { const r = await restoreBackup(raw, data!); id = r.vehicleId; toast(r.message); } finally { await refresh(id); } })}
+      {input(backupInput, '.json,application/json', async (raw) => { let id: string | undefined; try { const r = await restoreBackup(raw, data!); id = r.vehicleId; toast(r.message); } finally { await refresh(id); } }, BACKUP_MB)}
       {pasting && (
         <Dialog title={tr('Metinden aktar')} onClose={() => setPasting(false)}>
           <Form submit={tr('Aktar')} onSubmit={async () => { await csv(text); setText(''); setPasting(false); }}><Field label={tr('Tarih;Km;Litre;Birim fiyat;Tutar;İstasyon')} rows={7} value={text} onChange={setText} /></Form>

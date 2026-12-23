@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:yakit_takip/domain/entities/app_user.dart';
 import 'package:yakit_takip/domain/entities/expense_and_reminder.dart';
@@ -157,29 +159,47 @@ bozuk satır;;;
         recordedAt: DateTime(2026, 2, 1),
         createdAt: DateTime(2026, 2, 1),
       );
-      final String json = AnalyticsAndExportService.buildFullBackupJson(
-        vehicle: vehicle,
-        entries: <FuelEntry>[entry],
-        expenses: const <VehicleExpense>[],
-        reminders: const <ServiceReminder>[],
+      final String json = BackupFile(
+        vehicles: <BackupVehicle>[
+          BackupVehicle(
+            vehicle: vehicle,
+            fuelEntries: <FuelEntry>[entry],
+            expenses: const <VehicleExpense>[],
+            reminders: const <ServiceReminder>[],
+          ),
+        ],
+      ).encode();
+      expect(json, isNot(contains('evidence')));
+      final BackupFile file = BackupFile.parse(
+        json.replaceFirst('"fuelEntries":[', '"fuelEntries":[42,'),
       );
-      final BackupPayload b = BackupPayload.parse(
-        json.replaceFirst('"fuelEntries": [', '"fuelEntries": [42, '),
-      );
+      final BackupVehicle b = file.vehicles.single;
       expect(b.vehicle.plate, '34 ABC 12');
       expect(b.fuelEntries, hasLength(1));
       expect(b.fuelEntries.single.odometerImagePath, isNull);
       expect(b.fuelEntries.single.ownerId, 'backup');
-      expect(b.invalidItems, 1);
+      expect(file.invalidItems, 1);
+
+      // Tek araçlık eski dosya da açılır
+      final BackupFile old = BackupFile.parse(
+        jsonEncode(<String, Object?>{
+          'schemaVersion': 2,
+          'vehicle': vehicle.toJson(),
+          'fuelEntries': <Object?>[entry.toJson()],
+          'expenses': <Object?>[],
+          'reminders': <Object?>[],
+        }),
+      );
+      expect(old.vehicles.single.fuelEntries.single.odometerKm, 1500);
     });
 
     test('Geçersiz dosya anlaşılır hata verir', () {
       expect(
-        () => BackupPayload.parse('merhaba'),
+        () => BackupFile.parse('merhaba'),
         throwsA(isA<AppException>()),
       );
       expect(
-        () => BackupPayload.parse('{"schemaVersion": 9, "vehicle": {}}'),
+        () => BackupFile.parse('{"schemaVersion": 9, "vehicle": {}}'),
         throwsA(isA<AppException>()),
       );
     });

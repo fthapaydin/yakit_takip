@@ -530,12 +530,24 @@ Object? _csv(Json p) {
   );
 }
 
-Object? _backup(Json p) => AnalyticsAndExportService.buildFullBackupJson(
-  vehicle: vehicleOf(p['vehicle']),
-  entries: fuelEntries(p['entries']),
-  expenses: expenseList(p['expenses']),
-  reminders: reminderList(p['reminders']),
-);
+Object? _backup(Json p) => BackupFile(
+  drivers: <Driver>[
+    for (final Object? d in p['drivers']! as List<Object?>)
+      Driver.fromMap(d! as Json),
+  ],
+  vehicles: <BackupVehicle>[
+    for (final Json v in (p['vehicles']! as List<Object?>).cast<Json>())
+      BackupVehicle(
+        vehicle: vehicleOf(v['vehicle']),
+        fuelEntries: fuelEntries(v['entries']),
+        expenses: expenseList(v['expenses']),
+        reminders: reminderList(v['reminders']),
+        glovebox: v['glovebox'] == null
+            ? null
+            : VehicleGloveboxProfile.fromMap(v['glovebox']! as Json),
+      ),
+  ],
+).encode();
 
 Object? _parseCsv(Json p) {
   final CsvImportParseResult r =
@@ -559,12 +571,21 @@ Object? _parseCsv(Json p) {
 }
 
 Object? _parseBackup(Json p) {
-  final BackupPayload b = BackupPayload.parse(p['text']! as String);
+  final BackupFile b = BackupFile.parse(p['text']! as String);
   return <String, Object?>{
-    'vehicle': b.vehicle.toJson(),
-    'entries': b.fuelEntries.map((FuelEntry e) => e.toJson()).toList(),
-    'expenses': b.expenses.map((VehicleExpense e) => e.toJson()).toList(),
-    'reminders': b.reminders.map((ServiceReminder r) => r.toJson()).toList(),
+    'drivers': b.drivers.map((Driver d) => d.toJson()).toList(),
+    'vehicles': <Json>[
+      for (final BackupVehicle v in b.vehicles)
+        <String, Object?>{
+          'vehicle': v.vehicle.toJson(),
+          'entries': v.fuelEntries.map((FuelEntry e) => e.toJson()).toList(),
+          'expenses': v.expenses.map((VehicleExpense e) => e.toJson()).toList(),
+          'reminders': v.reminders
+              .map((ServiceReminder r) => r.toJson())
+              .toList(),
+          'glovebox': v.glovebox?.toDbMap(),
+        },
+    ],
     'invalid': b.invalidItems,
   };
 }

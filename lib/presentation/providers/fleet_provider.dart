@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/l10n/l10n.dart';
+import '../../data/datasources/remote/remote_api_client.dart';
 import '../../data/repositories/hybrid_fleet_repository.dart';
 import '../../data/services/odometer_ocr_service.dart';
 import '../../data/services/reminder_notification_service.dart';
@@ -844,6 +845,8 @@ class FleetController extends Notifier<FleetState> {
       } on RecordLimitException {
         await refreshAll(preferredVehicleId: vehicle.id);
         rethrow;
+      } on SessionExpiredException {
+        rethrow;
       } on AppException {
         // Kronolojiye uymayan / sunucunun reddettiği satır
         rejected++;
@@ -859,136 +862,218 @@ class FleetController extends Notifier<FleetState> {
     );
   }
 
-  /// V10 — Kontak JSON yedeğini geri yükler. Aynı plakalı araç varsa ona
-  /// birleştirir (aynı KM'deki yakıt kaydı atlanır), yoksa araç oluşturur.
-  /// Kimlikler yeniden üretilir; dosyadaki sahip/fotoğraf alanları yok sayılır.
+  /// Hesaptaki bütün araçların yedek dosyası.
+  Future<String> buildBackup() async {
+    final AppUser? user = _currentUser;
+    if (user == null) throw AppException(tr('Oturum açık değil.'));
+    final FleetRepository repo = ref.read(fleetRepositoryProvider);
+    return BackupFile(
+      drivers: await repo.listDrivers(user.id),
+      vehicles: <BackupVehicle>[
+        for (final Vehicle v in await repo.listVehicles(user.id))
+          BackupVehicle(
+            vehicle: v,
+            fuelEntries: await repo.listFuelEntries(
+              ownerId: user.id,
+              vehicleId: v.id,
+            ),
+            expenses: await repo.listExpenses(
+              ownerId: user.id,
+              vehicleId: v.id,
+            ),
+            reminders: await repo.listReminders(
+              ownerId: user.id,
+              vehicleId: v.id,
+            ),
+            glovebox: await repo.getGloveboxProfile(
+              ownerId: user.id,
+              vehicleId: v.id,
+            ),
+          ),
+      ],
+    ).encode();
+  }
+
+  /// Kontak yedeğini geri yükler. Aynı plakalı araç varsa kayıtlar ona eklenir
+  /// (zaten olan atlanır), yoksa araç oluşturulur. Kimlikler yeniden üretilir;
+  /// dosyadaki sahip ve fotoğraf alanları yok sayılır.
   Future<ImportReport> restoreBackupJson(String rawJson) async {
     final AppUser? user = _currentUser;
     if (user == null) throw AppException(tr('Oturum açık değil.'));
 
-    final BackupPayload backup = BackupPayload.parse(rawJson);
+    final BackupFile backup = BackupFile.parse(rawJson);
     final FleetRepository repo = ref.read(fleetRepositoryProvider);
-    final String plateKey = backup.vehicle.plate
-        .replaceAll(' ', '')
-        .toUpperCase();
-
-    Vehicle? target;
-    for (final Vehicle v in state.vehicles) {
-      if (v.plate.replaceAll(' ', '').toUpperCase() == plateKey) target = v;
-    }
-    target ??= await repo.createVehicle(
-      ownerId: user.id,
-      name: backup.vehicle.name,
-      plate: backup.vehicle.plate,
-      fuelType: backup.vehicle.fuelType,
-      initialKm: backup.vehicle.initialKm,
-      tankCapacityLiters: backup.vehicle.tankCapacityLiters,
-      monthlyBudget: backup.vehicle.monthlyBudget,
-    );
-
-    final Set<int> existingKms = (await repo.listFuelEntries(
-      ownerId: user.id,
-      vehicleId: target.id,
-    )).map((FuelEntry e) => e.odometerKm).toSet();
-    final Set<String> existingExpenses = (await repo.listExpenses(
-      ownerId: user.id,
-      vehicleId: target.id,
-    )).map(BackupPayload.expenseKey).toSet();
-    final Set<String> existingReminders = (await repo.listReminders(
-      ownerId: user.id,
-      vehicleId: target.id,
-    )).map((ServiceReminder r) => '${r.type.code}|${r.title}').toSet();
-
     int imported = 0;
     int duplicates = 0;
     int rejected = backup.invalidItems;
-
-    for (final FuelEntry e in backup.fuelEntries) {
-      if (existingKms.contains(e.odometerKm)) {
-        duplicates++;
-        continue;
-      }
+    Future<void> add(Future<void> Function() save) async {
       try {
-        await repo.addFuelEntry(
-          ownerId: user.id,
-          vehicleId: target.id,
-          odometerKm: e.odometerKm,
-          liters: e.liters,
-          pricePerLiter: e.pricePerLiter,
-          totalCost: e.totalCost,
-          isFullTank: e.isFullTank,
-          recordedAt: e.recordedAt,
-          isReserveLightOn: e.isReserveLightOn,
-          isUttsVerified: e.isUttsVerified,
-          drivingCondition: e.drivingCondition,
-          fuelSubType: e.fuelSubType,
-          stationName: e.stationName,
-          notes: e.notes,
-        );
-        existingKms.add(e.odometerKm);
+        await save();
         imported++;
       } on RecordLimitException {
-        await refreshAll(preferredVehicleId: target.id);
+        rethrow;
+      } on SessionExpiredException {
         rethrow;
       } on AppException {
         rejected++;
       }
     }
 
-    for (final VehicleExpense x in backup.expenses) {
-      if (!existingExpenses.add(BackupPayload.expenseKey(x))) {
-        duplicates++;
-        continue;
+    String nameKey(String s) => s.trim().toLowerCase();
+    String plateKey(String s) => s.replaceAll(' ', '').toUpperCase();
+    String? firstId;
+    try {
+      final Map<String, String> driverByName = <String, String>{
+        for (final Driver d in await repo.listDrivers(user.id))
+          nameKey(d.fullName): d.id,
+      };
+      final Map<String, String> driverIds = <String, String>{};
+      for (final Driver d in backup.drivers) {
+        if (!driverByName.containsKey(nameKey(d.fullName))) {
+          await add(() async {
+            final Driver created = await repo.createDriver(
+              ownerId: user.id,
+              fullName: d.fullName,
+              phone: d.phone,
+              note: d.note,
+            );
+            driverByName[nameKey(d.fullName)] = created.id;
+          });
+        }
+        final String? id = driverByName[nameKey(d.fullName)];
+        if (id != null) driverIds[d.id] = id;
       }
-      try {
-        await repo.addExpense(
+
+      final Map<String, Vehicle> vehicleByPlate = <String, Vehicle>{
+        for (final Vehicle v in await repo.listVehicles(user.id))
+          plateKey(v.plate): v,
+      };
+      for (final BackupVehicle source in backup.vehicles) {
+        final Vehicle v = source.vehicle;
+        final Vehicle target;
+        try {
+          target = vehicleByPlate[plateKey(v.plate)] ??= await repo
+              .createVehicle(
+                ownerId: user.id,
+                name: v.name,
+                plate: v.plate,
+                fuelType: v.fuelType,
+                initialKm: v.initialKm,
+                tankCapacityLiters: v.tankCapacityLiters,
+                monthlyBudget: v.monthlyBudget,
+              );
+        } on RecordLimitException {
+          rethrow;
+        } on AppException {
+          // Tek araçlık dosyada nedeni söylenir, filoda diğer araçlar sürer
+          if (backup.vehicles.length == 1) rethrow;
+          rejected += 1 + source.fuelEntries.length + source.expenses.length;
+          continue;
+        }
+        firstId ??= target.id;
+
+        final Set<int> existingKms = (await repo.listFuelEntries(
           ownerId: user.id,
           vehicleId: target.id,
-          category: x.category,
-          title: x.title,
-          amount: x.amount,
-          recordedAt: x.recordedAt,
-          odometerKm: x.odometerKm,
-          notes: x.notes,
-        );
-        imported++;
-      } on RecordLimitException {
-        await refreshAll(preferredVehicleId: target.id);
-        rethrow;
-      } on AppException {
-        rejected++;
-      }
-    }
+        )).map((FuelEntry e) => e.odometerKm).toSet();
+        for (final FuelEntry e in source.fuelEntries) {
+          if (!existingKms.add(e.odometerKm)) {
+            duplicates++;
+            continue;
+          }
+          await add(
+            () => repo.addFuelEntry(
+              ownerId: user.id,
+              vehicleId: target.id,
+              odometerKm: e.odometerKm,
+              liters: e.liters,
+              pricePerLiter: e.pricePerLiter,
+              totalCost: e.totalCost,
+              isFullTank: e.isFullTank,
+              recordedAt: e.recordedAt,
+              isReserveLightOn: e.isReserveLightOn,
+              isUttsVerified: e.isUttsVerified,
+              drivingCondition: e.drivingCondition,
+              fuelSubType: e.fuelSubType,
+              driverId: driverIds[e.driverId],
+              stationName: e.stationName,
+              notes: e.notes,
+            ),
+          );
+        }
 
-    for (final ServiceReminder r in backup.reminders) {
-      if (r.isCompleted ||
-          !existingReminders.add('${r.type.code}|${r.title}')) {
-        duplicates++;
-        continue;
-      }
-      try {
-        await repo.addReminder(
-          ownerId: user.id,
-          vehicleId: target.id,
-          type: r.type,
-          title: r.title,
-          targetKm: r.targetKm,
-          targetDate: r.targetDate,
-          intervalKm: r.intervalKm,
-          intervalMonths: r.intervalMonths,
-          notes: r.notes,
+        final ExistingKeys expenses = ExistingKeys(
+          (await repo.listExpenses(
+            ownerId: user.id,
+            vehicleId: target.id,
+          )).map(BackupFile.expenseKey),
         );
-        imported++;
-      } on RecordLimitException {
-        await refreshAll(preferredVehicleId: target.id);
-        rethrow;
-      } on AppException {
-        rejected++;
-      }
-    }
+        for (final VehicleExpense x in source.expenses) {
+          if (expenses.take(BackupFile.expenseKey(x))) {
+            duplicates++;
+            continue;
+          }
+          await add(
+            () => repo.addExpense(
+              ownerId: user.id,
+              vehicleId: target.id,
+              category: x.category,
+              title: x.title,
+              amount: x.amount,
+              recordedAt: x.recordedAt,
+              odometerKm: x.odometerKm,
+              notes: x.notes,
+            ),
+          );
+        }
 
-    await refreshAll(preferredVehicleId: target.id);
-    unawaited(_syncReminderNotifications());
+        final ExistingKeys reminders = ExistingKeys(
+          (await repo.listReminders(
+            ownerId: user.id,
+            vehicleId: target.id,
+          )).map(BackupFile.reminderKey),
+        );
+        for (final ServiceReminder r in source.reminders) {
+          // Bitmiş iş yeniden kurulmaz
+          if (r.isCompleted) continue;
+          if (reminders.take(BackupFile.reminderKey(r))) {
+            duplicates++;
+            continue;
+          }
+          await add(
+            () => repo.addReminder(
+              ownerId: user.id,
+              vehicleId: target.id,
+              type: r.type,
+              title: r.title,
+              targetKm: r.targetKm,
+              targetDate: r.targetDate,
+              intervalKm: r.intervalKm,
+              intervalMonths: r.intervalMonths,
+              notes: r.notes,
+            ),
+          );
+        }
+
+        final VehicleGloveboxProfile? g = source.glovebox;
+        if (g != null &&
+            await repo.getGloveboxProfile(
+                  ownerId: user.id,
+                  vehicleId: target.id,
+                ) ==
+                null) {
+          await add(
+            () => repo.saveGloveboxProfile(
+              g.copyFor(vehicleId: target.id, ownerId: user.id),
+            ),
+          );
+        }
+      }
+    } finally {
+      // Yarıda kalsa da eklenenler görünsün
+      await refreshAll(preferredVehicleId: firstId);
+      unawaited(_syncReminderNotifications());
+    }
     return ImportReport(
       imported: imported,
       duplicates: duplicates,

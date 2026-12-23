@@ -7,7 +7,7 @@ vi.stubGlobal('window', globalThis);
 (0, eval)(readFileSync('public/core/core.js', 'utf8'));
 const { core, fmt, parseDecimal, setCoreLanguage, tr } = await import('../src/core');
 const { calculate } = await import('../src/reports');
-const { importCsv, restoreBackup, fileStem, readTextFile } = await import('../src/transfer');
+const { buildBackup, importCsv, restoreBackup, fileStem, readTextFile } = await import('../src/transfer');
 const { isPhoto } = await import('../src/photo');
 const { drumPath } = await import('../src/motion');
 
@@ -68,6 +68,7 @@ describe('içe aktarma', () => {
   const sent: { url: string; body: any }[] = [];
   let status = 201;
   vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+    if (init.method === 'GET') return new Response('{"glovebox":null}', { status: 200 });
     sent.push({ url, body: JSON.parse(String(init.body)) });
     return new Response(JSON.stringify({ vehicle: { id: 'yeni' }, error: 'x' }), { status });
   });
@@ -82,7 +83,7 @@ describe('içe aktarma', () => {
 
   test('yedek kendi üstüne yüklenince hiçbir şey eklenmez', async () => {
     sent.length = 0;
-    const text = core<string>('backup', { vehicle, entries, expenses: [], reminders: [] });
+    const text = await buildBackup(data);
     expect((await restoreBackup(text, data)).vehicleId).toBe('v1');
     expect(sent).toHaveLength(0);
     const fresh = await restoreBackup(text, { ...data, vehicles: [], entries: [] });

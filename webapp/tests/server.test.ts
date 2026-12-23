@@ -9,7 +9,7 @@ vi.stubGlobal('window', globalThis);
 (0, eval)(readFileSync('public/core/core.js', 'utf8'));
 const { api, ApiError, loadFleet, send, session } = await import('../src/api');
 const { RuleError } = await import('../src/core');
-const { importCsv, restoreBackup } = await import('../src/transfer');
+const { buildBackup, importCsv, restoreBackup } = await import('../src/transfer');
 
 const db = openDatabase(':memory:');
 const server = createApiServer({ db, jwtSecret: 'w'.repeat(48), rateLimits: { authMax: 1000, apiMax: 100_000, windowMs: 60_000 } } as never);
@@ -85,19 +85,26 @@ test('500 hatırlatıcıdan fazlası eksiksiz yüklenir', async () => {
 });
 
 test('CSV ve yedek gerçek sunucuya yüklenir, ikinci kez eklenmez', async () => {
-  const { core } = await import('../src/core');
   await send('fuel', 'POST', '/fuel-entries', fuel(1500, { recordedAt: '2026-10-01T09:00:00.000Z' }));
   await send('fuel', 'POST', '/fuel-entries', fuel(2100, { recordedAt: '2026-10-10T09:00:00.000Z' }));
+  const [{ id: car }] = (await loadFleet()).vehicles;
+  // Aynı gün aynı tutarda iki gider de gerçektir
+  for (let i = 0; i < 2; i++) await send('expense', 'POST', '/expenses', { vehicleId: car, category: 'toll', title: 'HGS', amount: 50, recordedAt: '2026-10-02T09:00:00.000Z' });
+  await send('driver', 'POST', '/drivers', { fullName: 'Ayşe Yılmaz' });
+  await send('glovebox', 'PUT', `/vehicles/${car}/glovebox`, { engine_oil_spec: '5W-30', active_tire_season: 'summer' });
   const source = await loadFleet();
-  const backup = core<string>('backup', { vehicle: source.vehicles[0], entries: source.entries, expenses: [], reminders: [] });
-  expect((await restoreBackup(backup, source)).message).toContain('0 kayıt aktarıldı, 2 zaten vardı');
+  const backup = await buildBackup(source);
+  expect((await restoreBackup(backup, source)).message).toContain('0 kayıt aktarıldı, 4 zaten vardı');
 
   await api('POST', '/auth/logout', {});
   await api('POST', '/auth/register', { fullName: 'Diğer Hesap', email: `d${++account}@ornek.com`, password: PASSWORD });
-  expect((await restoreBackup(backup, await loadFleet())).message).toContain('2 kayıt aktarıldı');
+  expect((await restoreBackup(backup, await loadFleet())).message).toContain('6 kayıt aktarıldı');
   const copy = await loadFleet();
+  expect(copy.expenses).toHaveLength(2);
+  expect(copy.drivers.map((d) => d.full_name)).toEqual(['Ayşe Yılmaz']);
+  expect((await api('GET', `/vehicles/${copy.vehicles[0].id}/glovebox`)).glovebox.engine_oil_spec).toBe('5W-30');
   expect(copy.entries.map((e) => e.odometer_km).sort()).toEqual([1500, 2100]);
-  expect((await restoreBackup(backup, copy)).message).toContain('0 kayıt aktarıldı, 2 zaten vardı');
+  expect((await restoreBackup(backup, copy)).message).toContain('0 kayıt aktarıldı, 4 zaten vardı');
 
   const csv = 'Tarih;Kilometre;Litre;Birim Fiyat;Tutar\n20.10.2026;2700;30;45;1350\n21.10.2026;2800;1600;45;72000\n';
   await importCsv(csv, copy.vehicles[0].id, copy);

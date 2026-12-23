@@ -34,3 +34,16 @@ keyPassword=...
 | `SMTP_*` ve `BACKUP_DIR` | Boşken e-posta doğrulanmaz, yedek aynı diskte durur (spec 23) |
 | Gerçek telefonda deneme | Kamera, fiş okuma ve bildirim masaüstü testlerinde çalışmaz |
 | iPhone sürümü | Mac'te derlenmesi gerekir, hiç derlenmedi |
+
+## 4. Yedek dosyası (sürüm 3)
+
+1. Hesaptaki bütün araçları, kayıtlarını, torpido bilgilerini ve sürücüleri içerir. Fotoğraflar girmez, ekranda yazar.
+2. Telefonda ve web'de aynı dosyadır; biri diğerinin yedeğini açar. Tek araçlık eski dosyalar (sürüm 1 ve 2) açılmaya devam eder. En fazla 20 MB.
+3. Geri yüklerken plakası aynı olan araca eklenir, yoksa araç oluşturulur. Zaten olan kayıt ikinci kez eklenmez. Aynı gün aynı tutarda iki gider iki kayıttır, ikisi de gelir.
+4. Dolu torpido bilgisinin üstüne yazılmaz, bitmiş hatırlatıcı geri gelmez.
+5. Kayıtlar telefondaysa Garaj sayfası son yedeğin tarihini gösterir.
+
+## 5. Telefon
+
+1. Fotoğraf, kayıttaki tam yolda değil uygulamanın bugünkü klasöründe aranır (iPhone her güncellemede klasörü taşır).
+2. Bildirim simgesi tek renk ayrı bir şekildir (`ic_notification`); renkli uygulama simgesi durum çubuğunda beyaz leke olur.

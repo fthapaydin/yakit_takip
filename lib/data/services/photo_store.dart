@@ -9,15 +9,39 @@ import '../../domain/entities/photo_ref.dart';
 
 /// Kişisel satırları gizlenmiş fotoğrafların bu cihazdaki yeri.
 abstract final class PhotoStore {
-  static Future<String> save(Uint8List jpeg) async {
-    final String id = const Uuid().v4();
+  static const String _folder = 'masked_evidence';
+  static String? _dir;
+
+  /// Açılışta bir kez çağrılır. iPhone her güncellemede uygulamanın klasörünü
+  /// taşır: kayıttaki tam yol eskir, fotoğraf bugünkü klasörde aranır.
+  static Future<void> locate() async {
+    try {
+      _dir = (await _directory()).path;
+    } catch (_) {
+      // Klasör bulunamazsa kayıttaki yol kullanılır
+    }
+  }
+
+  static Future<Directory> _directory() async {
     Directory base;
     try {
       base = await getApplicationSupportDirectory();
     } catch (_) {
       base = await getApplicationDocumentsDirectory();
     }
-    final Directory dir = Directory(p.join(base.path, 'masked_evidence'));
+    return Directory(p.join(base.path, _folder));
+  }
+
+  static File _file(String ref) {
+    final String path = ref.replaceAll(r'\', '/');
+    return _dir != null && path.contains('/$_folder/')
+        ? File(p.join(_dir!, path.split('/').last))
+        : File(ref);
+  }
+
+  static Future<String> save(Uint8List jpeg) async {
+    final String id = const Uuid().v4();
+    final Directory dir = await _directory();
     if (!dir.existsSync()) await dir.create(recursive: true);
     final File nomedia = File(p.join(dir.path, '.nomedia'));
     if (!nomedia.existsSync()) {
@@ -32,7 +56,7 @@ abstract final class PhotoStore {
   static bool exists(String? ref) {
     if (ref == null || ref.isEmpty) return false;
     if (PhotoRef.serverPath(ref) != null) return true;
-    return File(ref).existsSync();
+    return _file(ref).existsSync();
   }
 
   /// Bu cihazdaki fotoğrafın içeriği; yoksa null.
@@ -40,16 +64,16 @@ abstract final class PhotoStore {
     if (ref == null || !exists(ref) || PhotoRef.serverPath(ref) != null) {
       return null;
     }
-    return File(ref).readAsBytes();
+    return _file(ref).readAsBytes();
   }
 
   /// Yalnızca uygulamanın kendi klasöründeki dosyayı siler.
   static void delete(Object? ref) {
     if (ref is! String || ref.isEmpty) return;
     final String path = ref.replaceAll(r'\', '/');
-    if (!path.contains('/masked_evidence/') || path.contains('..')) return;
+    if (!path.contains('/$_folder/') || path.contains('..')) return;
     try {
-      final File f = File(ref);
+      final File f = _file(ref);
       if (f.existsSync()) f.deleteSync();
     } catch (_) {
       // Silinemeyen dosya akışı bozmaz

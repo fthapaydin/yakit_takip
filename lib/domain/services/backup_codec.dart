@@ -4,6 +4,7 @@ import '../../core/l10n/l10n.dart';
 import '../entities/app_user.dart';
 import '../entities/expense_and_reminder.dart';
 import '../entities/fuel_entry.dart';
+import '../entities/glovebox_profile.dart';
 import '../entities/vehicle.dart';
 
 /// V10 — İçe aktarma / geri yükleme sonucu.
@@ -40,71 +41,132 @@ class ImportReport {
   }
 }
 
-/// V10 — `AnalyticsAndExportService.buildFullBackupJson` çıktısını güvenli
-/// biçimde okur. Bozuk tekil kayıtlar atlanır ve sayılır; dosyanın tamamı
-/// geçersizse [AppException] fırlatılır.
-class BackupPayload {
-  const BackupPayload({
+/// Hesapta zaten olan kayıtlar. Aynı gün aynı tutarda iki gider olabilir:
+/// her biri dosyadaki yalnızca bir kaydı karşılar.
+class ExistingKeys {
+  ExistingKeys(Iterable<String> keys) {
+    for (final String k in keys) {
+      _left[k] = (_left[k] ?? 0) + 1;
+    }
+  }
+
+  final Map<String, int> _left = <String, int>{};
+
+  /// Kayıt zaten varsa true.
+  bool take(String key) {
+    final int left = _left[key] ?? 0;
+    if (left == 0) return false;
+    _left[key] = left - 1;
+    return true;
+  }
+}
+
+/// Yedekteki tek araç ve kayıtları.
+class BackupVehicle {
+  const BackupVehicle({
     required this.vehicle,
     required this.fuelEntries,
     required this.expenses,
     required this.reminders,
-    required this.invalidItems,
+    this.glovebox,
   });
 
   final Vehicle vehicle;
   final List<FuelEntry> fuelEntries;
   final List<VehicleExpense> expenses;
   final List<ServiceReminder> reminders;
+  final VehicleGloveboxProfile? glovebox;
+}
+
+/// Kontak yedek dosyası: hesaptaki bütün araçlar, kayıtları, torpido bilgileri
+/// ve sürücüler. Fotoğraflar girmez (spec 24 §4).
+///
+/// Bozuk tekil kayıtlar atlanır ve sayılır; dosyanın tamamı geçersizse
+/// [AppException] fırlatılır. Tek araçlık eski dosyalar (sürüm 1 ve 2) okunur.
+class BackupFile {
+  const BackupFile({
+    required this.vehicles,
+    this.drivers = const <Driver>[],
+    this.invalidItems = 0,
+  });
+
+  final List<BackupVehicle> vehicles;
+  final List<Driver> drivers;
   final int invalidItems;
 
-  static const int maxBytes = 5 * 1024 * 1024;
+  static const int schemaVersion = 3;
+  static const int maxMegabytes = 20;
+  static const int maxBytes = maxMegabytes * 1024 * 1024;
   static const int maxItemsPerList = 20000;
 
   static String expenseKey(VehicleExpense x) =>
       '${x.category.code}|${x.amount.toStringAsFixed(2)}|'
       '${x.recordedAt.year}-${x.recordedAt.month}-${x.recordedAt.day}';
 
-  static BackupPayload parse(String raw) {
+  static String reminderKey(ServiceReminder r) => '${r.type.code}|${r.title}';
+
+  String encode() {
+    // Sahip, araç ve fotoğraf yolu geri yüklemede kullanılmaz
+    const Set<String> skipped = <String>{
+      'ownerId',
+      'owner_id',
+      'vehicleId',
+      'vehicle_id',
+      'driverName',
+      'odometerImagePath',
+      'receiptImagePath',
+      'updated_at',
+    };
+    Map<String, Object?> slim(Map<String, Object?> m) => <String, Object?>{
+      for (final MapEntry<String, Object?> e in m.entries)
+        if (e.value != null && !skipped.contains(e.key)) e.key: e.value,
+    };
+    return jsonEncode(<String, Object?>{
+      'schemaVersion': schemaVersion,
+      'exportedAt': DateTime.now().toIso8601String(),
+      'drivers': <Object?>[for (final Driver d in drivers) slim(d.toJson())],
+      'vehicles': <Object?>[
+        for (final BackupVehicle v in vehicles)
+          <String, Object?>{
+            'vehicle': slim(v.vehicle.toJson()),
+            'fuelEntries': <Object?>[
+              for (final FuelEntry e in v.fuelEntries) slim(e.toJson()),
+            ],
+            'expenses': <Object?>[
+              for (final VehicleExpense x in v.expenses) slim(x.toJson()),
+            ],
+            'reminders': <Object?>[
+              for (final ServiceReminder r in v.reminders) slim(r.toJson()),
+            ],
+            if (v.glovebox != null) 'glovebox': slim(v.glovebox!.toDbMap()),
+          },
+      ],
+    });
+  }
+
+  static BackupFile parse(String raw) {
     if (raw.length > maxBytes) {
-      throw AppException(tr('Yedek dosyası çok büyük (en fazla 5 MB).'));
+      throw AppException(
+        tr('Dosya çok büyük (en fazla {0} MB).', <Object?>[maxMegabytes]),
+      );
     }
-    final Object? decoded;
+    final Object? root;
     try {
-      decoded = jsonDecode(raw);
+      root = jsonDecode(raw);
     } on FormatException {
       throw AppException(tr('Dosya geçerli bir Kontak yedeği (JSON) değil.'));
     }
-    if (decoded is! Map<String, Object?>) {
+    if (root is! Map<String, Object?>) {
       throw AppException(tr('Dosya geçerli bir Kontak yedeği (JSON) değil.'));
     }
-    final Object? version = decoded['schemaVersion'];
-    if (version is! int || version < 1 || version > 2) {
+    final Object? version = root['schemaVersion'];
+    if (version is! int || version < 1 || version > schemaVersion) {
       throw AppException(tr('Desteklenmeyen yedek sürümü.'));
-    }
-    final Map<String, Object?> root = decoded;
-    final Object? vehicleRaw = root['vehicle'];
-    if (vehicleRaw is! Map<String, Object?>) {
-      throw AppException(tr('Yedekte araç bilgisi bulunamadı.'));
     }
 
     final DateTime now = DateTime.now();
-    final Vehicle vehicle;
-    try {
-      vehicle = Vehicle.fromMap(_withDefaults(vehicleRaw, now));
-    } catch (_) {
-      throw AppException(tr('Yedekteki araç bilgisi okunamadı.'));
-    }
-    if (vehicle.name.trim().length < 2 ||
-        vehicle.plate.trim().length < 4 ||
-        vehicle.plate.length > 16 ||
-        vehicle.initialKm < 0) {
-      throw AppException(tr('Yedekteki araç adı veya plakası geçersiz.'));
-    }
-
     int invalid = 0;
-    List<T> readList<T>(String key, T Function(Map<String, Object?>) read) {
-      final Object? list = root[key];
+    List<T> readList<T>(Object? list, T Function(Map<String, Object?>) read) {
       if (list is! List) return <T>[];
       final List<T> out = <T>[];
       for (final Object? item in list.take(maxItemsPerList)) {
@@ -121,15 +183,74 @@ class BackupPayload {
       return out;
     }
 
-    final List<FuelEntry> entries = readList(
-      'fuelEntries',
-      FuelEntry.fromMap,
-    )..sort((FuelEntry a, FuelEntry b) => a.odometerKm.compareTo(b.odometerKm));
-    return BackupPayload(
-      vehicle: vehicle,
-      fuelEntries: entries,
-      expenses: readList('expenses', VehicleExpense.fromMap),
-      reminders: readList('reminders', ServiceReminder.fromMap),
+    BackupVehicle readVehicle(Map<String, Object?> source) {
+      final Object? vehicleRaw = source['vehicle'];
+      if (vehicleRaw is! Map<String, Object?>) {
+        throw AppException(tr('Yedekte araç bilgisi bulunamadı.'));
+      }
+      final Vehicle vehicle;
+      try {
+        vehicle = Vehicle.fromMap(_withDefaults(vehicleRaw, now));
+      } catch (_) {
+        throw AppException(tr('Yedekteki araç bilgisi okunamadı.'));
+      }
+      if (vehicle.name.trim().length < 2 ||
+          vehicle.plate.trim().length < 4 ||
+          vehicle.plate.length > 16 ||
+          vehicle.initialKm < 0) {
+        throw AppException(tr('Yedekteki araç adı veya plakası geçersiz.'));
+      }
+      final Object? glovebox = source['glovebox'];
+      return BackupVehicle(
+        vehicle: vehicle,
+        fuelEntries: readList(source['fuelEntries'], FuelEntry.fromMap)
+          ..sort(
+            (FuelEntry a, FuelEntry b) => a.odometerKm.compareTo(b.odometerKm),
+          ),
+        expenses: readList(source['expenses'], VehicleExpense.fromMap),
+        reminders: readList(source['reminders'], ServiceReminder.fromMap),
+        glovebox: glovebox == null
+            ? null
+            : readList(
+                <Object?>[glovebox],
+                (Map<String, Object?> m) =>
+                    VehicleGloveboxProfile.fromMap(<String, Object?>{
+                      ...m,
+                      'vehicle_id': 'backup',
+                      'owner_id': 'backup',
+                    }),
+              ).firstOrNull,
+      );
+    }
+
+    if (version < 3) {
+      return BackupFile(
+        vehicles: <BackupVehicle>[readVehicle(root)],
+        invalidItems: invalid,
+      );
+    }
+    final List<BackupVehicle> vehicles = <BackupVehicle>[];
+    AppException? failure;
+    final Object? list = root['vehicles'];
+    for (final Object? item
+        in list is List ? list.take(maxItemsPerList) : const <Object?>[]) {
+      try {
+        vehicles.add(
+          readVehicle(
+            item is Map<String, Object?> ? item : const <String, Object?>{},
+          ),
+        );
+      } on AppException catch (e) {
+        failure = e;
+        invalid++;
+      }
+    }
+    if (vehicles.isEmpty) {
+      throw failure ?? AppException(tr('Yedekte araç bilgisi bulunamadı.'));
+    }
+    return BackupFile(
+      vehicles: vehicles,
+      drivers: readList(root['drivers'], Driver.fromMap),
       invalidItems: invalid,
     );
   }

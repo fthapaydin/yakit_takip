@@ -5,9 +5,9 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
-/// Üretilen dosyayı paylaşım menüsüyle verir.
+/// Üretilen dosyayı paylaşım menüsüyle verir. Kullanıcı vazgeçerse false.
 abstract final class FileExport {
-  static Future<void> deliver(
+  static Future<bool> deliver(
     BuildContext context, {
     required String fileName,
     required List<int> bytes,
@@ -23,10 +23,10 @@ abstract final class FileExport {
     await dir.create(recursive: true);
     final File file = File(p.join(dir.path, fileName));
     await file.writeAsBytes(bytes, flush: true);
-    if (!context.mounted) return;
+    if (!context.mounted) return false;
     // iPad paylaşım penceresinin konumu
     final RenderBox? box = context.findRenderObject() as RenderBox?;
-    await SharePlus.instance.share(
+    final ShareResult result = await SharePlus.instance.share(
       ShareParams(
         files: <XFile>[XFile(file.path, mimeType: mimeType)],
         subject: subject,
@@ -36,5 +36,6 @@ abstract final class FileExport {
             : box.localToGlobal(Offset.zero) & box.size,
       ),
     );
+    return result.status != ShareResultStatus.dismissed;
   }
 }

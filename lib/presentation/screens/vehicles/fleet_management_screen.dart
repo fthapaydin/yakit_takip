@@ -11,6 +11,7 @@ import '../../../domain/entities/fleet_overview.dart';
 import '../../../domain/entities/vehicle.dart';
 import '../../../domain/services/release_notes.dart';
 import '../../providers/auth_provider.dart';
+import '../../providers/backup_provider.dart';
 import '../../providers/fleet_provider.dart';
 import '../../providers/release_provider.dart';
 import '../../widgets/guarded_actions.dart';
@@ -173,6 +174,20 @@ class FleetManagementView extends ConsumerWidget {
               LedgerRow(
                 icon: Icons.storage_outlined,
                 label: tr('Kayıtlar'),
+                note: cfg.mode == DataBackendMode.localSecure
+                    ? switch (ref.watch(lastBackupProvider)) {
+                        AsyncData<DateTime?>(value: null) => tr(
+                          'Yedek alınmadı',
+                        ),
+                        AsyncData<DateTime?>(:final DateTime value) => tr(
+                          'Son yedek: {0}',
+                          <Object?>[
+                            TrFormatters.dateTime(value, includeTime: false),
+                          ],
+                        ),
+                        _ => null,
+                      }
+                    : null,
                 value: cfg.mode == DataBackendMode.localSecure
                     ? tr('Bu cihazda')
                     : (Uri.tryParse(cfg.apiBaseUrl)?.host ?? cfg.apiBaseUrl),

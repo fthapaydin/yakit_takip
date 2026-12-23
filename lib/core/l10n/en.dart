@@ -194,8 +194,6 @@ const Map<String, String> kEnglish = <String, String>{
   'Kontak yedeği': 'Kontak backup',
   '{0}: {1} kayıt aktarıldı{2}{3}.':
       '{0}: {1} {1|record|records} imported{2}{3}.',
-  'Yedek dosyası çok büyük (en fazla 5 MB).':
-      'The backup is too large (5 MB at most).',
   'Dosya geçerli bir Kontak yedeği (JSON) değil.':
       'This isn\'t a valid Kontak backup (JSON).',
   'Desteklenmeyen yedek sürümü.': 'Unsupported backup version.',
@@ -440,13 +438,15 @@ const Map<String, String> kEnglish = <String, String>{
   'Kontak yakıt ve masraf dökümü': 'Kontak fuel and expense records',
   'Kontak araç yedeği': 'Kontak vehicle backup',
   'Dosya seçin': 'Choose a file',
-  'Dosya çok büyük (en fazla 5 MB).': 'The file is too large (5 MB at most).',
+  'Dosya çok büyük (en fazla {0} MB).':
+      'The file is too large ({0} MB at most).',
   'Metinden aktar': 'Import from text',
   'Tarih;Km;Litre;Birim fiyat;Tutar;İstasyon':
       'Date;Km;Litres;Unit price;Total;Station',
   'Dışarı aktar': 'Export',
   'Excel tablosu': 'Excel table',
   'Yedek dosyası': 'Backup file',
+  'Tüm araçlar, fotoğraflar hariç': 'All vehicles, without photos',
   'İçeri aktar': 'Import',
   'Fuelio, Drivvo veya Excel (CSV)': 'Fuelio, Drivvo or Excel (CSV)',
   'Metin yapıştır': 'Paste text',
@@ -479,6 +479,8 @@ const Map<String, String> kEnglish = <String, String>{
   'Sistem': 'System',
   'Hesap': 'Account',
   'Kayıtlar': 'Records',
+  'Yedek alınmadı': 'No backup yet',
+  'Son yedek: {0}': 'Last backup: {0}',
   'Bu cihazda': 'On this device',
   'Şifre değiştirildi.': 'Password changed.',
   'Çıkış yapılsın mı?': 'Sign out?',

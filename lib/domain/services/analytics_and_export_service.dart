@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import '../../core/l10n/l10n.dart';
 import '../../core/validators/input_limits.dart';
 import '../../core/formatters/tr_formatters.dart';
@@ -384,29 +382,6 @@ class AnalyticsAndExportService {
       _english ? v.toStringAsFixed(2) : TrFormatters.decimal(v);
 
   static String _csvInteger(int v) => _english ? '$v' : TrFormatters.integer(v);
-
-  static String buildFullBackupJson({
-    required Vehicle vehicle,
-    required List<FuelEntry> entries,
-    required List<VehicleExpense> expenses,
-    required List<ServiceReminder> reminders,
-  }) {
-    final Map<String, Object?> payload = <String, Object?>{
-      'schemaVersion': 2,
-      'exportedAt': DateTime.now().toIso8601String(),
-      'vehicle': vehicle.toJson(),
-      'fuelEntries': entries
-          .map((FuelEntry e) => e.toJson())
-          .toList(growable: false),
-      'expenses': expenses
-          .map((VehicleExpense e) => e.toJson())
-          .toList(growable: false),
-      'reminders': reminders
-          .map((ServiceReminder r) => r.toJson())
-          .toList(growable: false),
-    };
-    return const JsonEncoder.withIndent('  ').convert(payload);
-  }
 
   static const int maxImportLines = 20000;
 

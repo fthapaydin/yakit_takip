@@ -11,6 +11,7 @@ import '../../../domain/entities/app_user.dart';
 import '../../../domain/entities/vehicle.dart';
 import '../../../domain/services/analytics_and_export_service.dart';
 import '../../../domain/services/backup_codec.dart';
+import '../../providers/backup_provider.dart';
 import '../../providers/fleet_provider.dart';
 import '../../widgets/kontak_widgets.dart';
 
@@ -30,8 +31,6 @@ class _DataPortabilitySectionState
     extends ConsumerState<DataPortabilitySection> {
   final TextEditingController _pasteCtrl = TextEditingController();
   bool _busy = false;
-
-  static const int _maxFileBytes = 5 * 1024 * 1024;
 
   @override
   void dispose() {
@@ -87,35 +86,34 @@ class _DataPortabilitySectionState
   });
 
   Future<void> _exportBackup() => _run(() async {
-    final FleetState fleet = ref.read(fleetControllerProvider);
-    final String json = AnalyticsAndExportService.buildFullBackupJson(
-      vehicle: widget.vehicle,
-      entries: fleet.entries,
-      expenses: fleet.expenses,
-      reminders: fleet.reminders,
-    );
-    await FileExport.deliver(
+    final String json = await ref
+        .read(fleetControllerProvider.notifier)
+        .buildBackup();
+    if (!mounted) return;
+    final DateTime now = DateTime.now();
+    final bool shared = await FileExport.deliver(
       context,
-      fileName: 'kontak_yedek_${safeFileStem(widget.vehicle.plate)}.json',
+      fileName: 'kontak_yedek_${now.toIso8601String().substring(0, 10)}.json',
       bytes: utf8.encode(json),
       mimeType: 'application/json',
       subject: tr('Kontak araç yedeği'),
     );
+    if (shared) await ref.read(lastBackupProvider.notifier).mark(now);
   });
 
-  Future<String?> _pickTextFile() async {
+  Future<String?> _pickTextFile({int megabytes = 5}) async {
     final PlatformFile? picked = await FilePicker.pickFile(
       dialogTitle: tr('Dosya seçin'),
     );
     if (picked == null) return null;
+    final AppException tooLarge = AppException(
+      tr('Dosya çok büyük (en fazla {0} MB).', <Object?>[megabytes]),
+    );
+    final int limit = megabytes * 1024 * 1024;
     final int? size = await picked.length();
-    if (size != null && size > _maxFileBytes) {
-      throw AppException(tr('Dosya çok büyük (en fazla 5 MB).'));
-    }
+    if (size != null && size > limit) throw tooLarge;
     final List<int> bytes = await picked.readAsBytes();
-    if (bytes.length > _maxFileBytes) {
-      throw AppException(tr('Dosya çok büyük (en fazla 5 MB).'));
-    }
+    if (bytes.length > limit) throw tooLarge;
     return utf8.decode(bytes, allowMalformed: true);
   }
 
@@ -160,7 +158,9 @@ class _DataPortabilitySectionState
   }
 
   Future<void> _restoreBackup() => _run(() async {
-    final String? text = await _pickTextFile();
+    final String? text = await _pickTextFile(
+      megabytes: BackupFile.maxMegabytes,
+    );
     if (text == null) return;
     final ImportReport report = await ref
         .read(fleetControllerProvider.notifier)
@@ -186,6 +186,7 @@ class _DataPortabilitySectionState
             LedgerRow(
               icon: Icons.save_alt,
               label: tr('Yedek dosyası'),
+              note: tr('Tüm araçlar, fotoğraflar hariç'),
               onTap: _busy ? null : _exportBackup,
             ),
           ],

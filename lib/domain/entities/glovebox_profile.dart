@@ -81,6 +81,15 @@ class VehicleGloveboxProfile {
     );
   }
 
+  VehicleGloveboxProfile copyFor({
+    required String vehicleId,
+    required String ownerId,
+  }) => VehicleGloveboxProfile.fromMap(<String, Object?>{
+    ...toDbMap(),
+    'vehicle_id': vehicleId,
+    'owner_id': ownerId,
+  });
+
   Map<String, Object?> toDbMap() => <String, Object?>{
     'vehicle_id': vehicleId,
     'owner_id': ownerId,

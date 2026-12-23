@@ -55,6 +55,7 @@ android {
         release {
             // Anahtar yoksa deneme anahtarı: telefona kurulur ama mağaza kabul etmez.
             signingConfig = signingConfigs.getByName(if (storeKey.isEmpty()) "debug" else "store")
+            proguardFiles("proguard-rules.pro")
         }
     }
 }
