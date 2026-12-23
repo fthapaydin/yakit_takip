@@ -26,11 +26,13 @@ class MaskedImageOutput {
 class SecureReceiptImageProcessor {
   const SecureReceiptImageProcessor._();
 
-  static Future<MaskedImageOutput> processInIsolate({
+  /// Telefonda arka planda çalışır. Web, [processSync]'i kendi derlemesinden
+  /// çağırır (webapp/core/media.dart).
+  static Future<MaskedImageOutput> process({
     required Uint8List sourceBytes,
     required ReceiptMaskPlan plan,
     int maxDimension = 1280,
-  }) {
+  }) async {
     return Isolate.run<MaskedImageOutput>(
       () => processSync(
         sourceBytes: sourceBytes,
@@ -81,6 +83,8 @@ class SecureReceiptImageProcessor {
       interpolation: img.Interpolation.linear,
     );
 
+    final img.Image softPaper = img.Image.from(blurredBg);
+
     // Dış alanı %54 karartarak odak penceresini netleştir
     for (final img.Pixel p in blurredBg) {
       p
@@ -95,14 +99,31 @@ class SecureReceiptImageProcessor {
     final int fx2 = (plan.focusRegion.right * w).round().clamp(fx1 + 1, w);
     final int fy2 = (plan.focusRegion.bottom * h).round().clamp(fy1 + 1, h);
 
-    final img.Image sharpFocusCrop = img.copyCrop(
-      sharp,
-      x: fx1,
-      y: fy1,
-      width: fx2 - fx1,
-      height: fy2 - fy1,
-    );
-    img.compositeImage(blurredBg, sharpFocusCrop, dstX: fx1, dstY: fy1);
+    void place(img.Image source, int x1, int y1, int x2, int y2) {
+      if (x2 <= x1 || y2 <= y1) return;
+      img.compositeImage(
+        blurredBg,
+        img.copyCrop(source, x: x1, y: y1, width: x2 - x1, height: y2 - y1),
+        dstX: x1,
+        dstY: y1,
+      );
+    }
+
+    final List<OcrNormalizedBox>? keep = plan.keepBoxes;
+    if (keep == null) {
+      place(sharp, fx1, fy1, fx2, fy2);
+    } else {
+      place(softPaper, fx1, fy1, fx2, fy2);
+      for (final OcrNormalizedBox b in keep) {
+        place(
+          sharp,
+          (b.left * w).floor().clamp(fx1, fx2),
+          (b.top * h).floor().clamp(fy1, fy2),
+          (b.right * w).ceil().clamp(fx1, fx2),
+          (b.bottom * h).ceil().clamp(fy1, fy2),
+        );
+      }
+    }
 
     // Fiş içindeki hassas PII / ödeme / kart / VKN satırlarını yoğun blurlama + koyu maske ile kapat
     int redactedCount = 0;

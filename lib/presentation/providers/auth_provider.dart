@@ -216,6 +216,25 @@ class AuthController extends Notifier<AuthState> {
     }
   }
 
+  /// Hesabı ve bütün kayıtlarını kalıcı olarak siler. Hata iletisi döner,
+  /// başarılıysa null.
+  Future<String?> deleteAccount(String password) async {
+    final AppUser? user = state.user;
+    if (user == null) return null;
+    try {
+      await ref
+          .read(authRepositoryProvider)
+          .deleteAccount(userId: user.id, password: password);
+    } on AppException catch (e) {
+      return e.message;
+    } catch (_) {
+      return tr('Hesap silinemedi. Tekrar deneyin.');
+    }
+    await ref.read(reminderNotificationServiceProvider).cancelAll();
+    state = const AuthState(isInitializing: false);
+    return null;
+  }
+
   void dismissRecoveryKeyBanner() {
     state = state.copyWith(clearRecoveryKey: true);
   }

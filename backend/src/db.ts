@@ -139,6 +139,31 @@ export function openDatabase(dbFilePath: string): DatabaseSync {
       COMMIT;
     `);
   }
+  // V15 göçü: web'de gider fotoğrafı ve torpido bilgileri de sunucuda durur
+  const expenseColumns = db.prepare('PRAGMA table_info(vehicle_expenses)').all() as Array<{ name: string }>;
+  if (!expenseColumns.some((c) => c.name === 'image_bytes')) {
+    db.exec('ALTER TABLE vehicle_expenses ADD COLUMN image_bytes INTEGER NOT NULL DEFAULT 0;');
+  }
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS vehicle_glovebox (
+      vehicle_id TEXT PRIMARY KEY,
+      owner_id TEXT NOT NULL,
+      engine_oil_spec TEXT,
+      oil_capacity_liters TEXT,
+      tire_size_pressure TEXT,
+      active_tire_season TEXT NOT NULL DEFAULT 'summer',
+      tire_mounted_at_km INTEGER,
+      battery_install_date TEXT,
+      insurance_policy_no TEXT,
+      kasko_policy_no TEXT,
+      roadside_phone TEXT,
+      part_codes_notes TEXT,
+      updated_at TEXT NOT NULL,
+      FOREIGN KEY (vehicle_id) REFERENCES vehicles(id) ON DELETE CASCADE,
+      FOREIGN KEY (owner_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+    CREATE INDEX IF NOT EXISTS idx_vehicle_expenses_owner_image ON vehicle_expenses(owner_id, image_bytes);
+  `);
   db.exec(`
     CREATE INDEX IF NOT EXISTS idx_fuel_entries_owner_image ON fuel_entries(owner_id, image_bytes);
     CREATE INDEX IF NOT EXISTS idx_revoked_tokens_expiry ON revoked_tokens(expires_at);

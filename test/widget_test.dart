@@ -304,6 +304,8 @@ void main() {
       scrollable: find.byType(Scrollable).last,
     );
     expect(find.text('99.0.0 hazır'), findsOneWidget);
+    await tester.ensureVisible(find.text('Yenilikler'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Yenilikler'));
     await tester.pumpAndSettle();
     expect(find.text('Sürüm $kAppVersion'), findsOneWidget);
@@ -314,6 +316,48 @@ void main() {
     await tester.tap(find.text('Geç'));
     await tester.pumpAndSettle();
     expect(find.text('Tanıtım'), findsOneWidget);
+  });
+
+  testWidgets('geniş ekranda kenar menüsü, dar ekranda alt menü çıkar', (
+    WidgetTester tester,
+  ) async {
+    addTearDown(tester.view.reset);
+    tester.view.devicePixelRatio = 1;
+    for (final (Size size, bool wide) in <(Size, bool)>[
+      (const Size(1280, 800), true),
+      (const Size(900, 600), true),
+      (const Size(899, 800), false),
+      (const Size(320, 640), false),
+    ]) {
+      tester.view.physicalSize = size;
+      await start(tester, device: _tr, signedIn: true);
+      // Marka adı yalnızca kenar menüsündeyken iki yerde yazar
+      expect(
+        find.text('Kontak'),
+        wide ? findsNWidgets(2) : findsOneWidget,
+        reason: '$size',
+      );
+      for (final String tab in <String>['Geçmiş', 'Bakım', 'Rapor', 'Garaj']) {
+        await tester.tap(find.text(tab).last);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: '$size $tab');
+      }
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+    }
+  });
+
+  testWidgets('gizlilik politikası kayıt sayfasından açılır', (
+    WidgetTester tester,
+  ) async {
+    await start(tester, device: _tr);
+    await tester.tap(find.text('Hesap oluştur'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Gizlilik politikası'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Gizlilik politikası'));
+    await tester.pumpAndSettle();
+    expect(find.text('Kısaca'), findsOneWidget);
   });
 
   testWidgets('oturumu açık eski kullanıcı tanıtım değil yenilik görür', (

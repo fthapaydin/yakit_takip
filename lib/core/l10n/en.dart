@@ -76,28 +76,10 @@ const Map<String, String> kEnglish = <String, String>{
   'Mevcut şifreniz hatalı.': 'Your current password is wrong.',
   'Yeni şifreniz mevcut şifrenizle aynı olamaz.':
       'The new password must be different from the current one.',
-  'Araç adı en az 2 karakter olmalıdır.':
-      'Vehicle name must be at least 2 characters.',
-  'Geçerli bir plaka giriniz (örn. 34 ABC 123).':
-      'Enter a valid plate (e.g. 34 ABC 123).',
-  'Başlangıç kilometresi 0 ile 9.999.999 km arasında olmalıdır.':
-      'Starting odometer must be between 0 and 9,999,999 km.',
-  'Depo kapasitesi 5,00 ile 2.000,00 arasında olmalıdır.':
-      'Tank capacity must be between 5.00 and 2,000.00.',
-  'Araç adı ve plaka bilgisi geçerli olmalıdır.':
-      'Enter a valid vehicle name and plate.',
   'Başlangıç kilometresi ilk yakıt kaydının kilometresinden büyük olamaz.':
       'Starting odometer can\'t be higher than the first fuel record.',
   'Araç bulunamadı.': 'Vehicle not found.',
-  'Şoför adı 2 ile 80 karakter arasında olmalıdır.':
-      'Driver name must be 2 to 80 characters.',
-  'Masraf tutarı 1,00 ₺ ile 10.000.000,00 ₺ arasında olmalıdır.':
-      'Expense must be between ₺1.00 and ₺10,000,000.00.',
-  'Masraf tarihi gelecekte olamaz.':
-      'The expense date can\'t be in the future.',
   'Masraf bulunamadı.': 'Expense not found.',
-  'En az bir hedef kilometre veya hedef tarih belirlemelisiniz.':
-      'Set a target odometer or a target date.',
   'Kontak Yakıt ve Masraf Raporu': 'Kontak fuel and expense report',
   'Yakıt ve Masraf Raporu': 'Fuel and expense report',
   '{0} • Dönem: {1}': '{0} • Period: {1}',
@@ -311,7 +293,6 @@ const Map<String, String> kEnglish = <String, String>{
   'Sunucu adresi': 'Server address',
   'Ad soyad': 'Full name',
   'Şifre (tekrar)': 'Password (again)',
-  'Fotoğraf eklenemedi.': 'The photo couldn\'t be added.',
   'Tutar en az 1,00 ₺ olmalı.': 'The amount must be at least ₺1.00.',
   'Kaydedilemedi, tekrar deneyin.': 'Couldn\'t save. Try again.',
   'Gideri düzenle': 'Edit expense',
@@ -322,8 +303,6 @@ const Map<String, String> kEnglish = <String, String>{
   'Başlık': 'Title',
   'Sayaç': 'Odometer',
   'Not': 'Note',
-  'Fiş ekle': 'Add receipt',
-  'Fişi değiştir': 'Change receipt',
   'Hatırlatıcılar': 'Reminders',
   'Giderler': 'Expenses',
   'Yağ ve filtre': 'Oil and filter',
@@ -359,6 +338,7 @@ const Map<String, String> kEnglish = <String, String>{
       'Personal details couldn\'t be hidden, so the photo wasn\'t saved.',
   'Fotoğraftan değer okunamadı, elle girin.':
       'Nothing could be read from the photo. Enter the values yourself.',
+  'Kamera izni kapalı. Telefon ayarlarından açın veya galeriden seçin.': 'Camera access is off. Turn it on in phone settings or choose from the gallery.',
   'Fotoğraf okunamadı.': 'The photo couldn\'t be read.',
   'Bu değerler doğru mu?': 'Are these values right?',
   'Düzelt': 'Fix',
@@ -366,6 +346,7 @@ const Map<String, String> kEnglish = <String, String>{
   'Kaydı düzenle': 'Edit record',
   'Yakıt ekle': 'Add fuel',
   'Fişi çek': 'Take photo',
+  'Fiş fotoğrafı seç': 'Choose a receipt photo',
   'Galeriden al': 'From gallery',
   'Fotoğraf okunuyor': 'Reading the photo',
   'Fotoğraf eski: {0}': 'Old photo: {0}',
@@ -453,6 +434,7 @@ const Map<String, String> kEnglish = <String, String>{
   'Dolumları tek tek listele': 'List every fill-up',
   'Plakayı gizle': 'Hide plate',
   'PDF paylaş': 'Share PDF',
+  'PDF indir': 'Download PDF',
   'Sürücü ekle': 'Add driver',
   'Ad girin.': 'Enter a name.',
   'Telefon': 'Phone',
@@ -475,6 +457,28 @@ const Map<String, String> kEnglish = <String, String>{
   'Çıkış yapılsın mı?': 'Sign out?',
   'Kayıtlarınız silinmez.': 'Your records won\'t be deleted.',
   'Çıkış yap': 'Sign out',
+  'Yenile': 'Refresh',
+  'Gizlilik politikası': 'Privacy policy',
+  'İletişim': 'Contact',
+  'Veri sorumlusu Kontak uygulamasının geliştiricisidir.':
+      'The data controller is the developer of Kontak.',
+  'Hesabı sil': 'Delete account',
+  'Kayıt denetimi': 'Record checks',
+  'Hatalı değerler telefonda ve web’de aynı kurallarla durdurulur.':
+      'Wrong values are stopped by the same rules on the phone and the web.',
+  'Hesap silinsin mi?': 'Delete your account?',
+  'Araçlarınız, bütün kayıtlar ve fotoğraflar da silinir. '
+          'Geri alınamaz.':
+      'Your vehicles, all records and photos are deleted too. '
+      'This can\'t be undone.',
+  'Şifre doğrulanamadı.': 'The password couldn\'t be verified.',
+  'Hangi bilginin nerede durduğu Garaj sayfasında yazar.':
+      'The Garage page explains what is stored and where.',
+  'Hesap, kayıtlar ve fotoğraflarla birlikte silinir.':
+      'The account is deleted with its records and photos.',
+  'Hesabınız silindi.': 'Your account was deleted.',
+  'Hesap silinemedi. Tekrar deneyin.':
+      'The account couldn\'t be deleted. Try again.',
   'Seçili araç': 'Selected vehicle',
   'Araç işlemleri': 'Vehicle options',
   'Aracın tüm yakıt, gider ve hatırlatıcı kayıtları da silinir. Geri alınamaz.': 'All of its fuel, expense and reminder records will be deleted too. This can\'t be undone.',
@@ -507,7 +511,7 @@ const Map<String, String> kEnglish = <String, String>{
   'Bakım kaydı': 'Service records',
   'Tutarları gizle': 'Hide amounts',
   'Önizleme': 'Preview',
-  'Karne kopyalandı ve kaydedildi.': 'The record was copied and saved.',
+  'Karne kopyalandı.': 'Record copied.',
   'Dosya kaydedilemedi.': 'The file couldn\'t be saved.',
   'Aracı düzenle': 'Edit vehicle',
   'Geçerli bir plaka girin.': 'Enter a valid plate.',
@@ -605,10 +609,169 @@ const Map<String, String> kEnglish = <String, String>{
       'Each vehicle has its own costs, with a PDF report in one tap.',
   'Örnek ekran': 'Sample screen',
   'Kilometre': 'Odometer',
+  'Araç eklendi.': 'Vehicle added.',
+  'Bekleyin': 'Please wait',
+  'Daha eski kayıtlar': 'Older records',
+  'Fotoğraf eklenemedi. Yazıların okunduğu net bir fotoğraf seçin.':
+      'The photo could not be added. Choose a sharp one with readable text.',
+  'Fotoğraf çok büyük.': 'The photo is too large.',
+  'Geri': 'Back',
+  'Km veya tarih girin.': 'Enter a distance or a date.',
+  'Kopyalanamadı, elle yazın.': 'Could not copy, write it down.',
+  'Ortalama {0}': 'Average {0}',
+  'Sunucuya ulaşılamadı. Bağlantınızı kontrol edin.':
+      'Could not reach the server. Check your connection.',
+  'Tarih seçin.': 'Pick a date.',
+  'Yazdım': 'Written down',
+  'Evet. Fuelio, Drivvo veya Excel’den aldığınız CSV dosyasını Rapor sayfasından yükleyin. Aynı kayıt iki kez eklenmez.': 'Yes. Upload a CSV file from Fuelio, Drivvo or Excel on the Reports page. The same record is never added twice.',
+  'Kart ve vergi numarası kaydedilmeden önce karartılır.':
+      'Card and tax numbers are blacked out before saving.',
+  'Merkez': 'City centre',
+  'Sahil yolu': 'Coast road',
+  'Sayfa bölümleri': 'Page sections',
+  'Sorular': 'Questions',
+  'Çevre yolu': 'Ring road',
+  'Örnek fiş': 'Sample receipt',
+  'Üç değeri de yazın.': 'Enter all three values.',
+  'Sayaç, aracın başlangıç kilometresinden ({0}) düşük.':
+      'The odometer is below the starting odometer ({0}).',
+  '30 dakika işlem yapılmazsa hesabınız kapanır.':
+      'You are signed out after 30 minutes without activity.',
+  'Aracınızın yakıt ve masraf defteri':
+      'A fuel and expense log for your vehicle',
+  'Araçlar, kayıtlar ve fotoğraflar da silinir. Garaj sayfasından yapılır.': 'Vehicles, records and photos are deleted too. You do it from the Garage page.',
+  'Açık kalan oturum': 'Forgotten sessions',
+  'Başka uygulamadaki kayıtlarımı aktarabilir miyim?':
+      'Can I bring my records from another app?',
+  'Başlamak için plaka ve kilometre yeterli':
+      'A plate and an odometer reading are enough to start',
+  'Bildirim gelir': 'You get a notification',
+  'Bir hesapta 200 araç, 20.000 yakıt kaydı ve 20.000 gider tutulabilir.': 'One account can hold 200 vehicles, 20,000 fuel records and 20,000 expenses.',
+  'Birden çok araç': 'More than one vehicle',
+  'Bu dosya fotoğraf değil. JPEG veya PNG seçin.':
+      'This file isn\'t a photo. Choose a JPEG or PNG.',
+  'Bu dosya okunamadı. CSV veya Kontak yedeği seçin.':
+      'This file couldn\'t be read. Choose a CSV or a Kontak backup.',
+  'Depoyu doldurmadan yakıt alırsam hesap bozulur mu?':
+      'Do partial fill-ups break the calculation?',
+  'Dosya olarak iner': 'Downloads as a file',
+  'Evet. LPG’li araçta hangi yakıtı aldığınızı seçersiniz, elektrikli araçta miktar kWh yazılır.': 'Yes. For LPG vehicles you pick which fuel you bought, and for electric ones you enter kWh.',
+  'Evet. Rapor sayfasından Excel tablosu, PDF raporu veya yedek dosyası olarak indirirsiniz.': 'Yes. Download them from the Reports page as a spreadsheet, a PDF report or a backup file.',
+  'Fiş fotoğrafı': 'Receipt photo',
+  'Fiş fotoğrafından yakıt kaydı': 'A fuel record from a receipt photo',
+  'Fiş okuma': 'Receipt reading',
+  'Fişin fotoğrafını ekleyin, değerler forma yazılsın. Tüketimi, kilometre maliyetini ve yaklaşan bakımı tek yerde görün.': 'Add a photo of the receipt and the values go into the form. See consumption, cost per km and upcoming service in one place.',
+  'Fişin fotoğrafını çekin veya seçin.':
+      'Take or choose a photo of the receipt.',
+  'Fotoğrafın içindeki konum ve cihaz bilgisi silinir.':
+      'Location and device details inside the photo are removed.',
+  'Gerekir': 'Needed',
+  'Gizlilik ve güvenlik': 'Privacy and security',
+  'Güvenlik': 'Security',
+  'Hayır. Dolumu “Kısmi” olarak işaretleyin, tüketim bir sonraki dolu depoda hesaplanır.': 'No. Mark it as “Partial” and consumption is worked out at the next full tank.',
+  'Her aracın kaydı ayrı tutulur. Filo görünümü toplamı verir, dönem raporu PDF olarak iner.': 'Each vehicle has its own records. The fleet view adds them up, and the period report downloads as a PDF.',
+  'Hesap açarken verilen kurtarma anahtarıyla yeni şifre belirlersiniz. Anahtar bir kez gösterilir, yazıp saklayın.': 'You set a new one with the recovery key you get at sign-up. It is shown once, so write it down.',
+  'Hesap silme': 'Deleting your account',
+  'Kayıt sayısında sınır var mı?': 'Is there a limit on records?',
+  'Kayıtlarımı geri alabilir miyim?': 'Can I get my records out?',
+  'Kayıtların yeri': 'Where records are kept',
+  'Kendi değerlerinizi yazın. Hesap açınca tüketim kayıtlarınızdan gelir.': 'Enter your own values. With an account, consumption comes from your records.',
+  'Kontrol edip kaydedin. Değerler birbirini tutmuyorsa uyarı çıkar.':
+      'Check and save. You get a warning if the values don\'t add up.',
+  'Konum': 'Location',
+  'LPG’li veya elektrikli araç ekleyebilir miyim?':
+      'Can I add an LPG or electric vehicle?',
+  'Lastik ölçüsü, yağ, poliçe ve yol yardım numarası':
+      'Tyre size, oil, policy and roadside assistance number',
+  'Miktar, birim fiyat, tutar ve istasyon forma yazılır.':
+      'Quantity, unit price, amount and station go into the form.',
+  'Paylaşım menüsünden': 'From the share menu',
+  'Reklam ve izleme': 'Ads and tracking',
+  'Silik fişte fotoğrafı atlayıp değerleri elle yazabilirsiniz.':
+      'If the receipt is faded, skip the photo and type the values.',
+  'Sunucuda': 'On the server',
+  'Sık sorulan sorular': 'Frequently asked questions',
+  'Tablo, yedek, PDF': 'Spreadsheet, backup, PDF',
+  'Takılı lastiklerle gidilen yol': 'Distance driven on the current tyres',
+  'Tarayıcı': 'Browser',
+  'Tarayıcının içinde': 'Inside the browser',
+  'Tarayıcınızda okunur. Yalnızca yakıt, tutar, tarih gibi satırlar açık kalır, gerisi karartılıp kaydedilir.': 'Read in your browser. Only lines such as fuel, amount and date stay visible; the rest is blacked out before saving.',
+  'Telefon uygulamasında kayıtların yeri olarak sunucuyu seçerseniz iki tarafta aynı kayıtları görürsünüz.': 'If you choose the server as the place for records in the phone app, you see the same records on both.',
+  'Telefonda ve tarayıcıda': 'On the phone and in the browser',
+  'Telefonun içinde': 'On the phone',
+  'Telefonun içinde veya sunucuda': 'On the phone or on the server',
+  'Uzun süre işlem yapılmadı, oturum kapatıldı.':
+      'You were signed out after a long time without activity.',
+  'Yaklaşan bakım': 'Upcoming service',
+  'Yok. Tek çerez oturumunuz içindir.':
+      'None. The only cookie is for your session.',
+  'Yol kaça gelir': 'What a trip costs',
+  'Özellikler': 'Features',
+  'Özet sayfasının üstünde görünür': 'Shown at the top of the Overview page',
+  'Üst üste yanlış girişler önce yavaşlatılır, sonra durdurulur.':
+      'Repeated wrong sign-ins are slowed down, then blocked.',
+  'İnternet': 'Internet',
+  'Şifre denemeleri': 'Password attempts',
+  'Şifremi unutursam ne olur?': 'What if I forget my password?',
+  '“Bu cihaz” seçiliyse gerekmez': 'Not needed with “This device”',
+  'Android, iOS ve web': 'Android, iOS and web',
+  'Aracı kullanan herkesin yolu, tüketimi ve tutarı ayrı görünür.':
+      'Distance, consumption and cost, separately for everyone who drives.',
+  'Aracı satarken gösterebileceğiniz kilometre ve bakım dökümü.':
+      'A mileage and service history you can show when selling.',
+  'Benzin, dizel, LPG ve elektrik': 'Petrol, diesel, LPG and electric',
+  'Buradaki bütün sayılar yukarıdaki örnek araçtan hesaplanır. Örneğe dolum eklerseniz onlar da değişir.': 'Every number here is worked out from the sample vehicle above. Add a fill-up to it and they change too.',
+  'Faturalı dolumları işaretleyin, indirilecek KDV toplansın.':
+      'Mark invoiced fill-ups and the deductible VAT adds up.',
+  'Faturalı yakıt': 'Invoiced fuel',
+  'Faturalı dolum': 'Invoiced fill-ups',
+  'Hangi istasyonda litreyi kaça aldığınız ve o yakıtla ne yaktığınız.': 'What you pay per litre at each station, and your consumption on that fuel.',
+  'Her dolu depoda hesaplanır, kısmi dolumlar ortalamayı bozmaz.': 'Worked out at every full tank. Partial fill-ups don\'t distort the average.',
+  'Kayıt sayısı': 'Records',
+  'Kayıtlarınızdan çıkanlar': 'What your records tell you',
+  'Kilometre sırası': 'Odometer order',
+  'Lastik, yağ, poliçe': 'Tyres, oil, policy',
+  'Mesafe, km': 'Distance, km',
+  'Reklam yok': 'No ads',
+  'Sayfa': 'Page',
+  'Son dolum': 'Last fill-up',
+  'Soru, öneri veya hata bildirmek için yazın.':
+      'Write to us with a question, an idea or a bug.',
+  'Tarihe veya kilometreye göre hatırlatır, tamamlanınca sıradakini kurar.':
+      'Reminds you by date or km, and sets the next one when it is done.',
+  'Telefon ve tarayıcı': 'Phone and browser',
+  'Toplam gider': 'Total cost',
+  'Tutarlı': 'Consistent',
+  'Tutarsız': 'Inconsistent',
+  'Uygulamayı gör': 'See the app',
+  'Yakıt, bakım ve masraf defteri. Android, iOS ve web.':
+      'A fuel, service and expense log. Android, iOS and web.',
+  'Yakıt, bakım, sigorta, vergi ve otoyol bir arada.':
+      'Fuel, service, insurance, tax and tolls together.',
+  'Yeniden oku': 'Read again',
+  'Yol hesabı': 'Trip cost',
+  '{0} kayıt': '{0} records',
+  'Örneğe dolum ekle': 'Add a fill-up to the sample',
+  'Örneği başa al': 'Reset the sample',
 };
 
 /// Sunucunun döndürdüğü hata metinleri.
 const Map<String, String> kEnglishServer = <String, String>{
+  'Şoför adı 2 ile 80 karakter arasında olmalıdır.':
+      'The driver name must be 2 to 80 characters.',
+  'Telefon yalnızca rakam, boşluk ve + ( ) - . / içerebilir.':
+      'Phone can only contain digits, spaces and + ( ) - . /',
+  'Geçersiz metin.': 'Invalid text.',
+  'İstek türü application/json olmalıdır.':
+      'The request type must be application/json.',
+  'En fazla {0} araç eklenebilir.': 'You can add up to {0} vehicles.',
+  'En fazla {0} sürücü eklenebilir.': 'You can add up to {0} drivers.',
+  'En fazla {0} yakıt kaydı tutulabilir. Eski kayıtları yedekleyip silin.':
+      'You can keep up to {0} fuel records. Back up and delete old ones.',
+  'En fazla {0} gider tutulabilir. Eski kayıtları yedekleyip silin.':
+      'You can keep up to {0} expenses. Back up and delete old ones.',
+  'En fazla {0} hatırlatıcı tutulabilir. Tamamlananları silin.':
+      'You can keep up to {0} reminders. Delete the completed ones.',
   'Ad Soyad 3 ile 80 karakter arasında olmalıdır.':
       'Full name must be 3 to 80 characters.',
   'Araç adı (2-60) ve plaka (4-16 karakter) zorunludur.':
@@ -652,6 +815,7 @@ const Map<String, String> kEnglishServer = <String, String>{
   'Çok fazla istek gönderildi. Lütfen kısa bir süre bekleyiniz.':
       'Too many requests. Wait a moment.',
   'İstek çok büyük.': 'The request is too large.',
+  'Geçersiz lastik türü.': 'Invalid tyre type.',
   'Şifre doğrulanamadı.': 'The password couldn\'t be verified.',
   'Şifre e-posta adresinizi içeremez.':
       'Password can\'t contain your email address.',
@@ -684,6 +848,7 @@ const Map<String, String> kEnglishServer = <String, String>{
 const Map<String, String> kEnglishServerFields = <String, String>{
   'Not': 'Note',
   'Telefon': 'Phone',
+  'Torpido bilgisi': 'Glovebox detail',
   'Şoför': 'Driver',
   'Yakıt alt türü': 'Fuel grade',
   'İstasyon adı': 'Station name',

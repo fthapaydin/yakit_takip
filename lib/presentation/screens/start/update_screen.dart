@@ -8,10 +8,10 @@ import '../../../domain/entities/app_release.dart';
 import '../../../domain/services/release_notes.dart';
 import '../../providers/release_provider.dart';
 import '../../widgets/kontak_widgets.dart';
+import '../../widgets/wide_layout.dart';
 
-void openUpdateScreen(BuildContext context, AppUpdate update) => Navigator.of(
-  context,
-).push(MaterialPageRoute<void>(builder: (_) => UpdateScreen(update: update)));
+void openUpdateScreen(BuildContext context, AppUpdate update) =>
+    openPage<void>(context, UpdateScreen(update: update));
 
 /// Mağazadaki yeni sürüm. Zorunluysa geçilemez, değilse "Sonra" denebilir.
 class UpdateScreen extends ConsumerWidget {

@@ -1,10 +1,10 @@
-# Kontak — Yakıt, Kadran ve Araç Sicil Defteri (Android & iOS)
+# Kontak — Yakıt, Kadran ve Araç Sicil Defteri (Android, iOS ve Web)
 
 Araçların yakıt alımlarını, kadran (kilometre sayacı) ekran görüntülerini/fotoğraflarını ve iki yakıt alımı arasındaki **yapılan kilometre (`+750 km`)**, **yakıt/maliyet farkı**, **100 km ortalama tüketim (`L/100 km`)** ve **km başına maliyet (`₺/km`)** analizlerini Türkiye sayı/para standartlarına (`1.000.000,00 ₺`) uygun olarak takip eden mobil uygulama.
 
 ## Temel Özellikler
 
-- **Yalnızca Mobil (Android & iOS):** Flutter ile sadece `android` ve `ios` hedefleri için optimize edilmiştir.
+- **Android, iOS ve web:** Mobil uygulama Flutter, web uygulaması React ile yazılmıştır; ikisi aynı kuralları kullanır.
 - **Türkiye (`tr_TR`) Rakam ve Para Standardı:** Binlik nokta, ondalık virgül (`1.000.000,00 ₺`, `143.050 km`, `48,50 L`) ve yazarken canlı binlik/virgül formatlama.
 - **Maskeli & Blurlu Fiş / Fatura / Kadran OCR + Bozuk Fiş Çarpım Motoru:** Google ML Kit ve arka plan `Isolate` görsel işleme motoru (`SecureReceiptImageProcessor`) ile sadece fiş/fatura/kadran bölgesini net bırakır; dış alanları ve fiş üzerindeki hassas satırları (**Kredi Kartı PAN, POS onay kodu, VKN/TCKN, müşteri adresi**) güçlü biçimde blurlayarak maskeler ve **EXIF GPS meta verilerini tamamen temizleyerek** kaydeder. Fiş yıpranmış veya toplam satırı bozuksa **`Toplam Tutar = Alınan Litre × Litre Fiyatı`** çarpımını ve **aradaki mesafeyi** otomatik hesaplar; ikincil alanları kapalı tutar.
 - **Çoklu Araç & Filo Takip Panosu (`Tüm Filo`):** Tek sorgulu SQL optimizasyonuyla birden fazla aracın (şahsi çoklu araç veya ticari filo) toplam mesafesini, toplam yakıt/gider harcamasını, araç bazlı son kilometre ve `L/100 km` tüketimini, plaka/sürücü aramasını ve tek dokunuşla seçili araca yakıt ekleme akışını sunar.
@@ -46,6 +46,8 @@ Tüm teknik şartnameler [`specs/`](./specs) klasöründedir:
 - [`16-v12-abuse-limits-and-receipt-reading-spec.md`](./specs/16-v12-abuse-limits-and-receipt-reading-spec.md) — V12 Kötüye Kullanım Sınırları ve Fiş Okuma
 - [`17-v13-languages-and-start-screens-spec.md`](./specs/17-v13-languages-and-start-screens-spec.md) — V13 Dil Desteği, Açılış ve Karşılama
 - [`18-v14-intro-versions-and-whats-new-spec.md`](./specs/18-v14-intro-versions-and-whats-new-spec.md) — V14 Tanıtım, Sürüm Kontrolü ve Yenilikler
+- [`19-v15-web-app-and-privacy-spec.md`](./specs/19-v15-web-app-and-privacy-spec.md) — V15 Web Uygulaması ve Gizlilik Politikası
+- [`20-v16-limits-web-security-and-landing-spec.md`](./specs/20-v16-limits-web-security-and-landing-spec.md) — V16 Sınırlar, Web Güvenliği ve Karşılama Sayfası
 
 ## Çalıştırma ve Testler
 
@@ -57,12 +59,30 @@ flutter test
 flutter run
 ```
 
+### Web Uygulaması
+`webapp/` klasöründe React ile yazılmıştır; sayfayı ve kayıtları `backend/` sunar. Hesap, doğrulama, biçim, çeviri, fiş okuma ve PDF kuralları mobil uygulamanın Dart kodundan derlenir, ikinci kez yazılmaz. Derlemek için Node 22+ ile Flutter SDK gerekir.
+```bash
+cd webapp
+npm install
+npm run build                       # Dart kuralları + React -> webapp/dist
+npm test                            # kurallar + web istemcisi gerçek sunucuya karşı
+npm run test:rules                  # telefonun kural testleri, JavaScript'e derlenmiş
+npm run test:browser                # derlenmiş site, görünmez Chrome/Edge ile baştan sona
+cd ../backend
+WEB_ROOT=../webapp/dist npm start   # http://localhost:4000
+```
+Geliştirirken `backend/` açıkken `webapp/` içinde `npm run dev` yeterlidir. `lib/` altındaki kurallar değişince `npm run core` çalıştırın.
+İnternete açarken önünde HTTPS olmalıdır, oturum çerezi aksi halde saklanmaz. Ayrıntılar: [`specs/19`](./specs/19-v15-web-app-and-privacy-spec.md).
+
+### Gizlilik Politikası
+Metin [`privacy_policy.dart`](./lib/domain/services/privacy_policy.dart) dosyasındadır. Değiştirince `dart run tool/build_privacy_pages.dart` çalıştırın; web'de `/gizlilik` ve `/privacy` adreslerinde yayınlanır.
+
 ### Yeni Sürüm Çıkarma
-1. `pubspec.yaml` içindeki `version` değerini artırın (`1.2.0+3`).
+1. `pubspec.yaml` içindeki `version` değerini artırın (`1.3.0+4`).
 2. `lib/domain/services/release_notes.dart` içinde `kAppVersion` değerini artırın, listenin başına kullanıcının göreceği notları ekleyin, İngilizcelerini `lib/core/l10n/en.dart` dosyasına yazın. Eksik kalırsa testler uyarır.
 3. Mağazada yayınlandıktan sonra sunucuda `APP_LATEST_VERSION` değerini güncelleyin. Eski sürümleri kapatmak gerekirse `APP_MIN_VERSION` kullanın.
 
-Sunucusuz kullanımda sürüm bilgisi herhangi bir https adresindeki `{"latest": "1.2.0", "minimum": null}` dosyasından da okunabilir: `flutter build … --dart-define=VERSION_CHECK_URL=https://…`
+Sunucusuz kullanımda sürüm bilgisi herhangi bir https adresindeki `{"latest": "1.3.0", "minimum": null}` dosyasından da okunabilir: `flutter build … --dart-define=VERSION_CHECK_URL=https://…`
 
 ### İsteğe Bağlı Merkezi Backend API (`backend/`)
 ```bash

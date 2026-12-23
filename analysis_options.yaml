@@ -12,6 +12,9 @@ include: package:flutter_lints/flutter.yaml
 analyzer:
   exclude:
     - build/**
+    - webapp/node_modules/**
+    - webapp/dist/**
+    - webapp/public/**
     - android/**
     - ios/**
 

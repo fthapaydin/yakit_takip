@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/formatters/tr_input_formatters.dart';
+import '../../../core/validators/input_limits.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/validators/app_validators.dart';
 import '../../providers/auth_provider.dart';
@@ -104,6 +106,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
               ],
               TextFormField(
                 controller: _emailCtrl,
+                inputFormatters: limitTo(InputLimits.email),
                 keyboardType: TextInputType.emailAddress,
                 textInputAction: TextInputAction.next,
                 autocorrect: false,
@@ -128,6 +131,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
               const SizedBox(height: 12),
               TextFormField(
                 controller: _newPasswordCtrl,
+                inputFormatters: limitTo(InputLimits.password),
                 obscureText: _obscurePassword,
                 textInputAction: TextInputAction.next,
                 onChanged: (_) => setState(() {}),
@@ -149,6 +153,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
               const SizedBox(height: 14),
               TextFormField(
                 controller: _confirmCtrl,
+                inputFormatters: limitTo(InputLimits.password),
                 obscureText: _obscurePassword,
                 textInputAction: TextInputAction.done,
                 onFieldSubmitted: (_) => _submit(),

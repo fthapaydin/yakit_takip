@@ -2,8 +2,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/validators/input_limits.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/formatters/tr_formatters.dart';
+import '../../../core/formatters/tr_input_formatters.dart';
 import '../../../domain/entities/app_user.dart';
 import '../../../domain/entities/vehicle.dart';
 import '../../providers/fleet_provider.dart';
@@ -133,7 +135,7 @@ class _VehicleFormSheetState extends ConsumerState<_VehicleFormSheet> {
             controller: _plateCtrl,
             textInputAction: TextInputAction.next,
             textCapitalization: TextCapitalization.characters,
-            maxLength: 12,
+            maxLength: InputLimits.plate,
             // Plaka yalnızca Latin harf, rakam ve boşluk içerir (dosya adı
             // ve PDF'de güvenli; "34/AB" gibi yol karakterleri engellenir)
             inputFormatters: <TextInputFormatter>[
@@ -149,6 +151,7 @@ class _VehicleFormSheetState extends ConsumerState<_VehicleFormSheet> {
           ),
           TextFormField(
             controller: _nameCtrl,
+            inputFormatters: limitTo(InputLimits.vehicleName),
             textInputAction: TextInputAction.next,
             textCapitalization: TextCapitalization.words,
             validator: (String? v) => (v == null || v.trim().length < 2)

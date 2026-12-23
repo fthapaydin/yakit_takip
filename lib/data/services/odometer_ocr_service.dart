@@ -4,14 +4,17 @@ import 'dart:isolate';
 import 'dart:math' show Point, atan2;
 import 'dart:typed_data';
 
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 import 'package:image/image.dart' as img;
 import 'package:image_picker/image_picker.dart';
-import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
-import 'package:uuid/uuid.dart';
+import 'package:image_picker_android/image_picker_android.dart';
+import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
 
+import '../../core/l10n/l10n.dart';
+import '../../domain/entities/app_user.dart' show AppException;
 import '../../domain/services/odometer_ocr_parser.dart';
+import 'photo_store.dart';
 import 'secure_receipt_image_processor.dart';
 
 class OdometerScanOutcome {
@@ -40,18 +43,38 @@ class OdometerOcrService {
   OdometerOcrService({ImagePicker? picker}) : _picker = picker ?? ImagePicker();
 
   final ImagePicker _picker;
-  final Uuid _uuid = const Uuid();
+
+  /// Galeri izni istenmez: Android ve iOS'un kendi seçicisi açılır, uygulama
+  /// yalnızca seçilen fotoğrafı görür. Kamera izni ilk çekimde sorulur.
+  Future<XFile?> _pick(ImageSource source) async {
+    final ImagePickerPlatform platform = ImagePickerPlatform.instance;
+    if (platform is ImagePickerAndroid) platform.useAndroidPhotoPicker = true;
+    try {
+      return await _picker.pickImage(
+        source: source,
+        maxWidth: 1600,
+        maxHeight: 1600,
+        imageQuality: 88,
+        requestFullMetadata: false,
+      );
+    } on PlatformException catch (e) {
+      if (e.code == 'camera_access_denied' ||
+          e.code == 'camera_access_restricted') {
+        throw AppException(
+          tr(
+            'Kamera izni kapalı. Telefon ayarlarından açın veya galeriden seçin.',
+          ),
+        );
+      }
+      rethrow;
+    }
+  }
 
   Future<OdometerScanOutcome?> pickAndScanOdometer({
     required ImageSource source,
     int? minimumExpectedKm,
   }) async {
-    final XFile? picked = await _picker.pickImage(
-      source: source,
-      maxWidth: 1600,
-      maxHeight: 1600,
-      imageQuality: 88,
-    );
+    final XFile? picked = await _pick(source);
     if (picked == null) return null;
 
     final DateTime? capturedAt = await extractImageCaptureTime(picked.path);
@@ -67,20 +90,20 @@ class OdometerOcrService {
   }
 
   /// Bakım/Gider faturası için de dış alanı blurlanmış ve hassas satırları maskelenmiş görsel üretir.
+  /// Seçimden vazgeçilirse null; fotoğraf gizlenemezse hata verir.
   Future<String?> pickOnlyReceiptImage({required ImageSource source}) async {
-    final XFile? picked = await _picker.pickImage(
-      source: source,
-      maxWidth: 1600,
-      maxHeight: 1600,
-      imageQuality: 86,
-    );
+    final XFile? picked = await _pick(source);
     if (picked == null) return null;
     final OdometerScanOutcome masked = await scanAndMaskSourceImage(
       picked.path,
     );
     _tryDeleteTempPickerFile(picked.path, keepPath: masked.savedImagePath);
-    return masked.savedImagePath;
+    return _requireSaved(masked);
   }
+
+  static String _requireSaved(OdometerScanOutcome scan) =>
+      scan.savedImagePath ??
+      (throw const FormatException('Fotoğraf gizlenemedi.'));
 
   Future<OdometerScanOutcome> scanAndMaskSourceImage(
     String sourceImagePath, {
@@ -96,86 +119,60 @@ class OdometerOcrService {
       () => _probeDimensions(rawBytes),
     );
 
-    String recognizedRaw = '';
-    final List<OcrTextBlockInfo> normalizedBlocks = <OcrTextBlockInfo>[];
-    final Set<OcrTextBlockInfo> hiddenBlocks = <OcrTextBlockInfo>{};
-
+    List<OcrLine> lines = const <OcrLine>[];
     final TextRecognizer recognizer = TextRecognizer(
       script: TextRecognitionScript.latin,
     );
     try {
-      final InputImage inputImage = InputImage.fromFilePath(sourceImagePath);
       final RecognizedText recognized = await recognizer.processImage(
-        inputImage,
+        InputImage.fromFilePath(sourceImagePath),
       );
-      final List<OcrLine> lines = <OcrLine>[
+      lines = <OcrLine>[
         for (final TextBlock b in recognized.blocks)
           for (final TextLine l in b.lines) _toOcrLine(l),
       ];
-      recognizedRaw = OdometerOcrParser.joinRows(lines);
-
-      if (imgW > 0 && imgH > 0) {
-        // Satır satır gizlenir; tüm bloğu gizlemek yakıt satırlarını da siliyordu
-        final Set<OcrLine> hidden = OdometerOcrParser.sensitiveLines(lines);
-        for (final OcrLine l in lines) {
-          final OcrTextBlockInfo info = OcrTextBlockInfo(
-            text: l.text,
-            box: OcrNormalizedBox(
-              left: (l.left / imgW).clamp(0.0, 1.0),
-              top: (l.top / imgH).clamp(0.0, 1.0),
-              right: (l.right / imgW).clamp(0.0, 1.0),
-              bottom: (l.bottom / imgH).clamp(0.0, 1.0),
-            ),
-          );
-          normalizedBlocks.add(info);
-          if (hidden.contains(l)) hiddenBlocks.add(info);
-        }
-      }
     } catch (_) {
-      recognizedRaw = '';
+      // Okunamazsa değerler elle girilir
     } finally {
       await recognizer.close();
     }
 
-    final ReceiptMaskPlan maskPlan = OdometerOcrParser.buildPrivacyMaskPlan(
-      normalizedBlocks,
-      hidden: hiddenBlocks,
+    final String recognizedRaw = OdometerOcrParser.joinRows(lines);
+    // Satır satır gizlenir; okunamayan fotoğraf saklanmaz (spec 19)
+    final ReceiptMaskPlan? plan = OdometerOcrParser.privacyMaskFor(
+      lines,
+      width: imgW,
+      height: imgH,
     );
-
-    // Arka plan Isolate içinde fiş dışı alanları ve kart/VKN satırlarını blurla + EXIF temizle
     int redactedCount = 0;
-    String? persistedMaskedPath;
-    bool masked = false;
-    try {
-      final MaskedImageOutput output =
-          await SecureReceiptImageProcessor.processInIsolate(
-            sourceBytes: rawBytes,
-            plan: maskPlan,
-          );
-      redactedCount = output.redactedBlockCount;
-      persistedMaskedPath = await _writeMaskedBytes(output.jpegBytes);
-      masked = true;
-    } catch (_) {
-      // Ham görsel saklanmaz; OCR önerileri yine de kullanılabilir.
-      persistedMaskedPath = null;
+    String? savedPath;
+    if (plan != null) {
+      try {
+        final MaskedImageOutput output =
+            await SecureReceiptImageProcessor.process(
+              sourceBytes: rawBytes,
+              plan: plan,
+            );
+        redactedCount = output.redactedBlockCount;
+        savedPath = await PhotoStore.save(output.jpegBytes);
+      } catch (_) {
+        // Ham görsel saklanmaz; OCR önerileri yine de kullanılabilir.
+      }
     }
 
-    final List<OdometerCandidate> candidates =
-        OdometerOcrParser.extractCandidates(
-          recognizedRaw,
-          minimumExpectedKm: minimumExpectedKm,
-        );
-    final ReceiptFuelSuggestion receipt =
-        OdometerOcrParser.extractReceiptSuggestion(recognizedRaw);
-
     return OdometerScanOutcome(
-      savedImagePath: persistedMaskedPath,
+      savedImagePath: savedPath,
       rawText: recognizedRaw,
-      candidates: candidates,
-      receiptSuggestion: receipt,
+      candidates: OdometerOcrParser.extractCandidates(
+        recognizedRaw,
+        minimumExpectedKm: minimumExpectedKm,
+      ),
+      receiptSuggestion: OdometerOcrParser.extractReceiptSuggestion(
+        recognizedRaw,
+      ),
       imageCapturedAt: capturedAt,
       redactedSensitiveBlocks: redactedCount,
-      isPrivacyMasked: masked,
+      isPrivacyMasked: savedPath != null,
     );
   }
 
@@ -206,6 +203,20 @@ class OdometerOcrService {
     }
   }
 
+  /// Fotoğrafın çekildiği an, dosya başındaki EXIF bilgisinden.
+  static DateTime? _exifTime(List<int> bytes) {
+    final String header = latin1.decode(
+      bytes.length > 65536 ? bytes.sublist(0, 65536) : bytes,
+      allowInvalid: true,
+    );
+    final RegExpMatch? m = RegExp(
+      r'(20\d{2}):(0[1-9]|1[0-2]):([0-2]\d|3[01]) ([01]\d|2[0-3]):([0-5]\d):([0-5]\d)',
+    ).firstMatch(header);
+    if (m == null) return null;
+    int part(int i) => int.parse(m.group(i)!);
+    return DateTime(part(1), part(2), part(3), part(4), part(5), part(6));
+  }
+
   static Future<DateTime?> extractImageCaptureTime(String filePath) async {
     try {
       final File f = File(filePath);
@@ -216,24 +227,8 @@ class OdometerOcrService {
         final int len = await raf.length();
         final int readLen = len < 65536 ? len : 65536;
         final List<int> headerBytes = await raf.read(readLen);
-        final String latinHeader = latin1.decode(
-          headerBytes,
-          allowInvalid: true,
-        );
-        final RegExp exifDateRe = RegExp(
-          r'(20\d{2}):(0[1-9]|1[0-2]):([0-2]\d|3[01]) ([01]\d|2[0-3]):([0-5]\d):([0-5]\d)',
-        );
-        final RegExpMatch? m = exifDateRe.firstMatch(latinHeader);
-        if (m != null) {
-          return DateTime(
-            int.parse(m.group(1)!),
-            int.parse(m.group(2)!),
-            int.parse(m.group(3)!),
-            int.parse(m.group(4)!),
-            int.parse(m.group(5)!),
-            int.parse(m.group(6)!),
-          );
-        }
+        final DateTime? taken = _exifTime(headerBytes);
+        if (taken != null) return taken;
       } finally {
         await raf.close();
       }
@@ -241,29 +236,6 @@ class OdometerOcrService {
     } catch (_) {
       return null;
     }
-  }
-
-  /// Galeriye sızmayan uygulama özel güvenli dizinine (`ApplicationSupportDirectory/masked_evidence`) yazar.
-  Future<String> _writeMaskedBytes(Uint8List cleanBytes) async {
-    Directory baseDir;
-    try {
-      baseDir = await getApplicationSupportDirectory();
-    } catch (_) {
-      baseDir = await getApplicationDocumentsDirectory();
-    }
-    final Directory targetDir = Directory(
-      p.join(baseDir.path, 'masked_evidence'),
-    );
-    if (!targetDir.existsSync()) {
-      await targetDir.create(recursive: true);
-    }
-    final File nomedia = File(p.join(targetDir.path, '.nomedia'));
-    if (!nomedia.existsSync()) {
-      await nomedia.writeAsBytes(const <int>[], flush: true);
-    }
-    final String targetPath = p.join(targetDir.path, '${_uuid.v4()}.jpg');
-    await File(targetPath).writeAsBytes(cleanBytes, flush: true);
-    return targetPath;
   }
 
   void _tryDeleteTempPickerFile(String tempPath, {String? keepPath}) {

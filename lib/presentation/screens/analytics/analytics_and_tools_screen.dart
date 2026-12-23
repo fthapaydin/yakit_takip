@@ -8,6 +8,7 @@ import '../../../domain/entities/vehicle.dart';
 import '../../../domain/services/analytics_and_export_service.dart';
 import '../../providers/fleet_provider.dart';
 import '../../widgets/kontak_widgets.dart';
+import '../../widgets/wide_layout.dart';
 import '../reports/data_portability_card.dart';
 import '../reports/pdf_report_card.dart';
 import '../vehicles/vehicle_form_sheet.dart';
@@ -61,7 +62,7 @@ class _AnalyticsAndToolsViewState extends ConsumerState<AnalyticsAndToolsView> {
               fleet: fleet,
             ),
             _Tab.transfer => ListView(
-              padding: const EdgeInsets.only(bottom: 28),
+              padding: tabListPadding(context),
               children: <Widget>[
                 PdfReportSection(vehicleCount: fleet.vehicles.length),
                 DataPortabilitySection(vehicle: vehicle),
@@ -118,7 +119,7 @@ class _ReportView extends StatelessWidget {
     return ListView(
       // Araç değişince grafik seçimi sıfırlansın
       key: ValueKey<String>(vehicle.id),
-      padding: const EdgeInsets.only(bottom: 28),
+      padding: tabListPadding(context),
       children: <Widget>[
         Section(
           title: tr('Aylık gider'),

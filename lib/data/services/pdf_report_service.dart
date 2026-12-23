@@ -1,9 +1,5 @@
-import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:flutter/services.dart' show rootBundle;
-import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
@@ -18,10 +14,10 @@ import '../../domain/services/verified_vehicle_passport_service.dart';
 /// - Fontta ₺ glifi olmadığından tutarlar "1.234,56 TL" biçimindedir.
 /// - Dosya uygulamanın özel geçici dizinine yazılır; paylaşım sonrası kalıcı kopya tutulmaz.
 class PdfReportService {
-  PdfReportService({this.fontLoader});
+  PdfReportService({required this.fontLoader});
 
-  /// Testlerde font baytlarını doğrudan vermek için.
-  final Future<(ByteData, ByteData)> Function()? fontLoader;
+  /// Normal ve kalın PT Sans dosyalarının baytları.
+  final Future<(ByteData, ByteData)> Function() fontLoader;
 
   static const PdfColor _ink = PdfColor.fromInt(0xFF0C2429);
   static const PdfColor _sub = PdfColor.fromInt(0xFF47636A);
@@ -31,20 +27,12 @@ class PdfReportService {
 
   static String tl(double v) => '${TrFormatters.decimal(v)} TL';
 
-  Future<(ByteData, ByteData)> _loadFonts() async {
-    if (fontLoader != null) return fontLoader!();
-    return (
-      await rootBundle.load('assets/fonts/PTSans-Regular.ttf'),
-      await rootBundle.load('assets/fonts/PTSans-Bold.ttf'),
-    );
-  }
-
   Future<Uint8List> buildPdf(
     FleetReportData data, {
     bool maskPlates = false,
     bool includeEntryLines = true,
   }) async {
-    final (ByteData regular, ByteData bold) = await _loadFonts();
+    final (ByteData regular, ByteData bold) = await fontLoader();
     final pw.ThemeData theme = pw.ThemeData.withFont(
       base: pw.Font.ttf(regular),
       bold: pw.Font.ttf(bold),
@@ -348,23 +336,10 @@ class PdfReportService {
     );
   }
 
-  /// PDF'i uygulamanın özel geçici dizinine yazar (galeriye/dış belleğe değil).
-  Future<File> writeToTemp(
-    Uint8List bytes, {
-    required ReportPeriod period,
-  }) async {
-    final Directory dir = await getTemporaryDirectory();
-    final Directory reports = Directory(p.join(dir.path, 'reports'));
-    // Önceki raporlar (plaka ve tutar içerir) birikmesin: her üretimde temizlenir
-    if (reports.existsSync()) reports.deleteSync(recursive: true);
-    reports.createSync(recursive: true);
+  static String fileName(ReportPeriod period) {
     String two(int v) => v.toString().padLeft(2, '0');
     final DateTime f = period.from;
     final DateTime t = period.to;
-    final String name =
-        'kontak_rapor_${f.year}${two(f.month)}${two(f.day)}-${t.year}${two(t.month)}${two(t.day)}.pdf';
-    final File file = File(p.join(reports.path, name));
-    await file.writeAsBytes(bytes, flush: true);
-    return file;
+    return 'kontak_rapor_${f.year}${two(f.month)}${two(f.day)}-${t.year}${two(t.month)}${two(t.day)}.pdf';
   }
 }

@@ -1,5 +1,6 @@
 import '../../core/l10n/l10n.dart';
 import '../../core/formatters/tr_formatters.dart';
+import 'photo_ref.dart';
 
 enum ExpenseCategory {
   maintenance('maintenance', 'Periyodik Bakım'),
@@ -74,8 +75,9 @@ class VehicleExpense {
       amount: (map['amount']! as num).toDouble(),
       odometerKm: kmRaw == null ? null : (kmRaw as num).toInt(),
       notes: map['notes'] as String?,
-      receiptImagePath:
-          (map['receipt_image_path'] ?? map['receiptImagePath']) as String?,
+      receiptImagePath: map['has_image'] == 1
+          ? PhotoRef.expense(map['id']! as String)
+          : (map['receipt_image_path'] ?? map['receiptImagePath']) as String?,
       recordedAt: DateTime.parse(
         (map['recorded_at'] ?? map['recordedAt'])! as String,
       ).toLocal(),

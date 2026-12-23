@@ -58,4 +58,13 @@ void main() {
       });
     }
   }
+
+  test('büyük İ ile başlayan sütun adı tanınır', () {
+    final CsvImportParseResult r =
+        AnalyticsAndExportService.parseExternalCsvDetailed(
+          'Tarih;Km;Litre;Birim fiyat;Tutar;İstasyon\n'
+          '05.07.2026;40000;40;44,10;1764;Shell',
+        );
+    expect(r.rows.single.stationName, 'Shell');
+  });
 }

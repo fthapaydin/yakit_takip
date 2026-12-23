@@ -1,14 +1,18 @@
+import 'dart:convert';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/validators/input_limits.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/formatters/tr_formatters.dart';
+import '../../../core/formatters/tr_input_formatters.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../data/services/file_export.dart';
 import '../../../domain/entities/app_user.dart';
 import '../../../domain/entities/glovebox_profile.dart';
 import '../../../domain/entities/vehicle.dart';
-import '../../../domain/services/analytics_and_export_service.dart';
 import '../../../domain/services/verified_vehicle_passport_service.dart';
 import '../../providers/fleet_provider.dart';
 import '../../widgets/kontak_widgets.dart';
@@ -182,6 +186,9 @@ class _DigitalGloveboxScreenState extends ConsumerState<DigitalGloveboxScreen> {
       padding: const EdgeInsets.only(bottom: 12),
       child: TextField(
         controller: c,
+        inputFormatters: limitTo(
+          maxLines > 1 ? InputLimits.gloveboxNotes : InputLimits.glovebox,
+        ),
         keyboardType: keyboard,
         maxLines: maxLines,
         minLines: 1,
@@ -394,15 +401,15 @@ class _VerifiedResalePassportScreenState
         : widget.vehicle.plate;
     try {
       await Clipboard.setData(ClipboardData(text: reportText));
-      await AnalyticsAndExportService.saveExportFile(
+      if (!mounted) return;
+      await FileExport.deliver(
+        context,
         fileName:
             'kontak_karne_${plate.replaceAll(RegExp(r'[^A-Za-z0-9*]'), '_')}.txt',
-        content: reportText,
-        includeUtf8Bom: true,
+        bytes: <int>[0xEF, 0xBB, 0xBF, ...utf8.encode(reportText)],
+        mimeType: 'text/plain',
       );
-      messenger.showSnackBar(
-        SnackBar(content: Text(tr('Karne kopyalandı ve kaydedildi.'))),
-      );
+      messenger.showSnackBar(SnackBar(content: Text(tr('Karne kopyalandı.'))));
     } catch (_) {
       messenger.showSnackBar(
         SnackBar(content: Text(tr('Dosya kaydedilemedi.'))),

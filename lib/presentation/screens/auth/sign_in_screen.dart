@@ -2,12 +2,15 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/formatters/tr_input_formatters.dart';
+import '../../../core/validators/input_limits.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/validators/app_validators.dart';
 import '../../providers/auth_provider.dart';
 import '../../widgets/kontak_widgets.dart';
+import '../../widgets/wide_layout.dart';
 import 'forgot_password_screen.dart';
 import 'sign_up_screen.dart';
 
@@ -48,7 +51,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
 
     void openAuthPage(Widget page) {
       ref.read(authControllerProvider.notifier).clearError();
-      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
+      openPage<void>(context, page, dialogSize: kSmallDialog);
     }
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
@@ -101,77 +104,83 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
             Expanded(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(20, 26, 20, 24),
-                child: Form(
-                  key: _formKey,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: <Widget>[
-                      if (authState.errorMessage != null) ...<Widget>[
-                        NoticeBar(authState.errorMessage!),
-                        const SizedBox(height: 14),
-                      ],
-                      TextFormField(
-                        controller: _emailCtrl,
-                        keyboardType: TextInputType.emailAddress,
-                        textInputAction: TextInputAction.next,
-                        autocorrect: false,
-                        validator: AppValidators.validateEmail,
-                        decoration: InputDecoration(labelText: tr('E-posta')),
-                      ),
-                      const SizedBox(height: 12),
-                      TextFormField(
-                        controller: _passwordCtrl,
-                        obscureText: _obscurePassword,
-                        textInputAction: TextInputAction.done,
-                        onFieldSubmitted: (_) => _submit(),
-                        validator: (String? v) => (v == null || v.isEmpty)
-                            ? tr('Şifre girin.')
-                            : null,
-                        decoration: InputDecoration(
-                          labelText: tr('Şifre'),
-                          suffixIcon: ObscureToggle(
-                            obscured: _obscurePassword,
-                            onChanged: (bool v) =>
-                                setState(() => _obscurePassword = v),
+                child: AutofillGroup(
+                  child: Form(
+                    key: _formKey,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        if (authState.errorMessage != null) ...<Widget>[
+                          NoticeBar(authState.errorMessage!),
+                          const SizedBox(height: 14),
+                        ],
+                        TextFormField(
+                          controller: _emailCtrl,
+                          inputFormatters: limitTo(InputLimits.email),
+                          keyboardType: TextInputType.emailAddress,
+                          textInputAction: TextInputAction.next,
+                          autocorrect: false,
+                          autofillHints: const <String>[AutofillHints.username],
+                          validator: AppValidators.validateEmail,
+                          decoration: InputDecoration(labelText: tr('E-posta')),
+                        ),
+                        const SizedBox(height: 12),
+                        TextFormField(
+                          controller: _passwordCtrl,
+                          inputFormatters: limitTo(InputLimits.password),
+                          obscureText: _obscurePassword,
+                          autofillHints: const <String>[AutofillHints.password],
+                          textInputAction: TextInputAction.done,
+                          onFieldSubmitted: (_) => _submit(),
+                          validator: (String? v) => (v == null || v.isEmpty)
+                              ? tr('Şifre girin.')
+                              : null,
+                          decoration: InputDecoration(
+                            labelText: tr('Şifre'),
+                            suffixIcon: ObscureToggle(
+                              obscured: _obscurePassword,
+                              onChanged: (bool v) =>
+                                  setState(() => _obscurePassword = v),
+                            ),
                           ),
                         ),
-                      ),
-                      const SizedBox(height: 18),
-                      BusyButton(
-                        label: tr('Giriş yap'),
-                        busy: authState.isSubmitting,
-                        onPressed: _submit,
-                      ),
-                      const SizedBox(height: 10),
-                      OutlinedButton(
-                        onPressed: authState.isSubmitting
-                            ? null
-                            : () => openAuthPage(const SignUpScreen()),
-                        child: Text(tr('Hesap oluştur')),
-                      ),
-                      const SizedBox(height: 8),
-                      Wrap(
-                        alignment: WrapAlignment.spaceBetween,
-                        children: <Widget>[
-                          TextButton(
-                            onPressed: () =>
-                                openAuthPage(const ForgotPasswordScreen()),
-                            child: Text(tr('Şifremi unuttum')),
-                          ),
-                          TextButton(
-                            onPressed: () => showKontakSheet<void>(
-                              context,
-                              (_) => const _DataSourceSheet(),
+                        const SizedBox(height: 18),
+                        BusyButton(
+                          label: tr('Giriş yap'),
+                          busy: authState.isSubmitting,
+                          onPressed: _submit,
+                        ),
+                        const SizedBox(height: 10),
+                        OutlinedButton(
+                          onPressed: authState.isSubmitting
+                              ? null
+                              : () => openAuthPage(const SignUpScreen()),
+                          child: Text(tr('Hesap oluştur')),
+                        ),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          alignment: WrapAlignment.spaceBetween,
+                          children: <Widget>[
+                            TextButton(
+                              onPressed: () =>
+                                  openAuthPage(const ForgotPasswordScreen()),
+                              child: Text(tr('Şifremi unuttum')),
                             ),
-                            child: Text(
-                              cfg.mode == DataBackendMode.localSecure
-                                  ? tr('Kayıtlar: bu cihaz')
-                                  : tr('Kayıtlar: sunucu'),
+                            TextButton(
+                              onPressed: () => showKontakSheet<void>(
+                                context,
+                                (_) => const _DataSourceSheet(),
+                              ),
+                              child: Text(
+                                cfg.mode == DataBackendMode.localSecure
+                                    ? tr('Kayıtlar: bu cihaz')
+                                    : tr('Kayıtlar: sunucu'),
+                              ),
                             ),
-                          ),
-                        ],
-                      ),
-                    ],
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),

@@ -1,11 +1,15 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/formatters/tr_input_formatters.dart';
+import '../../../core/validators/input_limits.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/validators/app_validators.dart';
 import '../../providers/auth_provider.dart';
 import '../../widgets/kontak_widgets.dart';
 import '../../widgets/password_policy_checklist.dart';
+import '../../widgets/wide_layout.dart';
+import '../start/privacy_screen.dart';
 
 class SignUpScreen extends ConsumerStatefulWidget {
   const SignUpScreen({super.key});
@@ -68,6 +72,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
               ],
               TextFormField(
                 controller: _nameCtrl,
+                inputFormatters: limitTo(InputLimits.personName),
                 textInputAction: TextInputAction.next,
                 textCapitalization: TextCapitalization.words,
                 validator: AppValidators.validateFullName,
@@ -76,6 +81,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
               const SizedBox(height: 12),
               TextFormField(
                 controller: _emailCtrl,
+                inputFormatters: limitTo(InputLimits.email),
                 keyboardType: TextInputType.emailAddress,
                 textInputAction: TextInputAction.next,
                 autocorrect: false,
@@ -86,6 +92,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
               const SizedBox(height: 12),
               TextFormField(
                 controller: _passwordCtrl,
+                inputFormatters: limitTo(InputLimits.password),
                 obscureText: _obscurePassword,
                 textInputAction: TextInputAction.next,
                 onChanged: (_) => setState(() {}),
@@ -107,6 +114,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
               const SizedBox(height: 14),
               TextFormField(
                 controller: _confirmCtrl,
+                inputFormatters: limitTo(InputLimits.password),
                 obscureText: _obscureConfirm,
                 textInputAction: TextInputAction.done,
                 onFieldSubmitted: (_) => _submit(),
@@ -128,6 +136,11 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
                 label: tr('Hesap oluştur'),
                 busy: authState.isSubmitting,
                 onPressed: _submit,
+              ),
+              const SizedBox(height: 6),
+              TextButton(
+                onPressed: () => openPage<void>(context, const PrivacyScreen()),
+                child: Text(tr('Gizlilik politikası')),
               ),
             ],
           ),

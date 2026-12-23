@@ -1,4 +1,5 @@
 import '../../core/l10n/l10n.dart';
+import 'photo_ref.dart';
 
 enum DrivingCondition {
   mixed('mixed', 'Karma'),
@@ -136,8 +137,9 @@ class FuelEntry {
       fuelSubType: (map['fuel_sub_type'] ?? map['fuelSubType']) as String?,
       stationName: (map['station_name'] ?? map['stationName']) as String?,
       notes: map['notes'] as String?,
-      odometerImagePath:
-          (map['odometer_image_path'] ?? map['odometerImagePath']) as String?,
+      odometerImagePath: _parseBool(map['has_image'])
+          ? PhotoRef.fuelEntry(map['id']! as String)
+          : (map['odometer_image_path'] ?? map['odometerImagePath']) as String?,
       recordedAt: DateTime.parse(
         (map['recorded_at'] ?? map['recordedAt'])! as String,
       ).toLocal(),

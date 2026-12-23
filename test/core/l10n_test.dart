@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:yakit_takip/core/formatters/tr_formatters.dart';
+import 'package:yakit_takip/core/formatters/tr_input_formatters.dart';
 import 'package:yakit_takip/core/l10n/en.dart';
 import 'package:yakit_takip/core/l10n/l10n.dart';
 import 'package:yakit_takip/domain/entities/expense_and_reminder.dart';
@@ -17,10 +18,10 @@ Set<String> _usedKeys() {
   );
   return <String>{
     for (final File f
-        in Directory('lib')
-            .listSync(recursive: true)
+        in <String>['lib', 'webapp/src']
+            .expand((String d) => Directory(d).listSync(recursive: true))
             .whereType<File>()
-            .where((File f) => f.path.endsWith('.dart')))
+            .where((File f) => RegExp(r'\.(dart|tsx?)$').hasMatch(f.path)))
       for (final RegExpMatch m in call.allMatches(f.readAsStringSync()))
         part
             .allMatches(m[1]!)

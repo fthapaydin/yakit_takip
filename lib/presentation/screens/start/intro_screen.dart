@@ -10,6 +10,37 @@ import '../../widgets/kontak_widgets.dart';
 import '../../widgets/language_tabs.dart';
 import '../analytics/report_charts.dart';
 
+typedef IntroTopic = ({String title, String text, Widget picture});
+
+/// Uygulamanın öne çıkan işleri. Telefonda tanıtım sayfaları, web'de
+/// karşılama sayfasının bölümleridir.
+List<IntroTopic> get introTopics => <IntroTopic>[
+  (
+    title: tr('Fişi okur,\nformu doldurur.'),
+    text: tr(
+      'Litre, fiyat ve tutar fotoğraftan gelir. Yanlışsa düzeltirsiniz.',
+    ),
+    picture: const _FilledForm(),
+  ),
+  (
+    title: tr('Ne yaktığını\nhesaplar.'),
+    text: tr('100 km’de kaç litre, kilometrede kaç lira.'),
+    picture: const _Consumption(),
+  ),
+  (
+    title: tr('Muayene gününü\nkaçırmazsınız.'),
+    text: tr('Bir hafta kala ve son gün telefonunuz haber verir.'),
+    picture: const _Reminders(),
+  ),
+  (
+    title: tr('Bir araç da olur,\nbütün filo da.'),
+    text: tr(
+      'Her aracın gideri ayrı durur, PDF raporu tek dokunuşla hazır olur.',
+    ),
+    picture: const _Fleet(),
+  ),
+];
+
 /// İlk açılıştaki tanıtım. Üstteki anahtar sayfalar ilerledikçe "kapalı"dan
 /// "kontak"a döner.
 class IntroScreen extends StatefulWidget {
@@ -22,7 +53,7 @@ class IntroScreen extends StatefulWidget {
 }
 
 class _IntroScreenState extends State<IntroScreen> {
-  static const int _count = 4;
+  final int _count = introTopics.length;
 
   final PageController _pages = PageController();
   int _index = 0;
@@ -44,33 +75,6 @@ class _IntroScreenState extends State<IntroScreen> {
       );
     }
   }
-
-  static Widget _page(int i) => switch (i) {
-    0 => _IntroPage(
-      title: tr('Fişi okur,\nformu doldurur.'),
-      text: tr(
-        'Litre, fiyat ve tutar fotoğraftan gelir. Yanlışsa düzeltirsiniz.',
-      ),
-      picture: const _FilledForm(),
-    ),
-    1 => _IntroPage(
-      title: tr('Ne yaktığını\nhesaplar.'),
-      text: tr('100 km’de kaç litre, kilometrede kaç lira.'),
-      picture: const _Consumption(),
-    ),
-    2 => _IntroPage(
-      title: tr('Muayene gününü\nkaçırmazsınız.'),
-      text: tr('Bir hafta kala ve son gün telefonunuz haber verir.'),
-      picture: const _Reminders(),
-    ),
-    _ => _IntroPage(
-      title: tr('Bir araç da olur,\nbütün filo da.'),
-      text: tr(
-        'Her aracın gideri ayrı durur, PDF raporu tek dokunuşla hazır olur.',
-      ),
-      picture: const _Fleet(),
-    ),
-  };
 
   @override
   Widget build(BuildContext context) {
@@ -122,7 +126,8 @@ class _IntroScreenState extends State<IntroScreen> {
                     controller: _pages,
                     itemCount: _count,
                     onPageChanged: (int i) => setState(() => _index = i),
-                    itemBuilder: (BuildContext context, int i) => _page(i),
+                    itemBuilder: (BuildContext context, int i) =>
+                        _IntroPage(topic: introTopics[i]),
                   ),
                 ),
                 Padding(
@@ -169,15 +174,9 @@ class _IntroScreenState extends State<IntroScreen> {
 }
 
 class _IntroPage extends StatelessWidget {
-  const _IntroPage({
-    required this.title,
-    required this.text,
-    required this.picture,
-  });
+  const _IntroPage({required this.topic});
 
-  final String title;
-  final String text;
-  final Widget picture;
+  final IntroTopic topic;
 
   @override
   Widget build(BuildContext context) => CustomScrollView(
@@ -192,13 +191,13 @@ class _IntroPage extends StatelessWidget {
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 20),
-                  child: Center(child: _SampleSheet(child: picture)),
+                  child: Center(child: SampleSheet(child: topic.picture)),
                 ),
               ),
               Semantics(
                 header: true,
                 child: Text(
-                  title,
+                  topic.title,
                   style: const TextStyle(
                     fontSize: 32,
                     height: 1.12,
@@ -210,7 +209,7 @@ class _IntroPage extends StatelessWidget {
               ),
               const SizedBox(height: 10),
               Text(
-                text,
+                topic.text,
                 style: const TextStyle(
                   fontSize: 15.5,
                   height: 1.4,
@@ -228,8 +227,8 @@ class _IntroPage extends StatelessWidget {
 
 /// Uygulamanın kendi parçalarıyla çizilen örnek ekran. Koyu temada da açık
 /// kalır: petrol zeminde kâğıt gibi durur.
-class _SampleSheet extends StatelessWidget {
-  const _SampleSheet({required this.child});
+class SampleSheet extends StatelessWidget {
+  const SampleSheet({super.key, required this.child});
 
   static const double _width = 330;
   static const double _height = 300;

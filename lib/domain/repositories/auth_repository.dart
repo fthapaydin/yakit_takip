@@ -25,5 +25,11 @@ abstract class AuthRepository {
     required String newPassword,
   });
 
+  /// Hesabı, araçları, kayıtları ve fotoğrafları geri dönüşsüz siler.
+  Future<void> deleteAccount({
+    required String userId,
+    required String password,
+  });
+
   Future<void> signOut();
 }

@@ -1,8 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/validators/input_limits.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/formatters/tr_formatters.dart';
+import '../../../core/formatters/tr_input_formatters.dart';
 import '../../../domain/entities/app_user.dart';
 import '../../../domain/entities/expense_and_reminder.dart';
 import '../../../domain/entities/vehicle.dart';
@@ -143,6 +145,7 @@ class _ReminderFormSheetState extends ConsumerState<_ReminderFormSheet> {
         ),
         TextField(
           controller: _titleCtrl,
+          inputFormatters: limitTo(InputLimits.title),
           decoration: InputDecoration(labelText: tr('Başlık')),
         ),
         TextField(

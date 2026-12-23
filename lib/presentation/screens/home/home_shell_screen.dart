@@ -17,6 +17,7 @@ import '../../widgets/fuel_entry_row.dart';
 import '../../widgets/guarded_actions.dart';
 import '../../widgets/kontak_widgets.dart';
 import '../../widgets/secure_clipboard.dart';
+import '../../widgets/wide_layout.dart';
 import '../analytics/analytics_and_tools_screen.dart';
 import '../expenses/expenses_and_reminders_screen.dart';
 import '../fuel/add_fuel_entry_screen.dart';
@@ -42,11 +43,7 @@ class _HomeShellScreenState extends ConsumerState<HomeShellScreen> {
     if (vehicle == null) {
       final Vehicle? created = await showAddVehicleSheet(context);
       if (created == null || !mounted) return;
-      await Navigator.of(context).push(
-        MaterialPageRoute<bool>(
-          builder: (_) => AddFuelEntryScreen(vehicle: created),
-        ),
-      );
+      await openPage<bool>(context, AddFuelEntryScreen(vehicle: created));
       return;
     }
 
@@ -59,11 +56,9 @@ class _HomeShellScreenState extends ConsumerState<HomeShellScreen> {
     }
     if (!mounted) return;
 
-    await Navigator.of(context).push(
-      MaterialPageRoute<bool>(
-        builder: (_) =>
-            AddFuelEntryScreen(vehicle: vehicle, existingEntry: existingEntry),
-      ),
+    await openPage<bool>(
+      context,
+      AddFuelEntryScreen(vehicle: vehicle, existingEntry: existingEntry),
     );
 
     if (mounted && restoreFleet) {
@@ -87,6 +82,8 @@ class _HomeShellScreenState extends ConsumerState<HomeShellScreen> {
       authControllerProvider.select((AuthState s) => s.pendingRecoveryKey),
     );
     final KontakTokens t = KontakTokens.of(context);
+    final bool wide = isWideLayout(context);
+    void go(int i) => setState(() => _tabIndex = i);
     final Vehicle? vehicle = fleet.selectedVehicle;
     final bool onHero = _tabIndex == 0 && vehicle != null;
     final bool fleetMode =
@@ -99,7 +96,7 @@ class _HomeShellScreenState extends ConsumerState<HomeShellScreen> {
       releaseMemoryProvider.select((ReleaseMemory m) => m.postponed),
     );
 
-    return Scaffold(
+    final Widget page = Scaffold(
       appBar: AppBar(
         backgroundColor: onHero ? t.hero : null,
         foregroundColor: onHero ? AppColors.onPetrol : null,
@@ -120,6 +117,15 @@ class _HomeShellScreenState extends ConsumerState<HomeShellScreen> {
                 _ => tr('Garaj'),
               }),
         actions: <Widget>[
+          // Farede aşağı çekerek yenileme yoktur
+          if (wide && vehicle != null)
+            IconButton(
+              tooltip: tr('Yenile'),
+              color: onHero ? AppColors.onPetrolSub : t.subInk,
+              onPressed: () =>
+                  ref.read(fleetControllerProvider.notifier).refreshAll(),
+              icon: const Icon(Icons.refresh, size: 22),
+            ),
           if (vehicle != null && _tabIndex != 4)
             Padding(
               padding: const EdgeInsets.only(right: 12),
@@ -192,10 +198,16 @@ class _HomeShellScreenState extends ConsumerState<HomeShellScreen> {
           ),
         ],
       ),
-      bottomNavigationBar: _BottomBar(
-        index: _tabIndex,
-        onChanged: (int i) => setState(() => _tabIndex = i),
-      ),
+      bottomNavigationBar: wide
+          ? null
+          : _BottomBar(index: _tabIndex, onChanged: go),
+    );
+    if (!wide) return page;
+    return Row(
+      children: <Widget>[
+        _SideNav(index: _tabIndex, onChanged: go),
+        Expanded(child: page),
+      ],
     );
   }
 }
@@ -236,19 +248,107 @@ class _HeroTitle extends StatelessWidget {
   }
 }
 
+List<(IconData, String)> get _tabs => <(IconData, String)>[
+  (Icons.speed, tr('Özet')),
+  (Icons.receipt_long, tr('Geçmiş')),
+  (Icons.build_outlined, tr('Bakım')),
+  (Icons.bar_chart, tr('Rapor')),
+  (Icons.garage_outlined, tr('Garaj')),
+];
+
+/// Geniş ekranda alt menünün yerini alan petrol kenar menüsü.
+class _SideNav extends StatelessWidget {
+  const _SideNav({required this.index, required this.onChanged});
+
+  final int index;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: AppColors.petrolDeep,
+    child: SizedBox(
+      width: kSideNavWidth,
+      child: SafeArea(
+        right: false,
+        child: ListView(
+          children: <Widget>[
+            const Padding(
+              padding: EdgeInsets.fromLTRB(20, 18, 20, 26),
+              child: Row(
+                children: <Widget>[
+                  KontakBrandMark(size: 36),
+                  SizedBox(width: 10),
+                  Text(
+                    'Kontak',
+                    style: TextStyle(
+                      fontSize: 21,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.6,
+                      color: AppColors.onPetrol,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            for (final (int i, (IconData icon, String label)) in _tabs.indexed)
+              Semantics(
+                button: true,
+                selected: i == index,
+                child: InkWell(
+                  onTap: () => onChanged(i),
+                  child: Container(
+                    height: 50,
+                    padding: const EdgeInsets.only(left: 17),
+                    decoration: BoxDecoration(
+                      color: i == index ? AppColors.petrol : null,
+                      border: Border(
+                        left: BorderSide(
+                          width: 3,
+                          color: i == index
+                              ? AppColors.signal
+                              : Colors.transparent,
+                        ),
+                      ),
+                    ),
+                    child: Row(
+                      children: <Widget>[
+                        Icon(
+                          icon,
+                          size: 21,
+                          color: i == index
+                              ? AppColors.onPetrol
+                              : AppColors.onPetrolSub,
+                        ),
+                        const SizedBox(width: 14),
+                        Text(
+                          label,
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: i == index
+                                ? FontWeight.w600
+                                : FontWeight.w400,
+                            color: i == index
+                                ? AppColors.onPetrol
+                                : AppColors.onPetrolSub,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
 class _BottomBar extends StatelessWidget {
   const _BottomBar({required this.index, required this.onChanged});
 
   final int index;
   final ValueChanged<int> onChanged;
-
-  static List<(IconData, String)> get _items => <(IconData, String)>[
-    (Icons.speed, tr('Özet')),
-    (Icons.receipt_long, tr('Geçmiş')),
-    (Icons.build_outlined, tr('Bakım')),
-    (Icons.bar_chart, tr('Rapor')),
-    (Icons.garage_outlined, tr('Garaj')),
-  ];
 
   @override
   Widget build(BuildContext context) {
@@ -259,7 +359,7 @@ class _BottomBar extends StatelessWidget {
         top: false,
         child: Row(
           children: <Widget>[
-            for (int i = 0; i < _items.length; i++)
+            for (int i = 0; i < _tabs.length; i++)
               Expanded(
                 child: Semantics(
                   button: true,
@@ -280,13 +380,13 @@ class _BottomBar extends StatelessWidget {
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: <Widget>[
                           Icon(
-                            _items[i].$1,
+                            _tabs[i].$1,
                             size: 22,
                             color: i == index ? t.ink : t.hintInk,
                           ),
                           const SizedBox(height: 3),
                           Text(
-                            _items[i].$2,
+                            _tabs[i].$2,
                             maxLines: 1,
                             style: TextStyle(
                               fontSize: 12,
@@ -526,8 +626,63 @@ class _DashboardTab extends ConsumerWidget {
     final String unit = vehicle.fuelType.unitSymbol;
     final List<ServiceReminder> reminders = fleet.activeReminders;
     final List<AnalyzedFuelEntry> recent = fleet.analyzedNewestFirst
-        .take(4)
+        .take(isWideLayout(context) ? 8 : 4)
         .toList(growable: false);
+
+    final bool wide = isWideLayout(context);
+    final Widget? totals = s.totalEntries > 0 || s.totalExpensesCost > 0
+        ? Section(
+            title: tr('Toplamlar'),
+            children: <Widget>[
+              if (s.averageConsumptionPer100Km != null)
+                LedgerRow(
+                  label: tr('Ortalama tüketim'),
+                  value: TrFormatters.per100(
+                    s.averageConsumptionPer100Km!,
+                    unit: unit,
+                  ),
+                ),
+              if (s.totalOwnershipCostPerKm != null)
+                LedgerRow(
+                  label: tr('Km maliyeti'),
+                  value: TrFormatters.costPerKm(s.totalOwnershipCostPerKm!),
+                ),
+              if (s.totalTrackedDistanceKm > 0)
+                LedgerRow(
+                  label: tr('Yol'),
+                  value: TrFormatters.km(s.totalTrackedDistanceKm),
+                ),
+              if (s.totalEntries > 0)
+                LedgerRow(
+                  label: tr('Yakıt'),
+                  note: TrFormatters.liters(s.totalLiters, unit: unit),
+                  value: TrFormatters.currency(s.totalCost),
+                ),
+              if (s.totalExpensesCost > 0)
+                LedgerRow(
+                  label: tr('Bakım ve gider'),
+                  value: TrFormatters.currency(s.totalExpensesCost),
+                ),
+            ],
+          )
+        : null;
+    final Widget? recentFills = recent.isNotEmpty
+        ? Section(
+            title: tr('Son dolumlar'),
+            action: fleet.analyzedEntries.length > recent.length
+                ? (tr('Tümü'), onSeeAllTap)
+                : null,
+            children: <Widget>[
+              for (final AnalyzedFuelEntry a in recent)
+                FuelEntryRow(
+                  key: ValueKey<String>(a.entry.id),
+                  analyzed: a,
+                  unit: unit,
+                  onEdit: () => onEditFuelTap(a.entry),
+                ),
+            ],
+          )
+        : null;
 
     return RefreshIndicator(
       onRefresh: () => ref.read(fleetControllerProvider.notifier).refreshAll(),
@@ -536,7 +691,9 @@ class _DashboardTab extends ConsumerWidget {
         children: <Widget>[
           HeroPanel(
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+              crossAxisAlignment: wide
+                  ? CrossAxisAlignment.start
+                  : CrossAxisAlignment.stretch,
               children: <Widget>[
                 OdometerDrums(km: fleet.currentVehicleKm),
                 if (latest != null) ...<Widget>[
@@ -558,6 +715,9 @@ class _DashboardTab extends ConsumerWidget {
                 ],
                 const SizedBox(height: 18),
                 FilledButton(
+                  style: wide
+                      ? FilledButton.styleFrom(minimumSize: const Size(220, 50))
+                      : null,
                   onPressed: onAddFuelTap,
                   child: Text(tr('Yakıt ekle')),
                 ),
@@ -576,57 +736,17 @@ class _DashboardTab extends ConsumerWidget {
               currentKm: fleet.currentVehicleKm,
               onTap: onOpenRemindersTap,
             ),
-          if (s.totalEntries > 0 || s.totalExpensesCost > 0)
-            Section(
-              title: tr('Toplamlar'),
+          if (wide)
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                if (s.averageConsumptionPer100Km != null)
-                  LedgerRow(
-                    label: tr('Ortalama tüketim'),
-                    value: TrFormatters.per100(
-                      s.averageConsumptionPer100Km!,
-                      unit: unit,
-                    ),
-                  ),
-                if (s.totalOwnershipCostPerKm != null)
-                  LedgerRow(
-                    label: tr('Km maliyeti'),
-                    value: TrFormatters.costPerKm(s.totalOwnershipCostPerKm!),
-                  ),
-                if (s.totalTrackedDistanceKm > 0)
-                  LedgerRow(
-                    label: tr('Yol'),
-                    value: TrFormatters.km(s.totalTrackedDistanceKm),
-                  ),
-                if (s.totalEntries > 0)
-                  LedgerRow(
-                    label: tr('Yakıt'),
-                    note: TrFormatters.liters(s.totalLiters, unit: unit),
-                    value: TrFormatters.currency(s.totalCost),
-                  ),
-                if (s.totalExpensesCost > 0)
-                  LedgerRow(
-                    label: tr('Bakım ve gider'),
-                    value: TrFormatters.currency(s.totalExpensesCost),
-                  ),
+                if (totals != null) Expanded(flex: 4, child: totals),
+                if (totals != null && recentFills != null)
+                  const SizedBox(width: 24),
+                if (recentFills != null) Expanded(flex: 5, child: recentFills),
               ],
-            ),
-          if (recent.isNotEmpty)
-            Section(
-              title: tr('Son dolumlar'),
-              action: fleet.analyzedEntries.length > recent.length
-                  ? (tr('Tümü'), onSeeAllTap)
-                  : null,
-              children: <Widget>[
-                for (final AnalyzedFuelEntry a in recent)
-                  FuelEntryRow(
-                    key: ValueKey<String>(a.entry.id),
-                    analyzed: a,
-                    unit: unit,
-                    onEdit: () => onEditFuelTap(a.entry),
-                  ),
-              ],
-            ),
+            )
+          else ...<Widget>[?totals, ?recentFills],
         ],
       ),
     );
@@ -704,6 +824,7 @@ class _FleetOverviewViewState extends ConsumerState<_FleetOverviewView> {
         )
         .toList(growable: false);
 
+    final double gutter = tabListPadding(context).right;
     return RefreshIndicator(
       onRefresh: () => ref.read(fleetControllerProvider.notifier).refreshAll(),
       child: ListView(
@@ -750,7 +871,7 @@ class _FleetOverviewViewState extends ConsumerState<_FleetOverviewView> {
             ),
           if (searchable)
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+              padding: EdgeInsets.fromLTRB(20, 14, 20 + gutter, 0),
               child: TextField(
                 onChanged: (String v) => setState(() => _query = v),
                 decoration: InputDecoration(
@@ -759,18 +880,21 @@ class _FleetOverviewViewState extends ConsumerState<_FleetOverviewView> {
                 ),
               ),
             ),
-          Section(
-            title: tr('Araçlar'),
-            children: <Widget>[
-              for (final VehicleFleetMetric m in rows)
-                _FleetVehicleRow(
-                  metric: m,
-                  onInspect: () => ref
-                      .read(fleetControllerProvider.notifier)
-                      .selectVehicle(m.vehicle.id),
-                  onAddFuel: () => widget.onAddFuelForVehicle(m.vehicle),
-                ),
-            ],
+          Padding(
+            padding: EdgeInsets.only(right: gutter),
+            child: Section(
+              title: tr('Araçlar'),
+              children: <Widget>[
+                for (final VehicleFleetMetric m in rows)
+                  _FleetVehicleRow(
+                    metric: m,
+                    onInspect: () => ref
+                        .read(fleetControllerProvider.notifier)
+                        .selectVehicle(m.vehicle.id),
+                    onAddFuel: () => widget.onAddFuelForVehicle(m.vehicle),
+                  ),
+              ],
+            ),
           ),
         ],
       ),
@@ -953,11 +1077,12 @@ class _HistoryTabState extends ConsumerState<_HistoryTab> {
       }
     }
     final String unit = fleet.selectedVehicle?.fuelType.unitSymbol ?? 'L';
+    final double gutter = tabListPadding(context).right;
 
     return Column(
       children: <Widget>[
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 6, 20, 8),
+          padding: EdgeInsets.fromLTRB(20, 6, 20 + gutter, 8),
           child: Row(
             children: <Widget>[
               Expanded(
@@ -1005,7 +1130,7 @@ class _HistoryTabState extends ConsumerState<_HistoryTab> {
           child: list.isEmpty
               ? KontakEmptyState(title: tr('Eşleşen kayıt yok'))
               : ListView.builder(
-                  padding: const EdgeInsets.only(bottom: 28),
+                  padding: tabListPadding(context),
                   itemCount: months.length,
                   itemBuilder: (BuildContext context, int i) {
                     final List<AnalyzedFuelEntry> m = months[i];

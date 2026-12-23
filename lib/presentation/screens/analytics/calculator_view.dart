@@ -2,10 +2,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/l10n/l10n.dart';
 import '../../../core/formatters/tr_formatters.dart';
+import '../../../core/formatters/tr_input_formatters.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../domain/entities/vehicle.dart';
 import '../../providers/fleet_provider.dart';
 import '../../widgets/kontak_widgets.dart';
+import '../../widgets/wide_layout.dart';
 
 enum _Mode { trip, range, fill, hike, job }
 
@@ -235,7 +237,8 @@ class _CalculatorViewState extends State<CalculatorView> {
     final List<Widget> fields = _fields(t);
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
+      padding:
+          const EdgeInsets.fromLTRB(20, 16, 20, 0) + tabListPadding(context),
       children: <Widget>[
         KontakModeChips<_Mode>(
           selected: _mode,

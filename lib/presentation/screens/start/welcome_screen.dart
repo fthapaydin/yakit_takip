@@ -10,17 +10,60 @@ import '../../widgets/kontak_widgets.dart';
 import '../../widgets/language_tabs.dart';
 import '../auth/sign_in_screen.dart';
 import '../auth/sign_up_screen.dart';
+import '../../widgets/wide_layout.dart';
 
-/// Oturum açılmamışken görülen ilk sayfa.
+/// Oturum açılmamışken görülen ilk sayfa. Web'de ayrı tanıtım ekranı yoktur;
+/// özellikler [showTopics] ile aynı sayfanın altında anlatılır.
 class WelcomeScreen extends ConsumerWidget {
   const WelcomeScreen({super.key});
 
+  static const double _pageWidth = 1040;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final bool wide = isWideLayout(context);
     void open(Widget page) {
       ref.read(authControllerProvider.notifier).clearError();
-      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
+      openPage<void>(context, page, dialogSize: kSmallDialog);
     }
+
+    final List<Widget> pitch = <Widget>[
+      Semantics(
+        header: true,
+        child: Text(
+          tr('Fişi çekin,\nyakıtı yazsın.'),
+          style: TextStyle(
+            fontSize: wide ? 56 : 34,
+            height: wide ? 1.06 : 1.12,
+            fontWeight: FontWeight.w700,
+            letterSpacing: wide ? -2.2 : -1.2,
+            color: AppColors.onPetrol,
+          ),
+        ),
+      ),
+      SizedBox(height: wide ? 16 : 10),
+      Text(
+        tr('Tüketim, gider ve bakım tek defterde.'),
+        style: TextStyle(
+          fontSize: wide ? 18 : 15.5,
+          height: 1.4,
+          color: AppColors.onPetrolSub,
+        ),
+      ),
+      SizedBox(height: wide ? 32 : 26),
+    ];
+    final Widget signUp = FilledButton(
+      onPressed: () => open(const SignUpScreen()),
+      child: Text(tr('Hesap oluştur')),
+    );
+    final Widget signIn = TextButton(
+      style: TextButton.styleFrom(
+        foregroundColor: AppColors.onPetrol,
+        minimumSize: const Size.fromHeight(48),
+      ),
+      onPressed: () => open(const SignInScreen()),
+      child: Text(tr('Giriş yap')),
+    );
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
@@ -29,86 +72,114 @@ class WelcomeScreen extends ConsumerWidget {
         body: SafeArea(
           child: CustomScrollView(
             slivers: <Widget>[
-              SliverFillRemaining(
-                hasScrollBody: false,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: <Widget>[
-                      const Row(
-                        children: <Widget>[
-                          KontakBrandMark(size: 36),
-                          SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              'Kontak',
-                              style: TextStyle(
-                                fontSize: 21,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: -0.6,
-                                color: AppColors.onPetrol,
+              if (wide)
+                SliverToBoxAdapter(
+                  child: _centered(
+                    Column(
+                      children: <Widget>[
+                        const _TopRow(),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 72),
+                          child: Row(
+                            children: <Widget>[
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: <Widget>[
+                                    ...pitch,
+                                    Row(
+                                      children: <Widget>[
+                                        SizedBox(width: 200, child: signUp),
+                                        const SizedBox(width: 12),
+                                        SizedBox(width: 120, child: signIn),
+                                      ],
+                                    ),
+                                  ],
+                                ),
                               ),
-                            ),
-                          ),
-                          LanguageSwitch(),
-                        ],
-                      ),
-                      const Expanded(
-                        child: Padding(
-                          padding: EdgeInsets.symmetric(vertical: 24),
-                          child: Center(child: _ReceiptToOdometer()),
-                        ),
-                      ),
-                      Semantics(
-                        header: true,
-                        child: Text(
-                          tr('Fişi çekin,\nyakıtı yazsın.'),
-                          style: const TextStyle(
-                            fontSize: 34,
-                            height: 1.12,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: -1.2,
-                            color: AppColors.onPetrol,
+                              const SizedBox(width: 48),
+                              const SizedBox(
+                                width: 400,
+                                height: 375,
+                                child: _ReceiptToOdometer(),
+                              ),
+                            ],
                           ),
                         ),
-                      ),
-                      const SizedBox(height: 10),
-                      Text(
-                        tr('Tüketim, gider ve bakım tek defterde.'),
-                        style: const TextStyle(
-                          fontSize: 15.5,
-                          height: 1.4,
-                          color: AppColors.onPetrolSub,
+                      ],
+                    ),
+                  ),
+                )
+              else
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        const _TopRow(),
+                        const Expanded(
+                          child: Padding(
+                            padding: EdgeInsets.symmetric(vertical: 24),
+                            child: Center(child: _ReceiptToOdometer()),
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 26),
-                      FilledButton(
-                        onPressed: () => open(const SignUpScreen()),
-                        child: Text(tr('Hesap oluştur')),
-                      ),
-                      const SizedBox(height: 6),
-                      TextButton(
-                        style: TextButton.styleFrom(
-                          foregroundColor: AppColors.onPetrol,
-                          minimumSize: const Size.fromHeight(48),
-                        ),
-                        onPressed: () => open(const SignInScreen()),
-                        child: Text(tr('Giriş yap')),
-                      ),
-                    ],
+                        ...pitch,
+                        signUp,
+                        const SizedBox(height: 6),
+                        signIn,
+                      ],
+                    ),
                   ),
                 ),
-              ),
             ],
           ),
         ),
       ),
     );
   }
+
+  static Widget _centered(Widget child) => Center(
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: _pageWidth),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        child: child,
+      ),
+    ),
+  );
 }
 
-/// Uygulamanın yaptığı iş tek resimde: fişteki işaretli değerler ve sayaç.
+class _TopRow extends StatelessWidget {
+  const _TopRow();
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.only(top: isWideLayout(context) ? 20 : 0),
+    child: const Row(
+      children: <Widget>[
+        KontakBrandMark(size: 36),
+        SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            'Kontak',
+            style: TextStyle(
+              fontSize: 21,
+              fontWeight: FontWeight.w700,
+              letterSpacing: -0.6,
+              color: AppColors.onPetrol,
+            ),
+          ),
+        ),
+        LanguageSwitch(),
+      ],
+    ),
+  );
+}
+
+/// Bir özellik: metni ve örnek ekranı. Geniş ekranda yan yana, sırayla yer
+/// değiştirir; dar ekranda alt alta.
 class _ReceiptToOdometer extends StatelessWidget {
   const _ReceiptToOdometer();
 
@@ -119,7 +190,8 @@ class _ReceiptToOdometer extends StatelessWidget {
       label: tr('Örnek bir yakıt fişi ve okunan kilometre'),
       excludeSemantics: true,
       child: FittedBox(
-        fit: BoxFit.scaleDown,
+        // Geniş ekranda kendisine ayrılan yere büyür
+        fit: isWideLayout(context) ? BoxFit.contain : BoxFit.scaleDown,
         // Resmin içindeki yazı telefonun yazı boyutuyla büyümez
         child: MediaQuery.withNoTextScaling(
           child: SizedBox(

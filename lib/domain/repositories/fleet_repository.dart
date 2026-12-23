@@ -1,7 +1,10 @@
+import 'dart:typed_data';
+
 import '../entities/expense_and_reminder.dart';
 import '../entities/fleet_overview.dart';
 import '../entities/fuel_entry.dart';
 import '../entities/glovebox_profile.dart';
+import '../entities/photo_ref.dart';
 import '../entities/vehicle.dart';
 
 abstract class FleetRepository {
@@ -159,6 +162,9 @@ abstract class FleetRepository {
     required String ownerId,
     required String reminderId,
   });
+
+  /// Kayıttaki fotoğraf ([PhotoRef]); bulunamazsa null.
+  Future<Uint8List?> loadPhoto(String ref);
 
   Future<VehicleGloveboxProfile?> getGloveboxProfile({
     required String ownerId,

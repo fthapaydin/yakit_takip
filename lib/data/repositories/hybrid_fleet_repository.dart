@@ -1,5 +1,5 @@
 import 'dart:convert';
-import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:sqflite/sqflite.dart';
 import 'package:uuid/uuid.dart';
@@ -7,16 +7,19 @@ import 'package:uuid/uuid.dart';
 import '../../core/l10n/l10n.dart';
 import '../../core/config/app_config.dart';
 import '../../core/validators/app_validators.dart';
+import '../../core/validators/record_rules.dart';
 import '../../domain/entities/app_user.dart';
 import '../../domain/entities/expense_and_reminder.dart';
 import '../../domain/entities/fleet_overview.dart';
 import '../../domain/entities/fuel_entry.dart';
 import '../../domain/entities/glovebox_profile.dart';
+import '../../domain/entities/photo_ref.dart';
 import '../../domain/entities/vehicle.dart';
 import '../../domain/repositories/fleet_repository.dart';
 import '../datasources/local/app_database.dart';
 import '../datasources/local/secure_session_vault.dart';
 import '../datasources/remote/remote_api_client.dart';
+import '../services/photo_store.dart';
 
 class HybridFleetRepository implements FleetRepository {
   HybridFleetRepository({
@@ -33,6 +36,40 @@ class HybridFleetRepository implements FleetRepository {
   final AppConfig config;
   final RemoteApiClient _remote;
   final Uuid _uuid = const Uuid();
+
+  /// Bu cihazdaki fotoğrafın sunucuya gidecek hali.
+  static Future<String?> _photoBase64(String? ref) async {
+    final List<int>? bytes = await PhotoStore.read(ref);
+    return bytes == null ? null : base64Encode(bytes);
+  }
+
+  @override
+  Future<Uint8List?> loadPhoto(String ref) async {
+    final String? path = PhotoRef.serverPath(ref);
+    if (path == null) return PhotoStore.read(ref);
+    final Map<String, Object?> res = await _remote.getJson(
+      path,
+      token: await _jwt(),
+    );
+    return base64Decode(res['imageBase64']! as String);
+  }
+
+  /// Telefon ile sunucunun saat dilimi farklı olabilir: istekte tarih UTC gider.
+  static String? _utc(DateTime? d) => d?.toUtc().toIso8601String();
+
+  /// Hesap sınırı (spec 20 §3); sunucu modunda sunucu denetler.
+  Future<void> _assertRoom(
+    Database db,
+    String kind,
+    String table,
+    String ownerId,
+  ) async {
+    final List<Map<String, Object?>> rows = await db.rawQuery(
+      'SELECT COUNT(*) AS n FROM $table WHERE owner_id = ?',
+      <Object?>[ownerId],
+    );
+    RecordRules.checkCount(kind, (rows.first['n']! as num).toInt());
+  }
 
   Future<String?> _jwt() => sessionVault.read(_keyRemoteJwt);
 
@@ -313,38 +350,24 @@ class HybridFleetRepository implements FleetRepository {
     required int initialKm,
     double? tankCapacityLiters,
   }) async {
-    final String cleanName = name.trim();
-    final String cleanPlate = plate.trim().toUpperCase();
-
-    if (cleanName.length < 2) {
-      throw AppException(tr('Araç adı en az 2 karakter olmalıdır.'));
-    }
-    if (cleanPlate.length < 4) {
-      throw AppException(tr('Geçerli bir plaka giriniz (örn. 34 ABC 123).'));
-    }
-    if (initialKm < 0 || initialKm > 9999999) {
-      throw AppException(
-        tr('Başlangıç kilometresi 0 ile 9.999.999 km arasında olmalıdır.'),
-      );
-    }
-    if (tankCapacityLiters != null &&
-        (tankCapacityLiters < 5 || tankCapacityLiters > 2000)) {
-      throw AppException(
-        tr('Depo kapasitesi 5,00 ile 2.000,00 arasında olmalıdır.'),
-      );
-    }
+    final Map<String, Object?> body = RecordRules.check(
+      'vehicle',
+      <String, Object?>{
+        'name': name,
+        'plate': plate,
+        'fuelType': fuelType.code,
+        'initialKm': initialKm,
+        'tankCapacityLiters': tankCapacityLiters,
+      },
+    );
+    final String cleanName = body['name']! as String;
+    final String cleanPlate = body['plate']! as String;
 
     if (config.mode == DataBackendMode.remoteApi) {
       final Map<String, Object?> res = await _remote.postJson(
         '/vehicles',
         token: await _jwt(),
-        body: <String, Object?>{
-          'name': cleanName,
-          'plate': cleanPlate,
-          'fuelType': fuelType.code,
-          'initialKm': initialKm,
-          'tankCapacityLiters': tankCapacityLiters,
-        },
+        body: body,
       );
       return Vehicle.fromMap(res['vehicle']! as Map<String, Object?>);
     }
@@ -353,6 +376,7 @@ class HybridFleetRepository implements FleetRepository {
     final String id = _uuid.v4();
     final DateTime now = DateTime.now();
 
+    await _assertRoom(db, 'vehicles', 'vehicles', ownerId);
     await db.insert('vehicles', <String, Object?>{
       'id': id,
       'owner_id': ownerId,
@@ -386,23 +410,24 @@ class HybridFleetRepository implements FleetRepository {
     required int initialKm,
     double? tankCapacityLiters,
   }) async {
-    final String cleanName = name.trim();
-    final String cleanPlate = plate.trim().toUpperCase();
-    if (cleanName.length < 2 || cleanPlate.length < 4) {
-      throw AppException(tr('Araç adı ve plaka bilgisi geçerli olmalıdır.'));
-    }
+    final Map<String, Object?> body = RecordRules.check(
+      'vehicle',
+      <String, Object?>{
+        'name': name,
+        'plate': plate,
+        'fuelType': fuelType.code,
+        'initialKm': initialKm,
+        'tankCapacityLiters': tankCapacityLiters,
+      },
+    );
+    final String cleanName = body['name']! as String;
+    final String cleanPlate = body['plate']! as String;
 
     if (config.mode == DataBackendMode.remoteApi) {
       await _remote.putJson(
         '/vehicles/$vehicleId',
         token: await _jwt(),
-        body: <String, Object?>{
-          'name': cleanName,
-          'plate': cleanPlate,
-          'fuelType': fuelType.code,
-          'initialKm': initialKm,
-          'tankCapacityLiters': tankCapacityLiters,
-        },
+        body: body,
       );
       return;
     }
@@ -457,15 +482,15 @@ class HybridFleetRepository implements FleetRepository {
       where: 'vehicle_id = ? AND owner_id = ?',
       whereArgs: <Object?>[vehicleId, ownerId],
     );
-    _deleteEvidenceFiles(<Object?>[
-      ...fuelImages.map((Map<String, Object?> r) => r['odometer_image_path']),
-      ...receiptImages.map((Map<String, Object?> r) => r['receipt_image_path']),
-    ]);
     await db.delete(
       'vehicles',
       where: 'id = ? AND owner_id = ?',
       whereArgs: <Object?>[vehicleId, ownerId],
     );
+    <Object?>[
+      ...fuelImages.map((Map<String, Object?> r) => r['odometer_image_path']),
+      ...receiptImages.map((Map<String, Object?> r) => r['receipt_image_path']),
+    ].forEach(PhotoStore.delete);
   }
 
   @override
@@ -500,26 +525,19 @@ class HybridFleetRepository implements FleetRepository {
     String? phone,
     String? note,
   }) async {
-    final String cleanName = fullName.trim();
-    if (cleanName.length < 2 || cleanName.length > 80) {
-      throw AppException(tr('Şoför adı 2 ile 80 karakter arasında olmalıdır.'));
-    }
-    final String? cleanPhone = (phone != null && phone.trim().isNotEmpty)
-        ? phone.trim()
-        : null;
-    final String? cleanNote = (note != null && note.trim().isNotEmpty)
-        ? note.trim()
-        : null;
+    final Map<String, Object?> body = RecordRules.check(
+      'driver',
+      <String, Object?>{'fullName': fullName, 'phone': phone, 'note': note},
+    );
+    final String cleanName = body['fullName']! as String;
+    final String? cleanPhone = body['phone'] as String?;
+    final String? cleanNote = body['note'] as String?;
 
     if (config.mode == DataBackendMode.remoteApi) {
       final Map<String, Object?> res = await _remote.postJson(
         '/drivers',
         token: await _jwt(),
-        body: <String, Object?>{
-          'fullName': cleanName,
-          'phone': cleanPhone,
-          'note': cleanNote,
-        },
+        body: body,
       );
       return Driver.fromMap(res['driver']! as Map<String, Object?>);
     }
@@ -528,6 +546,7 @@ class HybridFleetRepository implements FleetRepository {
     final String id = _uuid.v4();
     final DateTime now = DateTime.now();
 
+    await _assertRoom(db, 'drivers', 'drivers', ownerId);
     await db.insert('drivers', <String, Object?>{
       'id': id,
       'owner_id': ownerId,
@@ -630,44 +649,44 @@ class HybridFleetRepository implements FleetRepository {
     String? odometerImagePath,
   }) async {
     final String isoDate = recordedAt.toIso8601String();
-    final String? cleanStation =
-        (stationName != null && stationName.trim().isNotEmpty)
-        ? stationName.trim()
-        : null;
-    final String? cleanNotes = (notes != null && notes.trim().isNotEmpty)
-        ? notes.trim()
-        : null;
+    final Map<String, Object?> body = RecordRules.check(
+      'fuel',
+      <String, Object?>{
+        'driverId': driverId,
+        'odometerKm': odometerKm,
+        'liters': liters,
+        'pricePerLiter': pricePerLiter,
+        'totalCost': totalCost,
+        'isFullTank': isFullTank,
+        'isReserveLightOn': isReserveLightOn,
+        'isUttsVerified': isUttsVerified,
+        'drivingCondition': drivingCondition.code,
+        'imageCapturedAt': _utc(imageCapturedAt),
+        'fuelSubType': fuelSubType,
+        'stationName': stationName,
+        'notes': notes,
+        'recordedAt': _utc(recordedAt),
+      },
+    );
+    final String? cleanStation = body['stationName'] as String?;
+    final String? cleanNotes = body['notes'] as String?;
 
     if (config.mode == DataBackendMode.remoteApi) {
-      String? imageBase64;
-      if (odometerImagePath != null && File(odometerImagePath).existsSync()) {
-        final List<int> bytes = await File(odometerImagePath).readAsBytes();
-        imageBase64 = base64Encode(bytes);
-      }
+      final String? imageBase64 = await _photoBase64(odometerImagePath);
       final Map<String, Object?> res = await _remote.postJson(
         '/fuel-entries',
         token: await _jwt(),
         body: <String, Object?>{
+          ...body,
           'vehicleId': vehicleId,
-          'driverId': driverId,
-          'odometerKm': odometerKm,
-          'liters': liters,
-          'pricePerLiter': pricePerLiter,
-          'totalCost': totalCost,
-          'isFullTank': isFullTank,
-          'isReserveLightOn': isReserveLightOn,
-          'isUttsVerified': isUttsVerified,
-          'drivingCondition': drivingCondition.code,
-          'imageCapturedAt': imageCapturedAt?.toIso8601String(),
-          'fuelSubType': fuelSubType,
-          'stationName': cleanStation,
-          'notes': cleanNotes,
           'odometerImageBase64': imageBase64,
-          'recordedAt': isoDate,
         },
       );
+      // Fotoğraf artık sunucudadır, cihazda ikinci kopyası kalmaz
+      if (imageBase64 != null) PhotoStore.delete(odometerImagePath);
+      final String id = res['id']! as String;
       return FuelEntry(
-        id: res['id']! as String,
+        id: id,
         vehicleId: vehicleId,
         ownerId: ownerId,
         driverId: driverId,
@@ -683,7 +702,7 @@ class HybridFleetRepository implements FleetRepository {
         fuelSubType: fuelSubType,
         stationName: cleanStation,
         notes: cleanNotes,
-        odometerImagePath: odometerImagePath,
+        odometerImagePath: imageBase64 == null ? null : PhotoRef.fuelEntry(id),
         recordedAt: recordedAt,
         createdAt: DateTime.now(),
       );
@@ -718,6 +737,7 @@ class HybridFleetRepository implements FleetRepository {
     final String id = _uuid.v4();
     final DateTime now = DateTime.now();
 
+    await _assertRoom(db, 'fuelEntries', 'fuel_entries', ownerId);
     await db.insert('fuel_entries', <String, Object?>{
       'id': id,
       'vehicle_id': vehicleId,
@@ -786,35 +806,43 @@ class HybridFleetRepository implements FleetRepository {
     String? odometerImagePath,
   }) async {
     final String isoDate = recordedAt.toIso8601String();
-    final String? cleanStation =
-        (stationName != null && stationName.trim().isNotEmpty)
-        ? stationName.trim()
-        : null;
-    final String? cleanNotes = (notes != null && notes.trim().isNotEmpty)
-        ? notes.trim()
-        : null;
+    final Map<String, Object?> body = RecordRules.check(
+      'fuel',
+      <String, Object?>{
+        'driverId': driverId,
+        'odometerKm': odometerKm,
+        'liters': liters,
+        'pricePerLiter': pricePerLiter,
+        'totalCost': totalCost,
+        'isFullTank': isFullTank,
+        'isReserveLightOn': isReserveLightOn,
+        'isUttsVerified': isUttsVerified,
+        'drivingCondition': drivingCondition.code,
+        'imageCapturedAt': _utc(imageCapturedAt),
+        'fuelSubType': fuelSubType,
+        'stationName': stationName,
+        'notes': notes,
+        'recordedAt': _utc(recordedAt),
+      },
+    );
+    final String? cleanStation = body['stationName'] as String?;
+    final String? cleanNotes = body['notes'] as String?;
 
     if (config.mode == DataBackendMode.remoteApi) {
+      final String? newPhoto = await _photoBase64(odometerImagePath);
       await _remote.putJson(
         '/fuel-entries/$entryId',
         token: await _jwt(),
         body: <String, Object?>{
-          'driverId': driverId,
-          'odometerKm': odometerKm,
-          'liters': liters,
-          'pricePerLiter': pricePerLiter,
-          'totalCost': totalCost,
-          'isFullTank': isFullTank,
-          'isReserveLightOn': isReserveLightOn,
-          'isUttsVerified': isUttsVerified,
-          'drivingCondition': drivingCondition.code,
-          'imageCapturedAt': imageCapturedAt?.toIso8601String(),
-          'fuelSubType': fuelSubType,
-          'stationName': cleanStation,
-          'notes': cleanNotes,
-          'recordedAt': isoDate,
+          ...body,
+          // Alan yoksa sunucudaki fotoğraf aynı kalır, null ise kaldırılır
+          if (newPhoto != null)
+            'odometerImageBase64': newPhoto
+          else if (odometerImagePath == null)
+            'odometerImageBase64': null,
         },
       );
+      if (newPhoto != null) PhotoStore.delete(odometerImagePath);
       return;
     }
 
@@ -929,28 +957,9 @@ class HybridFleetRepository implements FleetRepository {
       where: 'id = ? AND owner_id = ?',
       whereArgs: <Object?>[entryId, ownerId],
     );
-    _deleteEvidenceFiles(
-      rows.map((Map<String, Object?> r) => r['odometer_image_path']),
-    );
-  }
-
-  /// KVKK: kayıt silinince maskelenmiş kanıt fotoğrafı da cihazdan silinir.
-  /// Yalnızca uygulamanın kendi `masked_evidence` klasöründeki dosyalar silinir.
-  static void _deleteEvidenceFiles(Iterable<Object?> paths) {
-    for (final Object? raw in paths) {
-      if (raw is! String || raw.isEmpty) continue;
-      final String normalized = raw.replaceAll('\\', '/');
-      if (!normalized.contains('/masked_evidence/') ||
-          normalized.contains('..')) {
-        continue;
-      }
-      try {
-        final File f = File(raw);
-        if (f.existsSync()) f.deleteSync();
-      } catch (_) {
-        // Silinemeyen dosya kaydın silinmesini engellemez
-      }
-    }
+    rows
+        .map((Map<String, Object?> r) => r['odometer_image_path'])
+        .forEach(PhotoStore.delete);
   }
 
   @override
@@ -992,32 +1001,35 @@ class HybridFleetRepository implements FleetRepository {
     String? notes,
     String? receiptImagePath,
   }) async {
-    final String cleanTitle = category.storedTitle(title);
-    if (amount < 1.0 || amount > 10000000.0) {
-      throw AppException(
-        tr('Masraf tutarı 1,00 ₺ ile 10.000.000,00 ₺ arasında olmalıdır.'),
-      );
-    }
-    final String? cleanNotes = (notes != null && notes.trim().isNotEmpty)
-        ? notes.trim()
-        : null;
+    final Map<String, Object?> body = RecordRules.check(
+      'expense',
+      <String, Object?>{
+        'category': category.code,
+        'title': category.storedTitle(title),
+        'amount': amount,
+        'odometerKm': odometerKm,
+        'notes': notes,
+        'recordedAt': _utc(recordedAt),
+      },
+    );
+    final String cleanTitle = body['title']! as String;
+    final String? cleanNotes = body['notes'] as String?;
 
     if (config.mode == DataBackendMode.remoteApi) {
+      final String? receiptBase64 = await _photoBase64(receiptImagePath);
       final Map<String, Object?> res = await _remote.postJson(
         '/expenses',
         token: await _jwt(),
         body: <String, Object?>{
+          ...body,
           'vehicleId': vehicleId,
-          'category': category.code,
-          'title': cleanTitle,
-          'amount': amount,
-          'odometerKm': odometerKm,
-          'notes': cleanNotes,
-          'recordedAt': recordedAt.toIso8601String(),
+          'receiptImageBase64': receiptBase64,
         },
       );
+      if (receiptBase64 != null) PhotoStore.delete(receiptImagePath);
+      final String id = res['id']! as String;
       return VehicleExpense(
-        id: res['id']! as String,
+        id: id,
         vehicleId: vehicleId,
         ownerId: ownerId,
         category: category,
@@ -1025,7 +1037,7 @@ class HybridFleetRepository implements FleetRepository {
         amount: amount,
         odometerKm: odometerKm,
         notes: cleanNotes,
-        receiptImagePath: receiptImagePath,
+        receiptImagePath: receiptBase64 == null ? null : PhotoRef.expense(id),
         recordedAt: recordedAt,
         createdAt: DateTime.now(),
       );
@@ -1035,6 +1047,7 @@ class HybridFleetRepository implements FleetRepository {
     final String id = _uuid.v4();
     final DateTime now = DateTime.now();
 
+    await _assertRoom(db, 'expenses', 'vehicle_expenses', ownerId);
     await db.insert('vehicle_expenses', <String, Object?>{
       'id': id,
       'vehicle_id': vehicleId,
@@ -1075,31 +1088,25 @@ class HybridFleetRepository implements FleetRepository {
     int? odometerKm,
     String? notes,
   }) async {
-    final String cleanTitle = category.storedTitle(title);
-    if (amount < 1.0 || amount > 10000000.0) {
-      throw AppException(
-        tr('Masraf tutarı 1,00 ₺ ile 10.000.000,00 ₺ arasında olmalıdır.'),
-      );
-    }
-    if (recordedAt.isAfter(DateTime.now().add(const Duration(hours: 24)))) {
-      throw AppException(tr('Masraf tarihi gelecekte olamaz.'));
-    }
-    final String? cleanNotes = (notes != null && notes.trim().isNotEmpty)
-        ? notes.trim()
-        : null;
+    final Map<String, Object?> body = RecordRules.check(
+      'expense',
+      <String, Object?>{
+        'category': category.code,
+        'title': category.storedTitle(title),
+        'amount': amount,
+        'odometerKm': odometerKm,
+        'notes': notes,
+        'recordedAt': _utc(recordedAt),
+      },
+    );
+    final String cleanTitle = body['title']! as String;
+    final String? cleanNotes = body['notes'] as String?;
 
     if (config.mode == DataBackendMode.remoteApi) {
       await _remote.putJson(
         '/expenses/$expenseId',
         token: await _jwt(),
-        body: <String, Object?>{
-          'category': category.code,
-          'title': cleanTitle,
-          'amount': amount,
-          'odometerKm': odometerKm,
-          'notes': cleanNotes,
-          'recordedAt': recordedAt.toIso8601String(),
-        },
+        body: body,
       );
       return;
     }
@@ -1143,9 +1150,9 @@ class HybridFleetRepository implements FleetRepository {
       where: 'id = ? AND owner_id = ?',
       whereArgs: <Object?>[expenseId, ownerId],
     );
-    _deleteEvidenceFiles(
-      rows.map((Map<String, Object?> r) => r['receipt_image_path']),
-    );
+    rows
+        .map((Map<String, Object?> r) => r['receipt_image_path'])
+        .forEach(PhotoStore.delete);
   }
 
   @override
@@ -1189,30 +1196,26 @@ class HybridFleetRepository implements FleetRepository {
     int? intervalMonths,
     String? notes,
   }) async {
-    final String cleanTitle = type.storedTitle(title);
-    if (targetKm == null && targetDate == null) {
-      throw AppException(
-        tr('En az bir hedef kilometre veya hedef tarih belirlemelisiniz.'),
-      );
-    }
-    final String? cleanNotes = (notes != null && notes.trim().isNotEmpty)
-        ? notes.trim()
-        : null;
+    final Map<String, Object?> body = RecordRules.check(
+      'reminder',
+      <String, Object?>{
+        'type': type.code,
+        'title': type.storedTitle(title),
+        'targetKm': targetKm,
+        'targetDate': _utc(targetDate),
+        'intervalKm': intervalKm,
+        'intervalMonths': intervalMonths,
+        'notes': notes,
+      },
+    );
+    final String cleanTitle = body['title']! as String;
+    final String? cleanNotes = body['notes'] as String?;
 
     if (config.mode == DataBackendMode.remoteApi) {
       final Map<String, Object?> res = await _remote.postJson(
         '/reminders',
         token: await _jwt(),
-        body: <String, Object?>{
-          'vehicleId': vehicleId,
-          'type': type.code,
-          'title': cleanTitle,
-          'targetKm': targetKm,
-          'targetDate': targetDate?.toIso8601String(),
-          'intervalKm': intervalKm,
-          'intervalMonths': intervalMonths,
-          'notes': cleanNotes,
-        },
+        body: <String, Object?>{...body, 'vehicleId': vehicleId},
       );
       return ServiceReminder(
         id: res['id']! as String,
@@ -1234,6 +1237,7 @@ class HybridFleetRepository implements FleetRepository {
     final String id = _uuid.v4();
     final DateTime now = DateTime.now();
 
+    await _assertRoom(db, 'reminders', 'service_reminders', ownerId);
     await db.insert('service_reminders', <String, Object?>{
       'id': id,
       'vehicle_id': vehicleId,
@@ -1283,7 +1287,7 @@ class HybridFleetRepository implements FleetRepository {
         token: await _jwt(),
         body: <String, Object?>{
           'targetKm': next.targetKm,
-          'targetDate': next.targetDate?.toIso8601String(),
+          'targetDate': _utc(next.targetDate),
           'isCompleted': next.isCompleted,
         },
       );
@@ -1326,6 +1330,17 @@ class HybridFleetRepository implements FleetRepository {
     required String ownerId,
     required String vehicleId,
   }) async {
+    if (config.mode == DataBackendMode.remoteApi) {
+      final Map<String, Object?> res = await _remote.getJson(
+        '/vehicles/$vehicleId/glovebox',
+        token: await _jwt(),
+      );
+      final Object? row = res['glovebox'];
+      return row is Map<String, Object?>
+          ? VehicleGloveboxProfile.fromMap(row)
+          : null;
+    }
+
     final Database db = await database.database;
     final List<Map<String, Object?>> rows = await db.query(
       'vehicle_glovebox_profiles',
@@ -1339,10 +1354,23 @@ class HybridFleetRepository implements FleetRepository {
 
   @override
   Future<void> saveGloveboxProfile(VehicleGloveboxProfile profile) async {
+    final Map<String, Object?> row = RecordRules.check(
+      'glovebox',
+      profile.toDbMap(),
+    );
+    if (config.mode == DataBackendMode.remoteApi) {
+      await _remote.putJson(
+        '/vehicles/${profile.vehicleId}/glovebox',
+        token: await _jwt(),
+        body: row,
+      );
+      return;
+    }
+
     final Database db = await database.database;
     await db.insert(
       'vehicle_glovebox_profiles',
-      profile.toDbMap(),
+      row,
       conflictAlgorithm: ConflictAlgorithm.replace,
     );
   }

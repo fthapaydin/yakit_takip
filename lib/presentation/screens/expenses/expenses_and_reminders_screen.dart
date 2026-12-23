@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -12,7 +10,9 @@ import '../../providers/fleet_provider.dart';
 import '../../widgets/fuel_entry_row.dart';
 import '../../widgets/guarded_actions.dart';
 import '../../widgets/kontak_widgets.dart';
+import '../../../data/services/photo_store.dart';
 import '../../widgets/odometer_photo_viewer.dart';
+import '../../widgets/wide_layout.dart';
 import '../vehicles/vehicle_form_sheet.dart';
 import 'expense_form_sheet.dart';
 import 'reminder_form_sheet.dart';
@@ -58,7 +58,7 @@ class _ExpensesAndRemindersViewState
         Expanded(
           child: ListView(
             key: ValueKey<int>(_section),
-            padding: const EdgeInsets.only(bottom: 28),
+            padding: tabListPadding(context),
             children: _section == 0
                 ? _reminders(fleet, vehicle)
                 : _expenses(fleet, vehicle),
@@ -109,9 +109,9 @@ class _ExpensesAndRemindersViewState
     return <Widget>[
       Padding(
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
-        child: FilledButton(
+        child: PageAction(
+          label: tr('Hatırlatıcı ekle'),
           onPressed: () => add(ReminderType.periodicService),
-          child: Text(tr('Hatırlatıcı ekle')),
         ),
       ),
       if (active.isNotEmpty)
@@ -287,7 +287,7 @@ class _ExpensesAndRemindersViewState
       else ...<Widget>[
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
-          child: FilledButton(onPressed: open, child: Text(tr('Gider ekle'))),
+          child: PageAction(label: tr('Gider ekle'), onPressed: open),
         ),
         Section(
           title: tr('Toplam'),
@@ -316,8 +316,7 @@ class _ExpensesAndRemindersViewState
     final String sub = note.isNotEmpty
         ? note
         : (e.displayTitle.trim() != e.category.label ? e.category.label : '');
-    final bool hasReceipt =
-        e.receiptImagePath != null && File(e.receiptImagePath!).existsSync();
+    final bool hasReceipt = PhotoStore.exists(e.receiptImagePath);
 
     return ExpandRow(
       key: ValueKey<String>(e.id),
@@ -390,13 +389,12 @@ class _ExpensesAndRemindersViewState
               TextButton(onPressed: onEdit, child: Text(tr('Düzenle'))),
               if (hasReceipt)
                 TextButton(
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => OdometerPhotoViewer(
-                        imagePath: e.receiptImagePath!,
-                        odometerKm: e.odometerKm,
-                        recordedAt: e.recordedAt,
-                      ),
+                  onPressed: () => openPage<void>(
+                    context,
+                    OdometerPhotoViewer(
+                      imagePath: e.receiptImagePath!,
+                      odometerKm: e.odometerKm,
+                      recordedAt: e.recordedAt,
                     ),
                   ),
                   child: Text(tr('Fişi gör')),

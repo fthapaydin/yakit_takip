@@ -1,0 +1,17 @@
+@font-face { font-family: Inter; src: url(fonts/Inter-Regular.ttf); font-weight: 400; font-display: swap; }
+@font-face { font-family: Inter; src: url(fonts/Inter-Bold.ttf); font-weight: 700; font-display: swap; }
+:root { color-scheme: light dark; --ground: #fff; --ink: #14262b; --sub: #4c6167; --line: #d8e0e1; --link: #0b5563; }
+@media (prefers-color-scheme: dark) { :root { --ground: #0c1a1e; --ink: #e8eff0; --sub: #a3b5b9; --line: #24383d; --link: #f2c230; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--ground); color: var(--ink); font: 16px/1.6 Inter, system-ui, sans-serif; }
+header { background: #0b4450; color: #fff; }
+header div, main { max-width: 720px; margin: 0 auto; padding: 0 20px; }
+header div { display: flex; align-items: baseline; justify-content: space-between; padding-top: 18px; padding-bottom: 18px; }
+header a { color: #fff; text-decoration: none; }
+header a.brand { font-size: 21px; font-weight: 700; letter-spacing: -.6px; }
+h1 { margin: 40px 0 4px; font-size: 34px; line-height: 1.15; letter-spacing: -1.1px; }
+h2 { margin: 36px 0 8px; padding-top: 18px; border-top: 1px solid var(--line); font-size: 19px; letter-spacing: -.3px; }
+p { margin: 0 0 12px; }
+.date { color: var(--sub); }
+main { padding-bottom: 64px; }
+main a { color: var(--link); }

@@ -15,8 +15,10 @@ import '../../providers/fleet_provider.dart';
 import '../../providers/release_provider.dart';
 import '../../widgets/guarded_actions.dart';
 import '../../widgets/kontak_widgets.dart';
+import '../../widgets/wide_layout.dart';
 import '../../widgets/language_tabs.dart';
 import '../start/intro_screen.dart';
+import '../start/privacy_screen.dart';
 import '../start/update_screen.dart';
 import '../start/whats_new_screen.dart';
 import 'driver_and_password_sheets.dart';
@@ -41,12 +43,10 @@ class FleetManagementView extends ConsumerWidget {
       fleet.currentVehicleKm,
     );
 
-    void open(Widget screen) =>
-        Navigator.of(context)
-            .push(MaterialPageRoute<void>(builder: (_) => screen));
+    void open(Widget screen) => openPage<void>(context, screen);
 
     return ListView(
-      padding: const EdgeInsets.only(bottom: 28),
+      padding: tabListPadding(context),
       children: <Widget>[
         Section(
           title: tr('Araçlar'),
@@ -180,6 +180,10 @@ class FleetManagementView extends ConsumerWidget {
                 },
                 child: LedgerRow(label: tr('Çıkış yap'), labelColor: t.danger),
               ),
+              InkWell(
+                onTap: () => showDeleteAccountSheet(context),
+                child: LedgerRow(label: tr('Hesabı sil'), labelColor: t.danger),
+              ),
             ],
           ),
         Section(
@@ -195,6 +199,10 @@ class FleetManagementView extends ConsumerWidget {
               label: tr('Yenilikler'),
               value: '$kAppVersion',
               onTap: () => open(WhatsNewScreen(releases: appReleases)),
+            ),
+            LedgerRow(
+              label: tr('Gizlilik politikası'),
+              onTap: () => open(const PrivacyScreen()),
             ),
             LedgerRow(
               label: tr('Tanıtım'),

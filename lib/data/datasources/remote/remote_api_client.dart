@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:http/http.dart' as http;
 
 import '../../../core/l10n/l10n.dart';
+import '../../../core/validators/record_rules.dart';
 import '../../../domain/entities/app_user.dart';
 
 /// Sunucu jetonu reddettiğinde (süresi dolmuş / şifre değişimiyle iptal
@@ -38,44 +39,71 @@ class RemoteApiClient {
     };
   }
 
+  /// Dosya aktarırken istek sınırına takılan satır atlanmaz, beklenip yeniden
+  /// denenir. Giriş denemelerinin sınırı bu yolu kullanmaz.
+  Future<Map<String, Object?>> _send(
+    Future<http.Response> Function() request,
+  ) async {
+    for (int attempt = 0; ; attempt++) {
+      final http.Response res = await request().timeout(
+        const Duration(seconds: 15),
+      );
+      final int? wait = int.tryParse(res.headers['retry-after'] ?? '');
+      if (res.statusCode != 429 || wait == null || attempt == 2) {
+        return _decodeOrThrow(res);
+      }
+      await Future<void>.delayed(Duration(seconds: wait.clamp(1, 60)));
+    }
+  }
+
   Future<Map<String, Object?>> getJson(
     String path, {
     String? token,
     Map<String, String>? query,
-  }) async {
-    final http.Response res = await _http
-        .get(_uri(path, query), headers: _headers(token))
-        .timeout(const Duration(seconds: 15));
-    return _decodeOrThrow(res);
+  }) {
+    return _send(() => _http.get(_uri(path, query), headers: _headers(token)));
   }
 
   Future<Map<String, Object?>> postJson(
     String path, {
     required Map<String, Object?> body,
     String? token,
-  }) async {
-    final http.Response res = await _http
-        .post(_uri(path), headers: _headers(token), body: jsonEncode(body))
-        .timeout(const Duration(seconds: 15));
-    return _decodeOrThrow(res);
+  }) {
+    return _send(
+      () => _http.post(
+        _uri(path),
+        headers: _headers(token),
+        body: jsonEncode(body),
+      ),
+    );
   }
 
   Future<Map<String, Object?>> putJson(
     String path, {
     required Map<String, Object?> body,
     String? token,
-  }) async {
-    final http.Response res = await _http
-        .put(_uri(path), headers: _headers(token), body: jsonEncode(body))
-        .timeout(const Duration(seconds: 15));
-    return _decodeOrThrow(res);
+  }) {
+    return _send(
+      () => _http.put(
+        _uri(path),
+        headers: _headers(token),
+        body: jsonEncode(body),
+      ),
+    );
   }
 
-  Future<Map<String, Object?>> deleteJson(String path, {String? token}) async {
-    final http.Response res = await _http
-        .delete(_uri(path), headers: _headers(token))
-        .timeout(const Duration(seconds: 15));
-    return _decodeOrThrow(res);
+  Future<Map<String, Object?>> deleteJson(
+    String path, {
+    String? token,
+    Map<String, Object?>? body,
+  }) {
+    return _send(
+      () => _http.delete(
+        _uri(path),
+        headers: _headers(token),
+        body: body == null ? null : jsonEncode(body),
+      ),
+    );
   }
 
   Map<String, Object?> _decodeOrThrow(http.Response res) {
@@ -105,6 +133,8 @@ class RemoteApiClient {
       final String message => trServer(message),
       _ => tr('Sunucu isteği başarısız oldu ({0}).', <Object?>[res.statusCode]),
     };
+    // Hesap sınırı: içe aktarma satır atlamak yerine durur
+    if (res.statusCode == 403) throw RecordLimitException(err);
     throw AppException(err);
   }
 }

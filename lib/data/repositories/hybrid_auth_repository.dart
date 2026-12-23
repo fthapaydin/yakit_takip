@@ -12,6 +12,7 @@ import '../../domain/repositories/auth_repository.dart';
 import '../datasources/local/app_database.dart';
 import '../datasources/local/secure_session_vault.dart';
 import '../datasources/remote/remote_api_client.dart';
+import '../services/photo_store.dart';
 
 class HybridAuthRepository implements AuthRepository {
   HybridAuthRepository({
@@ -51,6 +52,60 @@ class HybridAuthRepository implements AuthRepository {
     } catch (_) {
       return true;
     }
+  }
+
+  /// Giriş, kurtarma anahtarı, şifre değiştirme ve hesap silme aynı sayacı
+  /// kullanır; biri kilitlenince ötekiyle denemeye devam edilemez.
+  static void _assertUnlocked(Map<String, Object?> row) {
+    final String? lockedUntilRaw = row['locked_until'] as String?;
+    if (lockedUntilRaw != null) {
+      final DateTime lockedUntil = DateTime.parse(lockedUntilRaw);
+      if (lockedUntil.isAfter(DateTime.now())) {
+        final int remainingSec = lockedUntil
+            .difference(DateTime.now())
+            .inSeconds;
+        final int mins = (remainingSec / 60).ceil();
+        throw AppException(
+          tr(
+            'Çok sayıda hatalı giriş denemesi yapıldı. Lütfen {0} dakika sonra tekrar deneyiniz.',
+            <Object?>[mins],
+          ),
+        );
+      }
+    }
+  }
+
+  static Future<void> _countFailure(
+    Database db,
+    Map<String, Object?> row,
+  ) async {
+    final int attempts = ((row['failed_attempts'] as int?) ?? 0) + 1;
+    await db.update(
+      'users',
+      <String, Object?>{
+        'failed_attempts': attempts,
+        'locked_until': attempts >= AppConfig.maxFailedLoginAttempts
+            ? DateTime.now().add(AppConfig.lockoutDuration).toIso8601String()
+            : null,
+      },
+      where: 'id = ?',
+      whereArgs: <Object?>[row['id']],
+    );
+  }
+
+  static Future<void> _clearFailures(Database db, Map<String, Object?> row) =>
+      db.update(
+        'users',
+        <String, Object?>{'failed_attempts': 0, 'locked_until': null},
+        where: 'id = ?',
+        whereArgs: <Object?>[row['id']],
+      );
+
+  Future<AppUser> _keepSession(Map<String, Object?> res) async {
+    final Map<String, Object?> user = res['user']! as Map<String, Object?>;
+    await sessionVault.write(_keyRemoteJwt, res['token']! as String);
+    await sessionVault.write(_keyRemoteUserJson, jsonEncode(user));
+    return AppUser.fromMap(user);
   }
 
   @override
@@ -125,14 +180,10 @@ class HybridAuthRepository implements AuthRepository {
           'password': password,
         },
       );
-      final Map<String, Object?> userMap = res['user']! as Map<String, Object?>;
-      final String token = res['token']! as String;
-      final String recoveryKey = res['recoveryKey']! as String;
-      final AppUser user = AppUser.fromMap(userMap);
-
-      await sessionVault.write(_keyRemoteJwt, token);
-      await sessionVault.write(_keyRemoteUserJson, jsonEncode(userMap));
-      return AuthRegistrationOutcome(user: user, recoveryKey: recoveryKey);
+      return AuthRegistrationOutcome(
+        user: await _keepSession(res),
+        recoveryKey: res['recoveryKey']! as String,
+      );
     }
 
     final Database db = await database.database;
@@ -202,11 +253,7 @@ class HybridAuthRepository implements AuthRepository {
         '/auth/login',
         body: <String, Object?>{'email': cleanEmail, 'password': password},
       );
-      final Map<String, Object?> userMap = res['user']! as Map<String, Object?>;
-      final String token = res['token']! as String;
-      await sessionVault.write(_keyRemoteJwt, token);
-      await sessionVault.write(_keyRemoteUserJson, jsonEncode(userMap));
-      return AppUser.fromMap(userMap);
+      return _keepSession(res);
     }
 
     final Database db = await database.database;
@@ -222,51 +269,16 @@ class HybridAuthRepository implements AuthRepository {
     }
 
     final Map<String, Object?> row = rows.first;
-    final String? lockedUntilRaw = row['locked_until'] as String?;
-    if (lockedUntilRaw != null) {
-      final DateTime lockedUntil = DateTime.parse(lockedUntilRaw);
-      if (lockedUntil.isAfter(DateTime.now())) {
-        final int remainingSec = lockedUntil
-            .difference(DateTime.now())
-            .inSeconds;
-        final int mins = (remainingSec / 60).ceil();
-        throw AppException(
-          tr(
-            'Çok sayıda hatalı giriş denemesi yapıldı. Lütfen {0} dakika sonra tekrar deneyiniz.',
-            <Object?>[mins],
-          ),
-        );
-      }
-    }
+    _assertUnlocked(row);
 
     final String storedHash = row['password_hash']! as String;
     final bool verified = PasswordHasher.verifySecret(password, storedHash);
     if (!verified) {
-      final int attempts = ((row['failed_attempts'] as int?) ?? 0) + 1;
-      String? nextLock;
-      if (attempts >= AppConfig.maxFailedLoginAttempts) {
-        nextLock = DateTime.now()
-            .add(AppConfig.lockoutDuration)
-            .toIso8601String();
-      }
-      await db.update(
-        'users',
-        <String, Object?>{
-          'failed_attempts': attempts,
-          'locked_until': nextLock,
-        },
-        where: 'id = ?',
-        whereArgs: <Object?>[row['id']],
-      );
+      await _countFailure(db, row);
       throw AppException(tr('E-posta adresi veya şifre hatalı.'));
     }
 
-    await db.update(
-      'users',
-      <String, Object?>{'failed_attempts': 0, 'locked_until': null},
-      where: 'id = ?',
-      whereArgs: <Object?>[row['id']],
-    );
+    await _clearFailures(db, row);
 
     final AppUser user = AppUser.fromMap(row);
     await sessionVault.write(_keyActiveUserId, user.id);
@@ -335,7 +347,9 @@ class HybridAuthRepository implements AuthRepository {
 
     final Map<String, Object?> row = rows.first;
     final String storedRecoveryHash = row['recovery_hash']! as String;
+    _assertUnlocked(row);
     if (!PasswordHasher.verifySecret(normalizedKey, storedRecoveryHash)) {
+      await _countFailure(db, row);
       throw AppException(
         tr('E-posta adresi veya kurtarma anahtarı doğrulanamadı.'),
       );
@@ -407,7 +421,9 @@ class HybridAuthRepository implements AuthRepository {
     final String email = row['email']! as String;
     final String storedHash = row['password_hash']! as String;
 
+    _assertUnlocked(row);
     if (!PasswordHasher.verifySecret(currentPassword, storedHash)) {
+      await _countFailure(db, row);
       throw AppException(tr('Mevcut şifreniz hatalı.'));
     }
 
@@ -428,10 +444,83 @@ class HybridAuthRepository implements AuthRepository {
     );
     await db.update(
       'users',
-      <String, Object?>{'password_hash': nextHash},
+      <String, Object?>{
+        'password_hash': nextHash,
+        'failed_attempts': 0,
+        'locked_until': null,
+      },
       where: 'id = ?',
       whereArgs: <Object?>[userId],
     );
+  }
+
+  @override
+  Future<void> deleteAccount({
+    required String userId,
+    required String password,
+  }) async {
+    if (config.mode == DataBackendMode.remoteApi) {
+      await _remote.deleteJson(
+        '/account',
+        token: await sessionVault.read(_keyRemoteJwt),
+        body: <String, Object?>{'password': password},
+      );
+      await sessionVault.delete(_keyRemoteJwt);
+      await sessionVault.delete(_keyRemoteUserJson);
+      return;
+    }
+
+    final Database db = await database.database;
+    final List<Map<String, Object?>> rows = await db.query(
+      'users',
+      where: 'id = ?',
+      whereArgs: <Object?>[userId],
+      limit: 1,
+    );
+    if (rows.isEmpty) throw AppException(tr('Kullanıcı hesabı bulunamadı.'));
+    _assertUnlocked(rows.first);
+    if (!PasswordHasher.verifySecret(
+      password,
+      rows.first['password_hash']! as String,
+    )) {
+      await _countFailure(db, rows.first);
+      throw AppException(tr('Şifre doğrulanamadı.'));
+    }
+    final List<Object?> photos = <Object?>[
+      for (final Map<String, Object?> r in await db.query(
+        'fuel_entries',
+        columns: <String>['odometer_image_path'],
+        where: 'owner_id = ? AND odometer_image_path IS NOT NULL',
+        whereArgs: <Object?>[userId],
+      ))
+        r['odometer_image_path'],
+      for (final Map<String, Object?> r in await db.query(
+        'vehicle_expenses',
+        columns: <String>['receipt_image_path'],
+        where: 'owner_id = ? AND receipt_image_path IS NOT NULL',
+        whereArgs: <Object?>[userId],
+      ))
+        r['receipt_image_path'],
+    ];
+    await db.transaction((Transaction txn) async {
+      for (final String table in <String>[
+        'fuel_entries',
+        'vehicle_expenses',
+        'service_reminders',
+        'vehicle_glovebox_profiles',
+        'drivers',
+        'vehicles',
+      ]) {
+        await txn.delete(
+          table,
+          where: 'owner_id = ?',
+          whereArgs: <Object?>[userId],
+        );
+      }
+      await txn.delete('users', where: 'id = ?', whereArgs: <Object?>[userId]);
+    });
+    photos.forEach(PhotoStore.delete);
+    await sessionVault.delete(_keyActiveUserId);
   }
 
   @override

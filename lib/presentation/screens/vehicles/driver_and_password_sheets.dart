@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/formatters/tr_input_formatters.dart';
+import '../../../core/validators/input_limits.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/validators/app_validators.dart';
 import '../../../domain/entities/app_user.dart';
@@ -22,6 +24,10 @@ Future<bool> showChangePasswordSheet(
       (_) => _ChangePasswordSheet(email: email),
     ) ??
     false;
+
+/// Hesap silinince kök ekran karşılama sayfasına döner ve pencere kapanır.
+Future<void> showDeleteAccountSheet(BuildContext context) =>
+    showKontakSheet<void>(context, (_) => const _DeleteAccountSheet());
 
 class _DriverFormSheet extends ConsumerStatefulWidget {
   const _DriverFormSheet();
@@ -84,6 +90,7 @@ class _DriverFormSheetState extends ConsumerState<_DriverFormSheet> {
       children: <Widget>[
         TextFormField(
           controller: _name,
+          inputFormatters: limitTo(InputLimits.personName),
           textInputAction: TextInputAction.next,
           textCapitalization: TextCapitalization.words,
           validator: (String? v) =>
@@ -92,12 +99,14 @@ class _DriverFormSheetState extends ConsumerState<_DriverFormSheet> {
         ),
         TextFormField(
           controller: _phone,
+          inputFormatters: limitTo(InputLimits.phone),
           keyboardType: TextInputType.phone,
           textInputAction: TextInputAction.next,
           decoration: InputDecoration(labelText: tr('Telefon')),
         ),
         TextFormField(
           controller: _note,
+          inputFormatters: limitTo(InputLimits.driverNote),
           decoration: InputDecoration(labelText: tr('Not')),
         ),
       ],
@@ -168,6 +177,7 @@ class _ChangePasswordSheetState extends ConsumerState<_ChangePasswordSheet> {
       children: <Widget>[
         TextFormField(
           controller: _current,
+          inputFormatters: limitTo(InputLimits.password),
           obscureText: true,
           textInputAction: TextInputAction.next,
           validator: (String? v) =>
@@ -176,6 +186,7 @@ class _ChangePasswordSheetState extends ConsumerState<_ChangePasswordSheet> {
         ),
         TextFormField(
           controller: _next,
+          inputFormatters: limitTo(InputLimits.password),
           obscureText: true,
           textInputAction: TextInputAction.next,
           onChanged: (_) => setState(() {}),
@@ -186,6 +197,7 @@ class _ChangePasswordSheetState extends ConsumerState<_ChangePasswordSheet> {
         PasswordPolicyChecklist(password: _next.text, email: widget.email),
         TextFormField(
           controller: _confirm,
+          inputFormatters: limitTo(InputLimits.password),
           obscureText: true,
           validator: (String? v) =>
               AppValidators.validatePasswordConfirmation(v, _next.text),
@@ -193,5 +205,73 @@ class _ChangePasswordSheetState extends ConsumerState<_ChangePasswordSheet> {
         ),
       ],
     ),
+  );
+}
+
+class _DeleteAccountSheet extends ConsumerStatefulWidget {
+  const _DeleteAccountSheet();
+
+  @override
+  ConsumerState<_DeleteAccountSheet> createState() =>
+      _DeleteAccountSheetState();
+}
+
+class _DeleteAccountSheetState extends ConsumerState<_DeleteAccountSheet> {
+  final TextEditingController _password = TextEditingController();
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _password.dispose();
+    super.dispose();
+  }
+
+  Future<void> _delete() async {
+    if (_password.text.isEmpty) {
+      setState(() => _error = tr('Şifre girin.'));
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    final String? error = await ref
+        .read(authControllerProvider.notifier)
+        .deleteAccount(_password.text);
+    if (error == null) {
+      messenger.showSnackBar(SnackBar(content: Text(tr('Hesabınız silindi.'))));
+    } else if (mounted) {
+      setState(() {
+        _busy = false;
+        _error = error;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => SheetBody(
+    title: tr('Hesap silinsin mi?'),
+    error: _error,
+    submitLabel: tr('Hesabı sil'),
+    destructive: true,
+    busy: _busy,
+    onSubmit: _delete,
+    children: <Widget>[
+      Text(
+        tr(
+          'Araçlarınız, bütün kayıtlar ve fotoğraflar da silinir. '
+          'Geri alınamaz.',
+        ),
+      ),
+      TextField(
+        controller: _password,
+        inputFormatters: limitTo(InputLimits.password),
+        obscureText: true,
+        onSubmitted: (_) => _delete(),
+        decoration: InputDecoration(labelText: tr('Şifre')),
+      ),
+    ],
   );
 }

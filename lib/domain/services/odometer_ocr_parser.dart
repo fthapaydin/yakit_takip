@@ -69,13 +69,20 @@ class OcrTextBlockInfo {
 }
 
 class ReceiptMaskPlan {
-  const ReceiptMaskPlan({required this.focusRegion, required this.redactBoxes});
+  const ReceiptMaskPlan({
+    required this.focusRegion,
+    required this.redactBoxes,
+    this.keepBoxes,
+  });
 
   /// Sadece fiş / fatura veya kadranın bulunduğu net kalacak ana pencere (0..1 normalize koordinat)
   final OcrNormalizedBox focusRegion;
 
   /// Fiş/fatura içinde kredi kartı, VKN/TCKN, adres, POS onay kodu gibi blurlanacak hassas bloklar
   final List<OcrNormalizedBox> redactBoxes;
+
+  /// Verildiyse pencerede yalnızca bu alanlar net kalır, gerisi bulanıktır.
+  final List<OcrNormalizedBox>? keepBoxes;
 }
 
 /// Fişin para birimi. Kayıtlar ₺ tutulduğundan diğerleri forma yazılmaz.
@@ -639,9 +646,10 @@ class OdometerOcrParser {
   /// Fiş veya e-faturadan litre, birim fiyat, tutar ve istasyonu çıkarır.
   /// İkisi okunabildiyse üçüncüsü hesaplanır; okunamayan değer uydurulmaz.
   static ReceiptFuelSuggestion extractReceiptSuggestion(String recognizedText) {
-    final List<String> folded = _lines(recognizedText)
-        .map((String l) => _fold(_repairDigits(l)))
-        .toList();
+    // Tarayıcıdaki okuyucu "@" işaretini "©" görüyor
+    final List<String> folded = _lines(
+      recognizedText.replaceAll(RegExp('[©®]'), '@'),
+    ).map((String l) => _fold(_repairDigits(l))).toList();
     if (folded.isEmpty) return const ReceiptFuelSuggestion();
     final ReceiptCurrency? currency = _findForeignCurrency(folded.join('\n'));
     final bool foreign = currency != null;
@@ -818,12 +826,124 @@ class OdometerOcrParser {
     return hidden;
   }
 
+  static final RegExp _harmlessLine = RegExp(
+    r'TOPLAM|KDV|TUTAR|ODENECEK|LITRE|MIKTAR|FIYAT|INDIRIM|MATRAH|'
+    r'MOTORIN|BENZIN|KURSUNSUZ|DIZEL|DIESEL|UNLEADED|REGULAR|OTOGAZ|FATURA|'
+    r'(?<![A-Z])(?:FIS|PLAKA|TARIH|SAAT|KM|LT|LPG|ODOMETER|MILEAGE)(?![A-Z])',
+  );
+  static final RegExp _twoNumberGroups = RegExp(r'\d{4}\D.*\d{4}\W*$');
+
+  /// Net kalabilecek satırlar. Okuyucu kart satırını atlayabiliyor veya bozuk
+  /// okuyor ("5400 Kkkk ok 1923"); bu yüzden tersten gidilir: zararsız olduğu
+  /// anlaşılmayan hiçbir yer net bırakılmaz (spec 19).
+  static List<OcrLine> harmlessLines(List<OcrLine> lines) {
+    final Set<OcrLine> hidden = sensitiveLines(lines);
+    final String folded = _fold(joinRows(lines));
+    final bool receipt =
+        _looksLikeReceipt(folded) || _moneyValue.hasMatch(folded);
+    return <OcrLine>[
+      for (final OcrLine l in lines)
+        if (!hidden.contains(l) &&
+            _isHarmless(_fold(_repairDigits(l.text)), receipt: receipt))
+          l,
+    ];
+  }
+
+  static bool _isHarmless(String folded, {required bool receipt}) {
+    if (_sensitiveLinePattern.hasMatch(folded) ||
+        _twoNumberGroups.hasMatch(folded)) {
+      return false;
+    }
+    // Kadran: üzerindeki sayılar yeter
+    if (!receipt) return folded.contains(RegExp(r'\d'));
+    final String labels = _toTurkishLabels(folded);
+    return _harmlessLine.hasMatch(labels) ||
+        _moneyValue.hasMatch(folded) ||
+        _pumpLine.hasMatch(labels) ||
+        _datePattern.hasMatch(folded) ||
+        _timePattern.hasMatch(folded) ||
+        _knownBrands.keys.any(
+          (String b) => RegExp('(?<![A-Z])$b(?![A-Z])').hasMatch(folded),
+        );
+  }
+
+  /// [l] satırının kapladığı alan. Eğik satırın kutusu komşu satırlara da
+  /// taşar; bu yüzden yazı yönünü izleyen dar dilimlere bölünür.
+  static List<OcrNormalizedBox> lineBoxes(
+    OcrLine l, {
+    required int width,
+    required int height,
+  }) {
+    final double slope = math.tan(l.angle);
+    final double span = l.right - l.left;
+    final double rise = span * slope.abs();
+    final double tall = l.bottom - l.top;
+    final int parts = rise < 2 || rise >= tall ? 1 : (rise / 2).ceil();
+    final double textHeight = parts == 1 ? tall : tall - rise;
+    final double pad = textHeight * 0.12;
+    OcrNormalizedBox box(double x1, double y1, double x2, double y2) =>
+        OcrNormalizedBox(
+          left: (x1 / width).clamp(0.0, 1.0),
+          top: (y1 / height).clamp(0.0, 1.0),
+          right: (x2 / width).clamp(0.0, 1.0),
+          bottom: (y2 / height).clamp(0.0, 1.0),
+        );
+    final double step = span / parts;
+    return <OcrNormalizedBox>[
+      for (int i = 0; i < parts; i++)
+        () {
+          final double offset = parts == 1
+              ? 0
+              : rise * ((slope > 0 ? i : parts - 1 - i) + 0.5) / parts;
+          return box(
+            l.left + step * i - (i == 0 ? pad : 0),
+            l.top + offset - pad,
+            l.left + step * (i + 1) + (i == parts - 1 ? pad : 0),
+            l.top + offset + textHeight + pad,
+          );
+        }(),
+    ];
+  }
+
+  /// Telefon ve web'in ortak gizleme planı. Zararsız satır yoksa null: neyin
+  /// gizleneceği bilinmediğinden fotoğraf saklanmaz.
+  static ReceiptMaskPlan? privacyMaskFor(
+    List<OcrLine> lines, {
+    required int width,
+    required int height,
+  }) {
+    if (width <= 0 || height <= 0) return null;
+    final List<OcrNormalizedBox> keep = <OcrNormalizedBox>[
+      for (final OcrLine l in harmlessLines(lines))
+        ...lineBoxes(l, width: width, height: height),
+    ];
+    if (keep.isEmpty) return null;
+    final Set<OcrLine> sensitive = sensitiveLines(lines);
+    final List<OcrTextBlockInfo> blocks = <OcrTextBlockInfo>[];
+    final Set<OcrTextBlockInfo> hidden = <OcrTextBlockInfo>{};
+    for (final OcrLine l in lines) {
+      final OcrTextBlockInfo info = OcrTextBlockInfo(
+        text: l.text,
+        box: OcrNormalizedBox(
+          left: (l.left / width).clamp(0.0, 1.0),
+          top: (l.top / height).clamp(0.0, 1.0),
+          right: (l.right / width).clamp(0.0, 1.0),
+          bottom: (l.bottom / height).clamp(0.0, 1.0),
+        ),
+      );
+      blocks.add(info);
+      if (sensitive.contains(l)) hidden.add(info);
+    }
+    return buildPrivacyMaskPlan(blocks, hidden: hidden, keepBoxes: keep);
+  }
+
   /// OCR metin bloklarından sadece fiş/fatura/kadran bölgesini net bırakacak
   /// ve dış alanlar ile kart/TCKN/VKN bloklarını blurlayacak gizlilik planını üretir.
   /// [hidden], içeriğinden bağımsız gizlenecek bloklardır.
   static ReceiptMaskPlan buildPrivacyMaskPlan(
     List<OcrTextBlockInfo> blocks, {
     Set<OcrTextBlockInfo> hidden = const <OcrTextBlockInfo>{},
+    List<OcrNormalizedBox>? keepBoxes,
   }) {
     if (blocks.isEmpty) {
       // OCR bloğu bulunamadıysa merkezdeki %78'lik fiş/kadran penceresini koru, kenarları maskele
@@ -870,7 +990,11 @@ class OdometerOcrParser {
       bottom: (maxB + 0.035).clamp(0.05, 1.0),
     );
 
-    return ReceiptMaskPlan(focusRegion: focus, redactBoxes: redactions);
+    return ReceiptMaskPlan(
+      focusRegion: focus,
+      redactBoxes: redactions,
+      keepBoxes: keepBoxes,
+    );
   }
 
   /// Birden fazla ayraç varsa sonuncusu ondalıktır: "1.993,25", "1.993.25".

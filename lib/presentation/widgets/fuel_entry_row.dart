@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/l10n/l10n.dart';
@@ -7,7 +5,10 @@ import '../../core/formatters/tr_formatters.dart';
 import '../../core/theme/app_theme.dart';
 import '../../domain/entities/fuel_entry.dart';
 import 'kontak_widgets.dart';
+import '../../data/services/photo_store.dart';
 import 'odometer_photo_viewer.dart';
+import 'record_photo.dart';
+import 'wide_layout.dart';
 
 /// Yakıt defteri satırı. Kapalıyken gün, yer, tutar, tüketim;
 /// açılınca önceki dolumla fark ve diğer bilgiler.
@@ -147,7 +148,7 @@ class FuelEntryRow extends StatelessWidget {
   Widget _details(BuildContext context, KontakTokens t) {
     final FuelEntry e = analyzed.entry;
     final String? path = e.odometerImagePath;
-    final bool hasPhoto = _filled(path) && File(path!).existsSync();
+    final bool hasPhoto = PhotoStore.exists(path);
     // İçe aktarılan kayıtlarda saat bilgisi yoktur; 00:00 yazılmaz.
     final bool hasTime = e.recordedAt.hour != 0 || e.recordedAt.minute != 0;
 
@@ -222,24 +223,21 @@ class FuelEntryRow extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
             child: InkWell(
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => OdometerPhotoViewer(
-                    imagePath: path,
-                    odometerKm: e.odometerKm,
-                    recordedAt: e.recordedAt,
-                    driverName: e.driverName,
-                  ),
+              onTap: () => openPage<void>(
+                context,
+                OdometerPhotoViewer(
+                  imagePath: path,
+                  odometerKm: e.odometerKm,
+                  recordedAt: e.recordedAt,
+                  driverName: e.driverName,
                 ),
               ),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(AppTheme.radius),
-                child: Image.file(
-                  File(path),
+                child: RecordPhoto(
+                  path!,
                   height: 120,
-                  width: double.infinity,
                   cacheWidth: 640,
-                  fit: BoxFit.cover,
                   semanticLabel: tr('Fiş veya sayaç fotoğrafı'),
                 ),
               ),

@@ -1,10 +1,7 @@
 import 'dart:convert';
-import 'dart:io';
-
-import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 
 import '../../core/l10n/l10n.dart';
+import '../../core/validators/input_limits.dart';
 import '../../core/formatters/tr_formatters.dart';
 import '../entities/expense_and_reminder.dart';
 import '../entities/fuel_entry.dart';
@@ -384,25 +381,6 @@ class AnalyticsAndExportService {
 
   static String _csvInteger(int v) => _english ? '$v' : TrFormatters.integer(v);
 
-  static Future<String> saveExportFile({
-    required String fileName,
-    required String content,
-    bool includeUtf8Bom = false,
-  }) async {
-    final Directory docs = await getApplicationDocumentsDirectory();
-    final Directory exportDir = Directory(p.join(docs.path, 'exports'));
-    if (!exportDir.existsSync()) {
-      await exportDir.create(recursive: true);
-    }
-    final File file = File(p.join(exportDir.path, fileName));
-    final List<int> bytes = <int>[
-      if (includeUtf8Bom) ...<int>[0xEF, 0xBB, 0xBF],
-      ...utf8.encode(content),
-    ];
-    await file.writeAsBytes(bytes, flush: true);
-    return file.path;
-  }
-
   static String buildFullBackupJson({
     required Vehicle vehicle,
     required List<FuelEntry> entries,
@@ -513,7 +491,7 @@ class AnalyticsAndExportService {
           kmRaw > 9999999 ||
           liters == null ||
           liters < 0.5 ||
-          liters > 2000) {
+          liters > 1500) {
         skipped++;
         continue;
       }
@@ -550,7 +528,9 @@ class AnalyticsAndExportService {
           isFullTank: isFull,
           stationName: station.isEmpty
               ? null
-              : (station.length > 60 ? station.substring(0, 60) : station),
+              : (station.length > InputLimits.station
+                    ? station.substring(0, InputLimits.station)
+                    : station),
         ),
       );
     }
@@ -697,7 +677,8 @@ class _CsvColumns {
 
   static _CsvColumns? fromHeader(List<String> header) {
     final List<String> h = header
-        .map((String c) => c.trim().toLowerCase())
+        // Dart 'İ' harfini iki karaktere çevirir, 'istasyon' eşleşmez
+        .map((String c) => c.trim().replaceAll('İ', 'i').toLowerCase())
         .toList(growable: false);
     // Rakamla başlayan hücre varsa bu bir veri satırıdır
     if (h.any((String c) => RegExp(r'^\d').hasMatch(c))) return null;

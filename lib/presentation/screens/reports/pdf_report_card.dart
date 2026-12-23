@@ -1,12 +1,12 @@
-import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../../../core/l10n/l10n.dart';
 import '../../../core/formatters/tr_formatters.dart';
+import '../../../data/services/file_export.dart';
 import '../../../data/services/pdf_report_service.dart';
 import '../../../domain/entities/app_user.dart';
 import '../../../domain/services/fleet_report_builder.dart';
@@ -14,7 +14,14 @@ import '../../providers/fleet_provider.dart';
 import '../../widgets/kontak_widgets.dart';
 
 final Provider<PdfReportService> pdfReportServiceProvider =
-    Provider<PdfReportService>((Ref ref) => PdfReportService());
+    Provider<PdfReportService>(
+      (Ref ref) => PdfReportService(
+        fontLoader: () async => (
+          await rootBundle.load('assets/fonts/PTSans-Regular.ttf'),
+          await rootBundle.load('assets/fonts/PTSans-Bold.ttf'),
+        ),
+      ),
+    );
 
 enum _PeriodChoice { thisMonth, lastMonth, yearToDate }
 
@@ -64,25 +71,20 @@ class _PdfReportSectionState extends ConsumerState<PdfReportSection> {
         maskPlates: _maskPlates,
         includeEntryLines: _includeLines,
       );
-      final File file = await svc.writeToTemp(bytes, period: period);
       if (!mounted) return;
-      final RenderBox? box = context.findRenderObject() as RenderBox?;
-      await SharePlus.instance.share(
-        ShareParams(
-          files: <XFile>[XFile(file.path, mimeType: 'application/pdf')],
-          subject: tr('Yakıt ve Masraf Raporu {0} – {1}', <Object?>[
-            TrFormatters.shortDate(period.from),
-            TrFormatters.shortDate(period.to),
-          ]),
-          text: tr('Genel toplam: {0} • UTTS indirilebilir KDV: {1}', <Object?>[
-            PdfReportService.tl(data.grandTotal),
-            PdfReportService.tl(data.totalUttsVat),
-          ]),
-          // iPad paylaşım penceresi konumu
-          sharePositionOrigin: box == null
-              ? null
-              : box.localToGlobal(Offset.zero) & box.size,
-        ),
+      await FileExport.deliver(
+        context,
+        fileName: PdfReportService.fileName(period),
+        bytes: bytes,
+        mimeType: 'application/pdf',
+        subject: tr('Yakıt ve Masraf Raporu {0} – {1}', <Object?>[
+          TrFormatters.shortDate(period.from),
+          TrFormatters.shortDate(period.to),
+        ]),
+        text: tr('Genel toplam: {0} • UTTS indirilebilir KDV: {1}', <Object?>[
+          PdfReportService.tl(data.grandTotal),
+          PdfReportService.tl(data.totalUttsVat),
+        ]),
       );
     } on AppException catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(e.message)));

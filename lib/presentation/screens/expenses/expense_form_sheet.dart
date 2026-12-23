@@ -1,16 +1,18 @@
-import 'dart:io';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/validators/input_limits.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/formatters/tr_formatters.dart';
+import '../../../core/formatters/tr_input_formatters.dart';
+import '../../../data/services/photo_store.dart';
 import '../../../domain/entities/app_user.dart';
 import '../../../domain/entities/expense_and_reminder.dart';
 import '../../../domain/entities/vehicle.dart';
 import '../../providers/fleet_provider.dart';
 import '../../widgets/kontak_widgets.dart';
+import '../../widgets/record_photo.dart';
 
 /// V10 — Gider ekleme ve düzenleme formu (geçmiş tarihli kayıt destekli).
 Future<void> showExpenseFormSheet(
@@ -84,28 +86,34 @@ class _ExpenseFormSheetState extends ConsumerState<_ExpenseFormSheet> {
     if (_saved || path == null || path == widget.existing?.receiptImagePath) {
       return;
     }
-    try {
-      final File f = File(path);
-      if (f.existsSync()) f.deleteSync();
-    } catch (_) {
-      // Silinemeyen geçici dosya akışı bozmaz
-    }
+    PhotoStore.delete(path);
   }
 
-  Future<void> _pickReceipt() async {
+  Future<void> _pickReceipt(ImageSource source) async {
     try {
       final String? picked = await ref
           .read(odometerOcrServiceProvider)
-          .pickOnlyReceiptImage(source: ImageSource.gallery);
+          .pickOnlyReceiptImage(source: source);
       if (picked == null) return;
       if (!mounted) {
-        File(picked).deleteSync();
+        PhotoStore.delete(picked);
         return;
       }
       _discardUnsavedReceipt();
-      setState(() => _receiptPath = picked);
+      setState(() {
+        _receiptPath = picked;
+        _error = null;
+      });
+    } on AppException catch (e) {
+      if (mounted) setState(() => _error = e.message);
     } catch (_) {
-      if (mounted) setState(() => _error = tr('Fotoğraf eklenemedi.'));
+      if (mounted) {
+        setState(
+          () => _error = tr(
+            'Fotoğraf eklenemedi. Yazıların okunduğu net bir fotoğraf seçin.',
+          ),
+        );
+      }
     }
   }
 
@@ -224,7 +232,7 @@ class _ExpenseFormSheetState extends ConsumerState<_ExpenseFormSheet> {
         ),
         TextField(
           controller: _titleCtrl,
-          maxLength: 80,
+          maxLength: InputLimits.title,
           decoration: InputDecoration(labelText: tr('Başlık'), counterText: ''),
         ),
         Row(
@@ -263,17 +271,26 @@ class _ExpenseFormSheetState extends ConsumerState<_ExpenseFormSheet> {
         ),
         TextField(
           controller: _notesCtrl,
-          maxLength: 500,
+          maxLength: InputLimits.notes,
           decoration: InputDecoration(labelText: tr('Not'), counterText: ''),
         ),
+        if (_receiptPath != null) RecordPhoto(_receiptPath!, height: 120),
         if (!_isEdit)
-          OutlinedButton(
-            onPressed: _saving ? null : _pickReceipt,
-            child: Text(
-              _receiptPath == null ? tr('Fiş ekle') : tr('Fişi değiştir'),
-            ),
+          Row(
+            children: <Widget>[
+              Expanded(child: _photoButton(tr('Fişi çek'), ImageSource.camera)),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _photoButton(tr('Galeriden al'), ImageSource.gallery),
+              ),
+            ],
           ),
       ],
     );
   }
+
+  Widget _photoButton(String label, ImageSource source) => OutlinedButton(
+    onPressed: _saving ? null : () => _pickReceipt(source),
+    child: Text(label),
+  );
 }

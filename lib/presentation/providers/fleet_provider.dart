@@ -6,6 +6,7 @@ import '../../core/l10n/l10n.dart';
 import '../../data/repositories/hybrid_fleet_repository.dart';
 import '../../data/services/odometer_ocr_service.dart';
 import '../../data/services/reminder_notification_service.dart';
+import '../../core/validators/record_rules.dart';
 import '../../domain/entities/app_user.dart';
 import '../../domain/entities/expense_and_reminder.dart';
 import '../../domain/entities/fleet_overview.dart';
@@ -790,6 +791,9 @@ class FleetController extends Notifier<FleetState> {
         );
         existingKms.add(row.odometerKm);
         imported++;
+      } on RecordLimitException {
+        await refreshAll(preferredVehicleId: vehicle.id);
+        rethrow;
       } on AppException {
         // Kronolojiye uymayan / sunucunun reddettiği satır
         rejected++;
@@ -872,6 +876,9 @@ class FleetController extends Notifier<FleetState> {
         );
         existingKms.add(e.odometerKm);
         imported++;
+      } on RecordLimitException {
+        await refreshAll(preferredVehicleId: target.id);
+        rethrow;
       } on AppException {
         rejected++;
       }
@@ -894,6 +901,9 @@ class FleetController extends Notifier<FleetState> {
           notes: x.notes,
         );
         imported++;
+      } on RecordLimitException {
+        await refreshAll(preferredVehicleId: target.id);
+        rethrow;
       } on AppException {
         rejected++;
       }
@@ -918,6 +928,9 @@ class FleetController extends Notifier<FleetState> {
           notes: r.notes,
         );
         imported++;
+      } on RecordLimitException {
+        await refreshAll(preferredVehicleId: target.id);
+        rethrow;
       } on AppException {
         rejected++;
       }

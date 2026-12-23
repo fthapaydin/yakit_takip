@@ -1,14 +1,12 @@
 import 'dart:convert';
-import 'dart:io';
+import 'dart:io' show FileSystemException;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../../../core/l10n/l10n.dart';
+import '../../../data/services/file_export.dart';
 import '../../../domain/entities/app_user.dart';
 import '../../../domain/entities/vehicle.dart';
 import '../../../domain/services/analytics_and_export_service.dart';
@@ -72,34 +70,6 @@ class _DataPortabilitySectionState
     }
   }
 
-  /// Dosyayı önbellekteki geçici klasöre yazar (önceki dışa aktarımlar silinir)
-  /// ve paylaşım menüsünü açar. Kalıcı kopya cihazda bırakılmaz.
-  Future<void> _shareFile({
-    required String fileName,
-    required List<int> bytes,
-    required String mimeType,
-    required String subject,
-  }) async {
-    final Directory dir = Directory(
-      p.join((await getTemporaryDirectory()).path, 'exports'),
-    );
-    if (dir.existsSync()) await dir.delete(recursive: true);
-    await dir.create(recursive: true);
-    final File file = File(p.join(dir.path, fileName));
-    await file.writeAsBytes(bytes, flush: true);
-    if (!mounted) return;
-    final RenderBox? box = context.findRenderObject() as RenderBox?;
-    await SharePlus.instance.share(
-      ShareParams(
-        files: <XFile>[XFile(file.path, mimeType: mimeType)],
-        subject: subject,
-        sharePositionOrigin: box == null
-            ? null
-            : box.localToGlobal(Offset.zero) & box.size,
-      ),
-    );
-  }
-
   Future<void> _exportCsv() => _run(() async {
     final FleetState fleet = ref.read(fleetControllerProvider);
     final String csv = AnalyticsAndExportService.buildCsv(
@@ -107,7 +77,8 @@ class _DataPortabilitySectionState
       analyzedEntries: fleet.analyzedEntries,
       expenses: fleet.expenses,
     );
-    await _shareFile(
+    await FileExport.deliver(
+      context,
       fileName: 'kontak_rapor_${safeFileStem(widget.vehicle.plate)}.csv',
       bytes: <int>[0xEF, 0xBB, 0xBF, ...utf8.encode(csv)],
       mimeType: 'text/csv',
@@ -123,7 +94,8 @@ class _DataPortabilitySectionState
       expenses: fleet.expenses,
       reminders: fleet.reminders,
     );
-    await _shareFile(
+    await FileExport.deliver(
+      context,
       fileName: 'kontak_yedek_${safeFileStem(widget.vehicle.plate)}.json',
       bytes: utf8.encode(json),
       mimeType: 'application/json',

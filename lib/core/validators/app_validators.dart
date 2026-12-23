@@ -1,6 +1,7 @@
 import '../l10n/l10n.dart';
 import '../config/app_config.dart';
 import '../formatters/tr_formatters.dart';
+import 'input_limits.dart';
 
 class PasswordCheckResult {
   const PasswordCheckResult({
@@ -111,7 +112,7 @@ class AppValidators {
     if (trimmed.isEmpty) {
       return tr('E-posta adresi zorunludur.');
     }
-    if (!_emailRegex.hasMatch(trimmed)) {
+    if (trimmed.length > InputLimits.email || !_emailRegex.hasMatch(trimmed)) {
       return tr('Geçerli bir e-posta adresi giriniz (örn. ad@ornek.com).');
     }
     return null;
@@ -232,6 +233,7 @@ class AppValidators {
     required double? totalCost,
     int? previousKm,
     int? nextKm,
+    int? initialKm,
     double? vehicleTankCapacityLiters,
   }) {
     final List<String> errors = <String>[];
@@ -257,6 +259,14 @@ class AppValidators {
             'Girilen kilometre ({0}), sonraki kayıttan ({1}) küçük olmalıdır.',
             <Object?>[TrFormatters.km(odometerKm), TrFormatters.km(nextKm)],
           ),
+        );
+      }
+      // Eski kayıtlar da girilebildiği için engellenmez, yalnızca sorulur
+      if (previousKm == null && initialKm != null && odometerKm < initialKm) {
+        warnings.add(
+          tr('Sayaç, aracın başlangıç kilometresinden ({0}) düşük.', <Object?>[
+            TrFormatters.km(initialKm),
+          ]),
         );
       }
       if (previousKm != null && odometerKm > previousKm) {

@@ -1,11 +1,11 @@
-import 'dart:io';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/validators/input_limits.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/formatters/tr_formatters.dart';
+import '../../../core/formatters/tr_input_formatters.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/validators/app_validators.dart';
 import '../../../data/services/odometer_ocr_service.dart';
@@ -16,7 +16,10 @@ import '../../../domain/services/fuel_analysis_engine.dart';
 import '../../../domain/services/odometer_ocr_parser.dart';
 import '../../providers/fleet_provider.dart';
 import '../../widgets/kontak_widgets.dart';
+import '../../../data/services/photo_store.dart';
 import '../../widgets/odometer_photo_viewer.dart';
+import '../../widgets/record_photo.dart';
+import '../../widgets/wide_layout.dart';
 
 enum _FuelField { liters, unitPrice, totalCost }
 
@@ -118,18 +121,9 @@ class _AddFuelEntryScreenState extends ConsumerState<AddFuelEntryScreen> {
   /// Kaydedilmeden çıkılırsa veya fotoğraf değiştirilirse cihazdan silinir.
   final Set<String> _unsavedImages = <String>{};
 
-  static void _deleteQuietly(String path) {
-    try {
-      final File f = File(path);
-      if (f.existsSync()) f.deleteSync();
-    } catch (_) {
-      // Silinemeyen geçici dosya akışı bozmaz
-    }
-  }
-
   @override
   void dispose() {
-    _unsavedImages.forEach(_deleteQuietly);
+    _unsavedImages.forEach(PhotoStore.delete);
     _kmCtrl.dispose();
     _litersCtrl.dispose();
     _unitPriceCtrl.dispose();
@@ -316,6 +310,10 @@ class _AddFuelEntryScreenState extends ConsumerState<AddFuelEntryScreen> {
           ),
         );
       }
+    } on AppException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(e.message)));
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
@@ -420,6 +418,7 @@ class _AddFuelEntryScreenState extends ConsumerState<AddFuelEntryScreen> {
           totalCost: total,
           previousKm: neighbors.previous?.odometerKm,
           nextKm: neighbors.next?.odometerKm,
+          initialKm: widget.vehicle.initialKm,
           vehicleTankCapacityLiters: widget.vehicle.tankCapacityLiters,
         );
 
@@ -489,7 +488,7 @@ class _AddFuelEntryScreenState extends ConsumerState<AddFuelEntryScreen> {
       final String? saved = _odometerImagePath;
       if (saved != null) _unsavedImages.remove(saved);
       final String? previous = widget.existingEntry?.odometerImagePath;
-      if (previous != null && previous != saved) _deleteQuietly(previous);
+      if (previous != null && previous != saved) PhotoStore.delete(previous);
       if (!mounted) return;
       Navigator.of(context).pop(true);
     } on AppException catch (e) {
@@ -551,26 +550,18 @@ class _AddFuelEntryScreenState extends ConsumerState<AddFuelEntryScreen> {
               Row(
                 children: <Widget>[
                   Expanded(
-                    child: OutlinedButton(
-                      onPressed: _isScanningOcr
-                          ? null
-                          : () => _pickOdometerOrReceiptImage(
-                              ImageSource.camera,
-                              minExpectedKm,
-                            ),
-                      child: Text(tr('Fişi çek')),
+                    child: _photoButton(
+                      tr('Fişi çek'),
+                      ImageSource.camera,
+                      minExpectedKm,
                     ),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: OutlinedButton(
-                      onPressed: _isScanningOcr
-                          ? null
-                          : () => _pickOdometerOrReceiptImage(
-                              ImageSource.gallery,
-                              minExpectedKm,
-                            ),
-                      child: Text(tr('Galeriden al')),
+                    child: _photoButton(
+                      tr('Galeriden al'),
+                      ImageSource.gallery,
+                      minExpectedKm,
                     ),
                   ),
                 ],
@@ -582,9 +573,7 @@ class _AddFuelEntryScreenState extends ConsumerState<AddFuelEntryScreen> {
                     semanticsLabel: tr('Fotoğraf okunuyor'),
                   ),
                 ),
-              if (_odometerImagePath != null &&
-                  File(_odometerImagePath!).existsSync())
-                _photoPreview(typedKm),
+              if (PhotoStore.exists(_odometerImagePath)) _photoPreview(typedKm),
               if (_imageCapturedAt != null &&
                   _recordedAt.difference(_imageCapturedAt!).inHours > 48)
                 Padding(
@@ -835,6 +824,7 @@ class _AddFuelEntryScreenState extends ConsumerState<AddFuelEntryScreen> {
     const SizedBox(height: 12),
     TextFormField(
       controller: _stationCtrl,
+      inputFormatters: limitTo(InputLimits.station),
       textInputAction: TextInputAction.next,
       textCapitalization: TextCapitalization.words,
       decoration: InputDecoration(labelText: tr('İstasyon')),
@@ -872,32 +862,38 @@ class _AddFuelEntryScreenState extends ConsumerState<AddFuelEntryScreen> {
     ),
     TextFormField(
       controller: _notesCtrl,
+      inputFormatters: limitTo(InputLimits.notes),
       decoration: InputDecoration(labelText: tr('Not')),
     ),
   ];
+
+  Widget _photoButton(String label, ImageSource source, int minExpectedKm) =>
+      OutlinedButton(
+        onPressed: _isScanningOcr
+            ? null
+            : () => _pickOdometerOrReceiptImage(source, minExpectedKm),
+        child: Text(label),
+      );
 
   Widget _photoPreview(int? typedKm) => Padding(
     padding: const EdgeInsets.only(top: 10),
     child: Stack(
       children: <Widget>[
         InkWell(
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) => OdometerPhotoViewer(
-                imagePath: _odometerImagePath!,
-                odometerKm: typedKm,
-                recordedAt: _recordedAt,
-              ),
+          onTap: () => openPage<void>(
+            context,
+            OdometerPhotoViewer(
+              imagePath: _odometerImagePath!,
+              odometerKm: typedKm,
+              recordedAt: _recordedAt,
             ),
           ),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(AppTheme.radius),
-            child: Image.file(
-              File(_odometerImagePath!),
+            child: RecordPhoto(
+              _odometerImagePath!,
               height: 130,
-              width: double.infinity,
               cacheWidth: 640,
-              fit: BoxFit.cover,
               semanticLabel: tr('Seçilen fotoğraf, kişisel bilgiler maskeli'),
             ),
           ),

@@ -1,10 +1,8 @@
-import 'dart:io';
-
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/l10n/l10n.dart';
 import '../../core/formatters/tr_formatters.dart';
 import '../../core/theme/app_theme.dart';
+import 'record_photo.dart';
 
 class OdometerPhotoViewer extends StatelessWidget {
   const OdometerPhotoViewer({
@@ -24,7 +22,6 @@ class OdometerPhotoViewer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final File file = File(imagePath);
     final String driver = (driverName ?? '').trim();
     return Scaffold(
       backgroundColor: Colors.black,
@@ -60,18 +57,17 @@ class OdometerPhotoViewer extends StatelessWidget {
           ],
         ),
       ),
-      body: file.existsSync()
-          ? InteractiveViewer(
-              minScale: 0.8,
-              maxScale: 4.5,
-              child: Center(child: Image.file(file, fit: BoxFit.contain)),
-            )
-          : Center(
-              child: Text(
-                tr('Fotoğraf bulunamadı.'),
-                style: TextStyle(color: Colors.white70),
-              ),
-            ),
+      body: InteractiveViewer(
+        minScale: 0.8,
+        maxScale: 4.5,
+        child: Center(
+          child: RecordPhoto(
+            imagePath,
+            fit: BoxFit.contain,
+            missingColor: Colors.white70,
+          ),
+        ),
+      ),
     );
   }
 }

@@ -1,5 +1,3 @@
-import 'package:flutter/foundation.dart' show kReleaseMode;
-
 import '../l10n/l10n.dart';
 
 enum DataBackendMode {
@@ -53,7 +51,7 @@ class AppConfig {
   /// Geliştirme kolaylığı için yalnızca yerel/emülatör adreslerinde HTTP kabul edilir.
   static String? validateApiBaseUrl(
     String raw, {
-    bool releaseMode = kReleaseMode,
+    bool releaseMode = const bool.fromEnvironment('dart.vm.product'),
   }) {
     final Uri? uri = Uri.tryParse(raw.trim());
     if (uri == null || !uri.hasScheme || uri.host.isEmpty) {

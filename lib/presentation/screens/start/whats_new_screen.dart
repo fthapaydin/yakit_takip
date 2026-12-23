@@ -6,6 +6,7 @@ import '../../../core/l10n/l10n.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../domain/entities/app_release.dart';
 import '../../widgets/kontak_widgets.dart';
+import '../../widgets/wide_layout.dart';
 
 /// Sürüm notları. Güncelleme sonrası [onDone] ile bir kez, Garaj'dan ise geri
 /// tuşuyla açılır.
@@ -18,7 +19,7 @@ class WhatsNewScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final KontakTokens t = KontakTokens.of(context);
-    return AnnotatedRegion<SystemUiOverlayStyle>(
+    final Widget page = AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
         appBar: AppBar(
@@ -87,6 +88,17 @@ class WhatsNewScreen extends StatelessWidget {
                   ),
                 ),
               ),
+      ),
+    );
+    // Garaj'dan açılınca zaten pencerededir
+    if (onDone == null || !isWideLayout(context)) return page;
+    return ColoredBox(
+      color: t.hero,
+      child: Center(
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(12),
+          child: SizedBox(width: 600, height: 560, child: page),
+        ),
       ),
     );
   }

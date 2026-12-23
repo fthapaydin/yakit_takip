@@ -2,9 +2,9 @@
 
 Bu belge, **Yakıt & Kadran Takip** uygulamasının geliştirme sürecinde uyulması zorunlu temel ilkeleri tanımlar. Tüm kodlama, tasarım ve test adımları bu anayasaya bağlıdır.
 
-## 1. Platform Kısıtı (Sadece Mobil)
-- Uygulama **yalnızca Android ve iOS** platformları için Flutter ile geliştirilir.
-- Projede `web`, `windows`, `linux` veya `macos` hedefleri **bulunmaz** (`flutter create --platforms=android,ios`).
+## 1. Platformlar
+- **Android ve iOS** uygulaması Flutter, **web** uygulaması React ile geliştirilir. Hesap, doğrulama, biçim, çeviri ve gizleme kuralları yalnızca `lib/` altında yazılır; web bunları derlenmiş olarak kullanır (V15, spec 19).
+- Projede `windows`, `linux` veya `macos` hedefleri **bulunmaz**.
 
 ## 2. Türkiye Sayı, Para ve Tarih Standartları
 - Tüm parasal tutarlar, yakıt miktarları ve kilometre değerleri **Türkiye yerel formatında (`tr_TR`)** gösterilir ve girilir:

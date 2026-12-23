@@ -56,6 +56,7 @@ function jpeg(bytes: number, width = 1280, height = 960): string {
   const head = Buffer.from([
     0xff, 0xd8, 0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0,
     0xff, 0xc0, 0, 17, 8, height >> 8, height & 255, width >> 8, width & 255, 3, 1, 0x22, 0, 2, 0x11, 1, 3, 0x11, 1,
+    0xff, 0xda, 0, 12, 3, 1, 0, 2, 0x11, 3, 0x11, 0, 63, 0,
   ]);
   return Buffer.concat([head, Buffer.alloc(bytes - head.length - 2, 1), Buffer.from([0xff, 0xd9])]).toString('base64');
 }

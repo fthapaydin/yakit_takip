@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/l10n/l10n.dart';
 import '../../core/formatters/tr_formatters.dart';
 import '../../core/theme/app_theme.dart';
+import 'wide_layout.dart';
 
 /// Sayfa kenar boşluğu; bant içi satırlar da aynı hizadan başlar.
 const double kPageInset = 20;
@@ -847,7 +848,7 @@ class KontakEmptyState extends StatelessWidget {
           ],
           if (actionLabel != null && onAction != null) ...<Widget>[
             const SizedBox(height: 22),
-            FilledButton(onPressed: onAction, child: Text(actionLabel!)),
+            PageAction(label: actionLabel!, onPressed: onAction),
           ],
         ],
       ),
@@ -855,14 +856,26 @@ class KontakEmptyState extends StatelessWidget {
   }
 }
 
-/// Alt pencerelerin ortak açılışı.
+/// Alt pencerelerin ortak açılışı; geniş ekranda ortada açılır.
 Future<T?> showKontakSheet<T>(BuildContext context, WidgetBuilder builder) =>
-    showModalBottomSheet<T>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: builder,
-    );
+    isWideLayout(context)
+    ? showDialog<T>(
+        context: context,
+        builder: (BuildContext ctx) => Dialog(
+          clipBehavior: Clip.antiAlias,
+          insetPadding: const EdgeInsets.all(24),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 480),
+            child: builder(ctx),
+          ),
+        ),
+      )
+    : showModalBottomSheet<T>(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        builder: builder,
+      );
 
 /// Alt pencere gövdesi: başlık, alanlar, hata satırı, tek ana düğme.
 /// Hata pencerenin içinde gösterilir; SnackBar arkada kalıp görünmüyordu.
@@ -875,6 +888,7 @@ class SheetBody extends StatelessWidget {
     this.submitLabel,
     this.onSubmit,
     this.busy = false,
+    this.destructive = false,
   });
 
   final String title;
@@ -883,6 +897,7 @@ class SheetBody extends StatelessWidget {
   final String? submitLabel;
   final VoidCallback? onSubmit;
   final bool busy;
+  final bool destructive;
 
   @override
   Widget build(BuildContext context) {
@@ -923,7 +938,12 @@ class SheetBody extends StatelessWidget {
             ],
             if (submitLabel != null) ...<Widget>[
               const SizedBox(height: 20),
-              BusyButton(label: submitLabel!, onPressed: onSubmit, busy: busy),
+              BusyButton(
+                label: submitLabel!,
+                onPressed: onSubmit,
+                busy: busy,
+                destructive: destructive,
+              ),
             ],
           ],
         ),
@@ -939,14 +959,22 @@ class BusyButton extends StatelessWidget {
     required this.label,
     required this.onPressed,
     this.busy = false,
+    this.destructive = false,
   });
 
   final String label;
   final VoidCallback? onPressed;
   final bool busy;
+  final bool destructive;
 
   @override
   Widget build(BuildContext context) => FilledButton(
+    style: destructive
+        ? FilledButton.styleFrom(
+            backgroundColor: KontakTokens.of(context).danger,
+            foregroundColor: KontakTokens.of(context).onDanger,
+          )
+        : null,
     onPressed: busy ? null : onPressed,
     child: busy
         ? const SizedBox.square(

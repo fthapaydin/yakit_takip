@@ -4,6 +4,7 @@ import net from 'node:net';
 import type { DatabaseSync } from 'node:sqlite';
 import { AuthGuard } from './auth_guard.ts';
 import { decodeJpeg } from './jpeg.ts';
+import { createStaticSite } from './static_site.ts';
 import {
   DUMMY_HASH,
   generateRecoveryKey,
@@ -34,6 +35,8 @@ export interface ApiServerOptions {
   imageQuotaBytes?: number;
   /** Uygulamaya bildirilen sürümler (spec 18); verilmezse sürüm kontrolü etkisizdir. */
   appVersions?: AppVersions;
+  /** Derlenmiş web uygulamasının klasörü (`webapp/dist`); verilmezse yalnızca API sunulur. */
+  webRoot?: string;
 }
 
 export interface AppVersions {
@@ -59,6 +62,7 @@ const MAX_IMAGE_BODY_BYTES = Math.ceil((MAX_IMAGE_BYTES * 4) / 3) + MAX_BODY_BYT
 /** Sınırı aşan gövde bu boyuta kadar saklanmadan okunur, sonra bağlantı kesilir. */
 const MAX_DRAIN_BYTES = 8 * 1024 * 1024;
 const MAX_LIST_LIMIT = 500;
+const TIRE_SEASONS = ['summer', 'winter', 'all_season'];
 const FUEL_TYPES = ['diesel', 'gasoline', 'lpg', 'lpg_gasoline', 'hybrid', 'electric'];
 // Mobil istemcideki ExpenseCategory / ReminderType kodlarıyla birebir aynı olmalıdır
 const EXPENSE_CATEGORIES = [
@@ -69,6 +73,17 @@ const REMINDER_TYPES = [
   'periodic_service', 'tuvturk_inspection', 'traffic_insurance', 'kasko', 'mtv',
   'timing_belt', 'tire_change', 'custom',
 ];
+const FUEL_SUB_TYPES = ['lpg', 'gasoline', 'electric'];
+const PLATE_RE = /^[\p{L}\p{N}][\p{L}\p{N} -]{2,14}[\p{L}\p{N}]$/u;
+const PHONE_RE = /^[0-9+()\-./ ]+$/;
+/** Bir hesaptaki kayıt sayısı (`InputLimits.records` ile aynı, spec 20 §3). */
+const ACCOUNT_LIMITS = {
+  vehicles: { max: 200, error: 'En fazla 200 araç eklenebilir.' },
+  drivers: { max: 200, error: 'En fazla 200 sürücü eklenebilir.' },
+  fuel_entries: { max: 20000, error: 'En fazla 20000 yakıt kaydı tutulabilir. Eski kayıtları yedekleyip silin.' },
+  vehicle_expenses: { max: 20000, error: 'En fazla 20000 gider tutulabilir. Eski kayıtları yedekleyip silin.' },
+  service_reminders: { max: 1000, error: 'En fazla 1000 hatırlatıcı tutulabilir. Tamamlananları silin.' },
+};
 const DRIVING_CONDITIONS = ['mixed', 'city', 'highway'];
 const FUEL_ENTRY_COLUMNS = `id, vehicle_id, owner_id, driver_id, odometer_km, liters,
   price_per_liter, total_cost, is_full_tank, fuel_sub_type, station_name, notes,
@@ -78,9 +93,22 @@ const FUEL_ENTRY_COLUMNS = `id, vehicle_id, owner_id, driver_id, odometer_km, li
 
 // ---- Doğrulama yardımcıları -------------------------------------------------
 
-function optText(value: unknown, max: number, field: string): string | null {
-  if (value == null || value === '') return null;
-  const s = String(value).trim();
+/** Görünmeyen denetim ve yazı yönü karakterleri: ekranda başka metin gibi görünmeyi sağlar. */
+const HIDDEN = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\u200B\u200E\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/g;
+
+/** Kurallar `lib/core/validators/record_rules.dart` ile aynıdır (spec 20 §2). */
+function cleanText(value: unknown, multiline = false): string {
+  if (value == null) return '';
+  if (typeof value !== 'string') throw new HttpError(400, 'Geçersiz metin.');
+  const visible = value.replace(HIDDEN, '');
+  return (multiline ? visible.replace(/\r\n/g, '\n') : visible.replace(/[\r\n\t\u2028\u2029]+/g, ' ')).trim();
+}
+
+/** Sayı metin olarak kabul edilmez; eksik değer NaN olur ve aralık denetimine takılır. */
+const num = (value: unknown): number => (typeof value === 'number' ? value : NaN);
+
+function optText(value: unknown, max: number, field: string, multiline = false): string | null {
+  const s = cleanText(value, multiline);
   if (s.length > max) throw new HttpError(400, `${field} en fazla ${max} karakter olabilir.`);
   return s || null;
 }
@@ -95,7 +123,7 @@ function strictBool(value: unknown, fallback: boolean): boolean {
 
 function parseDate(value: unknown, field: string, allowFutureHours = 24): string {
   if (value == null || value === '') return new Date().toISOString();
-  const d = new Date(String(value));
+  const d = new Date(typeof value === 'string' ? value : NaN);
   if (Number.isNaN(d.getTime())) throw new HttpError(400, `${field} geçerli bir tarih değil.`);
   if (d.getTime() > Date.now() + allowFutureHours * 3_600_000) {
     throw new HttpError(400, `${field} gelecekte olamaz.`);
@@ -106,7 +134,7 @@ function parseDate(value: unknown, field: string, allowFutureHours = 24): string
 
 function optInt(value: unknown, min: number, max: number, field: string): number | null {
   if (value == null || value === '') return null;
-  const n = Number(value);
+  const n = num(value);
   if (!Number.isInteger(n) || n < min || n > max) {
     throw new HttpError(400, `${field} ${min} ile ${max} arasında tam sayı olmalıdır.`);
   }
@@ -122,13 +150,13 @@ interface VehicleInput {
 }
 
 function validateVehicle(body: Record<string, unknown>): VehicleInput {
-  const name = String(body.name ?? '').trim();
-  const plate = String(body.plate ?? '').trim().toUpperCase();
+  const name = cleanText(body.name);
+  const plate = cleanText(body.plate).toUpperCase();
   const fuelType = String(body.fuelType ?? 'diesel');
-  const initialKm = Number(body.initialKm ?? 0);
-  const tankCapacity = body.tankCapacityLiters != null ? Number(body.tankCapacityLiters) : null;
+  const initialKm = num(body.initialKm ?? 0);
+  const tankCapacity = body.tankCapacityLiters != null ? num(body.tankCapacityLiters) : null;
 
-  if (name.length < 2 || name.length > 60 || plate.length < 4 || plate.length > 16) {
+  if (name.length < 2 || name.length > 60 || plate.length > 16 || !PLATE_RE.test(plate)) {
     throw new HttpError(400, 'Araç adı (2-60) ve plaka (4-16 karakter) zorunludur.');
   }
   if (!FUEL_TYPES.includes(fuelType)) throw new HttpError(400, 'Geçersiz yakıt türü.');
@@ -154,10 +182,10 @@ const TEN_YEARS_MS = 10 * 365 * 24 * 3_600_000;
 
 function validateExpense(body: Record<string, unknown>): ExpenseInput {
   const category = String(body.category ?? 'other');
-  const title = String(body.title ?? '').trim();
-  const amount = Number(body.amount);
+  const title = cleanText(body.title);
+  const amount = num(body.amount);
   const odometerKm = optInt(body.odometerKm, 0, 9_999_999, 'Kilometre');
-  const notes = optText(body.notes, 500, 'Not');
+  const notes = optText(body.notes, 500, 'Not', true);
   const recordedAt = parseDate(body.recordedAt, 'Masraf tarihi');
 
   if (!EXPENSE_CATEGORIES.includes(category)) throw new HttpError(400, 'Geçersiz masraf kategorisi.');
@@ -188,12 +216,18 @@ interface FuelEntryInput {
   recordedAt: string;
 }
 
+/** Sınırı aşan adres hiçbir hesapla eşleşmez; deneme sayacında uzun anahtar olarak da yer tutmaz. */
+function accountEmail(value: unknown): string {
+  const email = String(value ?? '').trim().toLowerCase();
+  return email.length > 254 ? '' : email;
+}
+
 /** POST ve PUT için ortak yakıt kaydı doğrulaması (NaN dahil tüm değerler kontrol edilir). */
 function validateFuelEntry(body: Record<string, unknown>): FuelEntryInput {
-  const odometerKm = Number(body.odometerKm);
-  const liters = Number(body.liters);
-  const pricePerLiter = Number(body.pricePerLiter);
-  const totalCost = Number(body.totalCost);
+  const odometerKm = num(body.odometerKm);
+  const liters = num(body.liters);
+  const pricePerLiter = num(body.pricePerLiter);
+  const totalCost = num(body.totalCost);
   if (!Number.isInteger(odometerKm) || odometerKm < 0 || odometerKm > 9_999_999) {
     throw new HttpError(400, 'Kilometre 0 ile 9.999.999 arasında tam sayı olmalıdır.');
   }
@@ -206,16 +240,18 @@ function validateFuelEntry(body: Record<string, unknown>): FuelEntryInput {
   if (!Number.isFinite(totalCost) || totalCost < 1 || totalCost > 10_000_000) {
     throw new HttpError(400, 'Toplam tutar 1,00 ₺ ile 10.000.000,00 ₺ arasında olmalıdır.');
   }
+  const fuelSubType = optText(body.fuelSubType, 32, 'Yakıt alt türü');
+  if (fuelSubType && !FUEL_SUB_TYPES.includes(fuelSubType)) throw new HttpError(400, 'Geçersiz yakıt türü.');
   return {
     odometerKm,
     liters,
     pricePerLiter,
     totalCost,
     isFullTank: strictBool(body.isFullTank, true) ? 1 : 0,
-    fuelSubType: optText(body.fuelSubType, 32, 'Yakıt alt türü'),
+    fuelSubType,
     driverId: optText(body.driverId, 64, 'Şoför'),
     stationName: optText(body.stationName, 80, 'İstasyon adı'),
-    notes: optText(body.notes, 500, 'Not'),
+    notes: optText(body.notes, 500, 'Not', true),
     isReserveLight: strictBool(body.isReserveLightOn, false) ? 1 : 0,
     isUttsVerified: strictBool(body.isUttsVerified, false) ? 1 : 0,
     drivingCondition: drivingCondition(body.drivingCondition),
@@ -229,6 +265,19 @@ function drivingCondition(value: unknown): string {
   const v = String(value);
   if (!DRIVING_CONDITIONS.includes(v)) throw new HttpError(400, 'Geçersiz sürüş koşulu.');
   return v;
+}
+
+/** IPv6'da bir abone 2^64 adres kullanabilir: sayaç adrese değil, ilk 64 bite bakar. */
+export function clientNetwork(ip: string): string {
+  const v4 = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(ip);
+  if (v4) return v4[1];
+  if (!net.isIPv6(ip)) return ip;
+  const [head, tail = ''] = ip.split('%')[0].split('::');
+  const left = head.split(':').filter(Boolean);
+  const right = tail.split(':').filter(Boolean);
+  const gap = ip.includes('::') ? Array<string>(Math.max(0, 8 - left.length - right.length)).fill('0') : [];
+  const network = [...left, ...gap, ...right].slice(0, 4).map((p) => parseInt(p, 16).toString(16));
+  return [...network, ':/64'].join(':');
 }
 
 /** TRUST_PROXY: boş/false → 0, true → 1, sayı → o kadar proxy. */
@@ -263,9 +312,10 @@ export function parseAppVersions(latestRaw: string | undefined, minimumRaw: stri
   return { latest, minimum };
 }
 
-function listLimit(url: URL): { limit: number; offset: number } {
-  const limit = Math.min(Math.max(Number(url.searchParams.get('limit') ?? 200) || 200, 1), MAX_LIST_LIMIT);
-  const offset = Math.max(Number(url.searchParams.get('offset') ?? 0) || 0, 0);
+function listLimit(url: URL, fallback = 200): { limit: number; offset: number } {
+  const whole = (name: string): number => Math.trunc(Number(url.searchParams.get(name))) || 0;
+  const limit = Math.min(Math.max(whole('limit') || fallback, 1), MAX_LIST_LIMIT);
+  const offset = Math.min(Math.max(whole('offset'), 0), 1_000_000);
   return { limit, offset };
 }
 
@@ -284,13 +334,19 @@ export function createApiServer(options: ApiServerOptions): http.Server {
     options.appVersions ?? parseAppVersions(process.env.APP_LATEST_VERSION, process.env.APP_MIN_VERSION);
   const imageQuotaBytes = options.imageQuotaBytes ?? DEFAULT_IMAGE_QUOTA_BYTES;
 
+  const webRoot = options.webRoot ?? process.env.WEB_ROOT?.trim();
+  const site = webRoot ? createStaticSite(webRoot) : null;
+
+  const pageBuckets = new Map<string, RateWindow>();
   const generalBuckets = new Map<string, RateWindow>();
   const authGuard = new AuthGuard();
 
   // Süresi dolmuş limit pencerelerini ve iptal edilmiş jetonları periyodik temizle
   const janitor = setInterval(() => {
     const now = Date.now();
-    for (const [k, v] of generalBuckets) if (v.resetAt <= now) generalBuckets.delete(k);
+    for (const buckets of [generalBuckets, pageBuckets]) {
+      for (const [k, v] of buckets) if (v.resetAt <= now) buckets.delete(k);
+    }
     authGuard.sweep(now);
     db.prepare('DELETE FROM revoked_tokens WHERE expires_at < ?').run(Math.floor(now / 1000));
   }, 5 * 60_000);
@@ -339,17 +395,21 @@ export function createApiServer(options: ApiServerOptions): http.Server {
 
   function clientIp(req: http.IncomingMessage): string {
     const socketIp = req.socket.remoteAddress ?? 'unknown';
-    if (trustedProxies === 0) return socketIp;
+    if (trustedProxies === 0) return clientNetwork(socketIp);
     const header = req.headers['x-forwarded-for'];
     const chain = (Array.isArray(header) ? header.join(',') : (header ?? '')).split(',');
     const candidate = chain.at(-trustedProxies)?.trim() ?? '';
-    return net.isIP(candidate) ? candidate : socketIp;
+    return clientNetwork(net.isIP(candidate) ? candidate : socketIp);
   }
 
   async function readJsonBody(
     req: http.IncomingMessage,
     maxBytes = MAX_BODY_BYTES,
   ): Promise<Record<string, unknown>> {
+    if (!/^application\/json\b/i.test(req.headers['content-type'] ?? '')) {
+      req.resume();
+      throw new HttpError(415, 'İstek türü application/json olmalıdır.');
+    }
     return new Promise((resolve, reject) => {
       const chunks: Buffer[] = [];
       let total = 0;
@@ -388,6 +448,48 @@ export function createApiServer(options: ApiServerOptions): http.Server {
     });
   }
 
+  function isWebClient(req: http.IncomingMessage): boolean {
+    return req.headers['x-kontak-client'] === 'web';
+  }
+
+  function isLocalHost(req: http.IncomingMessage): boolean {
+    const host = (req.headers.host ?? '').replace(/:\d+$/, '');
+    return host === 'localhost' || host === '127.0.0.1';
+  }
+
+  /** `__Host-` öneki: çerezi başka alt alan adı yazamaz, HTTPS dışında kabul edilmez. */
+  function sessionCookieName(req: http.IncomingMessage): string {
+    return isLocalHost(req) ? 'kontak_session' : '__Host-kontak_session';
+  }
+
+  function sessionCookie(req: http.IncomingMessage): string | null {
+    for (const part of (req.headers.cookie ?? '').split(';')) {
+      const [name, ...value] = part.trim().split('=');
+      if (name === sessionCookieName(req)) return value.join('=') || null;
+    }
+    return null;
+  }
+
+  function setSessionCookie(req: http.IncomingMessage, res: http.ServerResponse, token: string, maxAge: number): void {
+    // Safari yerel adreste Secure çerezi saklamaz; geliştirme dışında hep Secure
+    const secure = isLocalHost(req) ? '' : ' Secure;';
+    res.setHeader(
+      'Set-Cookie',
+      `${sessionCookieName(req)}=${token}; HttpOnly;${secure} SameSite=Strict; Path=/; Max-Age=${maxAge}`,
+    );
+  }
+
+  /** Web'e jeton yalnızca çerezle gider, telefona yanıtın içinde. */
+  function issueToken(
+    req: http.IncomingMessage,
+    res: http.ServerResponse,
+    signed: { token: string; exp: number },
+  ): { token?: string } {
+    if (!isWebClient(req)) return { token: signed.token };
+    setSessionCookie(req, res, signed.token, signed.exp - Math.floor(Date.now() / 1000));
+    return {};
+  }
+
   function authenticate(req: http.IncomingMessage): {
     userId: string;
     email: string;
@@ -395,8 +497,15 @@ export function createApiServer(options: ApiServerOptions): http.Server {
     exp: number;
   } | null {
     const header = req.headers.authorization;
-    if (!header || !header.startsWith('Bearer ')) return null;
-    const decoded = verifyJwt(header.slice('Bearer '.length).trim(), jwtSecret);
+    // Çerez tarayıcı tarafından kendiliğinden gönderilir; yalnızca kendi
+    // sayfamızın ekleyebildiği başlıkla birlikte kabul edilir (CSRF)
+    const token = header?.startsWith('Bearer ')
+      ? header.slice('Bearer '.length).trim()
+      : isWebClient(req)
+        ? sessionCookie(req)
+        : null;
+    if (!token) return null;
+    const decoded = verifyJwt(token, jwtSecret);
     if (!decoded) return null;
 
     if (db.prepare('SELECT jti FROM revoked_tokens WHERE jti = ?').get(decoded.jti)) return null;
@@ -427,17 +536,26 @@ export function createApiServer(options: ApiServerOptions): http.Server {
     const decoded = typeof value === 'string' ? decodeJpeg(value) : null;
     if (!decoded) throw new HttpError(400, 'Fotoğraf geçerli bir JPEG olmalıdır.');
     if (decoded.length > MAX_IMAGE_BYTES) throw new HttpError(413, 'Fotoğraf en fazla 1 MB olabilir.');
-    return { base64: String(value), bytes: decoded.length };
+    return { base64: decoded.toString('base64'), bytes: decoded.length };
   }
 
   /** Yazma işlemiyle aynı transaction içinde çağrılır ki paralel istekler kotayı aşamasın. */
   function assertImageQuota(userId: string, addedBytes: number): void {
     const row = db
-      .prepare('SELECT COALESCE(SUM(image_bytes), 0) AS used FROM fuel_entries WHERE owner_id = ?')
-      .get(userId) as { used: number };
+      .prepare(
+        `SELECT (SELECT COALESCE(SUM(image_bytes), 0) FROM fuel_entries WHERE owner_id = ?)
+              + (SELECT COALESCE(SUM(image_bytes), 0) FROM vehicle_expenses WHERE owner_id = ?) AS used`,
+      )
+      .get(userId, userId) as { used: number };
     if (Number(row.used) + addedBytes > imageQuotaBytes) {
       throw new HttpError(413, 'Fotoğraf alanınız doldu. Eski fotoğraflı kayıtları silip tekrar deneyin.');
     }
+  }
+
+  /** Yazma işlemiyle aynı transaction içinde çağrılır. */
+  function assertRoom(table: keyof typeof ACCOUNT_LIMITS, userId: string): void {
+    const { n } = db.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE owner_id = ?`).get(userId) as { n: number };
+    if (Number(n) >= ACCOUNT_LIMITS[table].max) throw new HttpError(403, ACCOUNT_LIMITS[table].error);
   }
 
   /** Kronolojik km kontrolü + yazma işlemini tek atomik işlemde yapar (yarış koşulunu önler). */
@@ -502,7 +620,19 @@ export function createApiServer(options: ApiServerOptions): http.Server {
     }
 
     const ip = clientIp(req);
-    if (!hit(generalBuckets, ip, 120, 60_000)) {
+    if (site && !(req.url ?? '').startsWith('/api/')) {
+      // Sayfa dosyaları API'nin istek hakkını tüketmesin
+      if (!hit(pageBuckets, ip, 600, 60_000)) {
+        sendJson(res, 429, { error: 'Çok fazla istek gönderildi. Lütfen kısa bir süre bekleyiniz.' });
+        return;
+      }
+      site(req, res);
+      return;
+    }
+    if (!hit(generalBuckets, ip, 300, 60_000)) {
+      // Dosya aktaran istemci satır atlamak yerine bu kadar bekleyip sürdürür
+      const wait = Math.ceil(((generalBuckets.get(ip)?.resetAt ?? Date.now()) - Date.now()) / 1000);
+      res.setHeader('Retry-After', String(Math.max(1, wait)));
       sendJson(res, 429, { error: 'Çok fazla istek gönderildi. Lütfen kısa bir süre bekleyiniz.' });
       return;
     }
@@ -529,15 +659,15 @@ export function createApiServer(options: ApiServerOptions): http.Server {
       // 1. KAYIT OL
       if (method === 'POST' && pathname === '/api/v1/auth/register') {
         const body = await readJsonBody(req);
-        const fullName = String(body.fullName ?? '').trim();
-        const email = String(body.email ?? '').trim().toLowerCase();
+        const fullName = cleanText(body.fullName);
+        const email = accountEmail(body.email);
         const password = String(body.password ?? '');
         assertAllowed(authGuard.allowRegistration(ip));
 
         if (fullName.length < 3 || fullName.length > 80) {
           throw new HttpError(400, 'Ad Soyad 3 ile 80 karakter arasında olmalıdır.');
         }
-        if (!EMAIL_RE.test(email) || email.length > 254) {
+        if (!EMAIL_RE.test(email)) {
           throw new HttpError(400, 'Geçerli bir e-posta adresi giriniz.');
         }
         const pwErr = validatePasswordPolicy(password, email);
@@ -564,14 +694,14 @@ export function createApiServer(options: ApiServerOptions): http.Server {
 
         authGuard.succeed(ip, email);
         const signed = signJwt(id, email, jwtSecret, 0);
-        sendJson(res, 201, { user: { id, fullName, email, createdAt }, token: signed.token, recoveryKey });
+        sendJson(res, 201, { user: { id, fullName, email, createdAt }, ...issueToken(req, res, signed), recoveryKey });
         return;
       }
 
       // 2. GİRİŞ YAP — var olan/olmayan hesap ayırt edilemez (aynı süre, aynı yanıt)
       if (method === 'POST' && pathname === '/api/v1/auth/login') {
         const body = await readJsonBody(req);
-        const email = String(body.email ?? '').trim().toLowerCase();
+        const email = accountEmail(body.email);
         const password = String(body.password ?? '');
         assertAllowed(await authGuard.allow(ip, email));
 
@@ -585,7 +715,7 @@ export function createApiServer(options: ApiServerOptions): http.Server {
         const signed = signJwt(String(row.id), String(row.email), jwtSecret, Number(row.token_version ?? 0));
         sendJson(res, 200, {
           user: { id: row.id, fullName: row.full_name, email: row.email, createdAt: row.created_at },
-          token: signed.token,
+          ...issueToken(req, res, signed),
         });
         return;
       }
@@ -593,7 +723,7 @@ export function createApiServer(options: ApiServerOptions): http.Server {
       // 3. ŞİFREMİ UNUTTUM (Kurtarma Anahtarı ile Güvenli Sıfırlama)
       if (method === 'POST' && pathname === '/api/v1/auth/forgot-password') {
         const body = await readJsonBody(req);
-        const email = String(body.email ?? '').trim().toLowerCase();
+        const email = accountEmail(body.email);
         const recoveryKey = normalizeRecoveryKey(String(body.recoveryKey ?? ''));
         const newPassword = String(body.newPassword ?? '');
         assertAllowed(await authGuard.allow(ip, email));
@@ -614,10 +744,12 @@ export function createApiServer(options: ApiServerOptions): http.Server {
           hashSecret(newPassword),
           hashSecret(normalizeRecoveryKey(nextRecoveryKey)),
         ]);
-        db.prepare(
+        // Aynı anda gelen ikinci istek eski anahtarla bir daha geçemez
+        const reset = db.prepare(
           `UPDATE users SET password_hash = ?, recovery_hash = ?, failed_attempts = 0,
-             locked_until = NULL, token_version = token_version + 1 WHERE id = ?`,
-        ).run(nextPwHash, nextRecoveryHash, String(row.id));
+             locked_until = NULL, token_version = token_version + 1 WHERE id = ? AND recovery_hash = ?`,
+        ).run(nextPwHash, nextRecoveryHash, String(row.id), String(row.recovery_hash));
+        if (Number(reset.changes) === 0) throw new HttpError(401, 'E-posta veya kurtarma anahtarı doğrulanamadı.');
 
         sendJson(res, 200, {
           message: 'Şifreniz başarıyla güncellendi. Yeni kurtarma anahtarınızı saklayınız.',
@@ -633,11 +765,21 @@ export function createApiServer(options: ApiServerOptions): http.Server {
         return;
       }
 
+      if (method === 'GET' && pathname === '/api/v1/auth/me') {
+        const row = db.prepare('SELECT id, full_name, email, created_at FROM users WHERE id = ?').get(auth.userId) as
+          Record<string, unknown>;
+        sendJson(res, 200, {
+          user: { id: row.id, fullName: row.full_name, email: row.email, createdAt: row.created_at },
+        });
+        return;
+      }
+
       if (method === 'POST' && pathname === '/api/v1/auth/logout') {
         db.prepare('INSERT OR IGNORE INTO revoked_tokens (jti, expires_at) VALUES (?, ?)').run(
           auth.jti,
           auth.exp,
         );
+        if (isWebClient(req)) setSessionCookie(req, res, '', 0);
         sendJson(res, 200, { message: 'Güvenli çıkış yapıldı.' });
         return;
       }
@@ -659,12 +801,12 @@ export function createApiServer(options: ApiServerOptions): http.Server {
         if (currentPassword === newPassword) {
           throw new HttpError(400, 'Yeni şifreniz mevcut şifrenizle aynı olamaz.');
         }
-        db.prepare('UPDATE users SET password_hash = ?, token_version = token_version + 1 WHERE id = ?').run(
-          await hashSecret(newPassword),
-          auth.userId,
-        );
+        const changed = db
+          .prepare('UPDATE users SET password_hash = ?, token_version = token_version + 1 WHERE id = ? AND password_hash = ?')
+          .run(await hashSecret(newPassword), auth.userId, String(row.password_hash));
+        if (Number(changed.changes) === 0) throw new HttpError(401, 'Mevcut şifreniz hatalı.');
         const signed = signJwt(auth.userId, auth.email, jwtSecret, Number(row.token_version ?? 0) + 1);
-        sendJson(res, 200, { message: 'Şifreniz güncellendi.', token: signed.token });
+        sendJson(res, 200, { message: 'Şifreniz güncellendi.', ...issueToken(req, res, signed) });
         return;
       }
 
@@ -678,17 +820,23 @@ export function createApiServer(options: ApiServerOptions): http.Server {
 
       if (method === 'POST' && pathname === '/api/v1/drivers') {
         const body = await readJsonBody(req);
-        const fullName = String(body.fullName ?? '').trim();
+        const fullName = cleanText(body.fullName);
         const phone = optText(body.phone, 20, 'Telefon');
+        if (phone && !PHONE_RE.test(phone)) {
+          throw new HttpError(400, 'Telefon yalnızca rakam, boşluk ve + ( ) - . / içerebilir.');
+        }
         const note = optText(body.note, 300, 'Not');
         if (fullName.length < 2 || fullName.length > 80) {
           throw new HttpError(400, 'Şoför adı 2 ile 80 karakter arasında olmalıdır.');
         }
         const id = crypto.randomUUID();
         const createdAt = new Date().toISOString();
-        db.prepare(
-          'INSERT INTO drivers (id, owner_id, full_name, phone, note, created_at) VALUES (?, ?, ?, ?, ?, ?)',
-        ).run(id, auth.userId, fullName, phone, note, createdAt);
+        inTransaction(() => {
+          assertRoom('drivers', auth.userId);
+          db.prepare(
+            'INSERT INTO drivers (id, owner_id, full_name, phone, note, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+          ).run(id, auth.userId, fullName, phone, note, createdAt);
+        });
         sendJson(res, 201, { driver: { id, ownerId: auth.userId, fullName, phone, note, createdAt } });
         return;
       }
@@ -700,6 +848,38 @@ export function createApiServer(options: ApiServerOptions): http.Server {
 
       if (method === 'DELETE' && pathname.startsWith('/api/v1/fuel-entries/')) {
         deleteOwned(res, 'fuel_entries', pathname.slice('/api/v1/fuel-entries/'.length), auth.userId);
+        return;
+      }
+
+      const gloveboxMatch = /^\/api\/v1\/vehicles\/([^/]+)\/glovebox$/.exec(pathname);
+      if (method === 'GET' && gloveboxMatch) {
+        assertOwnedVehicle(gloveboxMatch[1], auth.userId);
+        const row = db
+          .prepare('SELECT * FROM vehicle_glovebox WHERE vehicle_id = ? AND owner_id = ?')
+          .get(gloveboxMatch[1], auth.userId);
+        sendJson(res, 200, { glovebox: row ?? null });
+        return;
+      }
+
+      if (method === 'PUT' && gloveboxMatch) {
+        const body = await readJsonBody(req);
+        assertOwnedVehicle(gloveboxMatch[1], auth.userId);
+        const season = String(body.active_tire_season ?? 'summer');
+        if (!TIRE_SEASONS.includes(season)) throw new HttpError(400, 'Geçersiz lastik türü.');
+        const text = (key: string, max = 200): string | null => optText(body[key], max, 'Torpido bilgisi', key === 'part_codes_notes');
+        db.prepare(
+          `INSERT OR REPLACE INTO vehicle_glovebox
+           (vehicle_id, owner_id, engine_oil_spec, oil_capacity_liters, tire_size_pressure, active_tire_season,
+            tire_mounted_at_km, battery_install_date, insurance_policy_no, kasko_policy_no, roadside_phone,
+            part_codes_notes, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        ).run(
+          gloveboxMatch[1], auth.userId, text('engine_oil_spec'), text('oil_capacity_liters'),
+          text('tire_size_pressure'), season, optInt(body.tire_mounted_at_km, 0, 9_999_999, 'Kilometre'),
+          text('battery_install_date'), text('insurance_policy_no'), text('kasko_policy_no'),
+          text('roadside_phone'), text('part_codes_notes', 2000), new Date().toISOString(),
+        );
+        sendJson(res, 200, { updated: true });
         return;
       }
 
@@ -715,10 +895,13 @@ export function createApiServer(options: ApiServerOptions): http.Server {
         const v = validateVehicle(await readJsonBody(req));
         const id = crypto.randomUUID();
         const createdAt = new Date().toISOString();
-        db.prepare(
-          `INSERT INTO vehicles (id, owner_id, name, plate, fuel_type, initial_km, tank_capacity_liters, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-        ).run(id, auth.userId, v.name, v.plate, v.fuelType, v.initialKm, v.tankCapacity, createdAt);
+        inTransaction(() => {
+          assertRoom('vehicles', auth.userId);
+          db.prepare(
+            `INSERT INTO vehicles (id, owner_id, name, plate, fuel_type, initial_km, tank_capacity_liters, created_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+          ).run(id, auth.userId, v.name, v.plate, v.fuelType, v.initialKm, v.tankCapacity, createdAt);
+        });
 
         sendJson(res, 201, {
           vehicle: {
@@ -796,6 +979,7 @@ export function createApiServer(options: ApiServerOptions): http.Server {
         const id = crypto.randomUUID();
         const createdAt = new Date().toISOString();
         inTransaction(() => {
+          assertRoom('fuel_entries', auth.userId);
           assertChronology(vehicleId, auth.userId, input, id);
           if (image) assertImageQuota(auth.userId, image.bytes);
           db.prepare(
@@ -820,16 +1004,30 @@ export function createApiServer(options: ApiServerOptions): http.Server {
 
       if (method === 'PUT' && pathname.startsWith('/api/v1/fuel-entries/')) {
         const entryId = pathname.slice('/api/v1/fuel-entries/'.length);
-        const body = await readJsonBody(req);
+        const body = await readJsonBody(req, MAX_IMAGE_BODY_BYTES);
         const existing = db
           .prepare('SELECT id, vehicle_id FROM fuel_entries WHERE id = ? AND owner_id = ?')
           .get(entryId, auth.userId) as { id: string; vehicle_id: string } | undefined;
         if (!existing) throw new HttpError(404, 'Yakıt kaydı bulunamadı.');
 
         const input = validateFuelEntry(body);
+        // Alan hiç gelmezse fotoğraf aynı kalır, null gelirse kaldırılır
+        const changesImage = body.odometerImageBase64 !== undefined;
+        const image = parseImage(body.odometerImageBase64);
         assertOwnedDriver(input.driverId, auth.userId);
         inTransaction(() => {
           assertChronology(existing.vehicle_id, auth.userId, input, entryId);
+          if (changesImage) {
+            db.prepare(
+              'UPDATE fuel_entries SET odometer_image_base64 = NULL, image_bytes = 0 WHERE id = ? AND owner_id = ?',
+            ).run(entryId, auth.userId);
+          }
+          if (image) {
+            assertImageQuota(auth.userId, image.bytes);
+            db.prepare(
+              'UPDATE fuel_entries SET odometer_image_base64 = ?, image_bytes = ? WHERE id = ? AND owner_id = ?',
+            ).run(image.base64, image.bytes, entryId, auth.userId);
+          }
           db.prepare(
             `UPDATE fuel_entries
              SET driver_id = ?, odometer_km = ?, liters = ?, price_per_liter = ?,
@@ -852,7 +1050,7 @@ export function createApiServer(options: ApiServerOptions): http.Server {
       if (method === 'GET' && pathname === '/api/v1/expenses') {
         const vehicleId = parsedUrl.searchParams.get('vehicleId');
         const { limit, offset } = listLimit(parsedUrl);
-        const cols = 'id, vehicle_id, owner_id, category, title, amount, odometer_km, notes, recorded_at, created_at';
+        const cols = 'id, vehicle_id, owner_id, category, title, amount, odometer_km, notes, recorded_at, created_at, (receipt_image_base64 IS NOT NULL) AS has_image';
         const rows = vehicleId
           ? db
               .prepare(
@@ -870,19 +1068,35 @@ export function createApiServer(options: ApiServerOptions): http.Server {
         return;
       }
 
+      const receiptMatch = /^\/api\/v1\/expenses\/([^/]+)\/image$/.exec(pathname);
+      if (method === 'GET' && receiptMatch) {
+        const row = db
+          .prepare('SELECT receipt_image_base64 FROM vehicle_expenses WHERE id = ? AND owner_id = ?')
+          .get(receiptMatch[1], auth.userId) as { receipt_image_base64: string | null } | undefined;
+        if (!row?.receipt_image_base64) throw new HttpError(404, 'Görsel bulunamadı.');
+        sendJson(res, 200, { imageBase64: row.receipt_image_base64 });
+        return;
+      }
+
       if (method === 'POST' && pathname === '/api/v1/expenses') {
-        const body = await readJsonBody(req);
+        const body = await readJsonBody(req, MAX_IMAGE_BODY_BYTES);
         const vehicleId = String(body.vehicleId ?? '');
         const x = validateExpense(body);
+        const image = parseImage(body.receiptImageBase64);
         assertOwnedVehicle(vehicleId, auth.userId);
 
         const id = crypto.randomUUID();
-        db.prepare(
-          `INSERT INTO vehicle_expenses
-           (id, vehicle_id, owner_id, category, title, amount, odometer_km, notes, recorded_at, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        ).run(id, vehicleId, auth.userId, x.category, x.title, x.amount, x.odometerKm, x.notes, x.recordedAt,
-          new Date().toISOString());
+        inTransaction(() => {
+          assertRoom('vehicle_expenses', auth.userId);
+          if (image) assertImageQuota(auth.userId, image.bytes);
+          db.prepare(
+            `INSERT INTO vehicle_expenses
+             (id, vehicle_id, owner_id, category, title, amount, odometer_km, notes,
+              receipt_image_base64, image_bytes, recorded_at, created_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          ).run(id, vehicleId, auth.userId, x.category, x.title, x.amount, x.odometerKm, x.notes,
+            image?.base64 ?? null, image?.bytes ?? 0, x.recordedAt, new Date().toISOString());
+        });
         sendJson(res, 201, { id });
         return;
       }
@@ -909,19 +1123,20 @@ export function createApiServer(options: ApiServerOptions): http.Server {
 
       if (method === 'GET' && pathname === '/api/v1/reminders') {
         const vehicleId = parsedUrl.searchParams.get('vehicleId');
+        const { limit, offset } = listLimit(parsedUrl, MAX_LIST_LIMIT);
         const rows = vehicleId
           ? db
               .prepare(
                 `SELECT * FROM service_reminders WHERE owner_id = ? AND vehicle_id = ?
-                 ORDER BY is_completed ASC, created_at DESC LIMIT ?`,
+                 ORDER BY is_completed ASC, created_at DESC, id ASC LIMIT ? OFFSET ?`,
               )
-              .all(auth.userId, vehicleId, MAX_LIST_LIMIT)
+              .all(auth.userId, vehicleId, limit, offset)
           : db
               .prepare(
                 `SELECT * FROM service_reminders WHERE owner_id = ?
-                 ORDER BY is_completed ASC, created_at DESC LIMIT ?`,
+                 ORDER BY is_completed ASC, created_at DESC, id ASC LIMIT ? OFFSET ?`,
               )
-              .all(auth.userId, MAX_LIST_LIMIT);
+              .all(auth.userId, limit, offset);
         sendJson(res, 200, { reminders: rows });
         return;
       }
@@ -930,12 +1145,12 @@ export function createApiServer(options: ApiServerOptions): http.Server {
         const body = await readJsonBody(req);
         const vehicleId = String(body.vehicleId ?? '');
         const type = String(body.type ?? 'custom');
-        const title = String(body.title ?? '').trim();
+        const title = cleanText(body.title);
         const targetKm = optInt(body.targetKm, 0, 9_999_999, 'Hedef KM');
         const targetDate = body.targetDate ? parseDate(body.targetDate, 'Hedef tarih', 24 * 365 * 10) : null;
         const intervalKm = optInt(body.intervalKm, 100, 500_000, 'KM aralığı');
         const intervalMonths = optInt(body.intervalMonths, 1, 120, 'Ay aralığı');
-        const notes = optText(body.notes, 500, 'Not');
+        const notes = optText(body.notes, 500, 'Not', true);
 
         if (!REMINDER_TYPES.includes(type)) throw new HttpError(400, 'Geçersiz hatırlatıcı türü.');
         if (!title || title.length > 80 || (targetKm == null && targetDate == null)) {
@@ -944,11 +1159,14 @@ export function createApiServer(options: ApiServerOptions): http.Server {
         assertOwnedVehicle(vehicleId, auth.userId);
 
         const id = crypto.randomUUID();
-        db.prepare(
-          `INSERT INTO service_reminders
-           (id, vehicle_id, owner_id, type, title, target_km, target_date, interval_km, interval_months, is_completed, notes, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`,
-        ).run(id, vehicleId, auth.userId, type, title, targetKm, targetDate, intervalKm, intervalMonths, notes, new Date().toISOString());
+        inTransaction(() => {
+          assertRoom('service_reminders', auth.userId);
+          db.prepare(
+            `INSERT INTO service_reminders
+             (id, vehicle_id, owner_id, type, title, target_km, target_date, interval_km, interval_months, is_completed, notes, created_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`,
+          ).run(id, vehicleId, auth.userId, type, title, targetKm, targetDate, intervalKm, intervalMonths, notes, new Date().toISOString());
+        });
         sendJson(res, 201, { id });
         return;
       }
@@ -993,6 +1211,7 @@ export function createApiServer(options: ApiServerOptions): http.Server {
           throw new HttpError(401, 'Şifre doğrulanamadı.');
         }
         db.prepare('DELETE FROM users WHERE id = ?').run(auth.userId);
+        if (isWebClient(req)) setSessionCookie(req, res, '', 0);
         sendJson(res, 200, { deleted: true });
         return;
       }
@@ -1010,6 +1229,9 @@ export function createApiServer(options: ApiServerOptions): http.Server {
     }
   });
 
+  // Yarım bırakılan istekler bağlantıları tüketmesin
+  server.headersTimeout = 15_000;
+  server.requestTimeout = 60_000;
   server.on('close', () => clearInterval(janitor));
   return server;
 }

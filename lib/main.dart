@@ -42,7 +42,8 @@ class _YakitTakipAppState extends ConsumerState<YakitTakipApp> {
       ref.read(languageProvider.notifier).loaded,
       ref.read(releaseMemoryProvider.notifier).loaded,
     ]).whenComplete(() {
-      if (mounted) setState(() => _settingsLoaded = true);
+      if (!mounted) return;
+      setState(() => _settingsLoaded = true);
     });
   }
 
