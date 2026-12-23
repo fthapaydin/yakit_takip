@@ -5831,7 +5831,7 @@ o=t.N
 n=t.X
 b2=0
 for(;b2<p;++b2){b3=r[b2]
-c0.push(A.y(["title",b3.b,"paragraphs",b3.a],o,n))}b8=A.y(["date",b8,"contact","fatalaosft.inc@gmail.com","sections",c0],o,n)
+c0.push(A.y(["title",b3.b,"paragraphs",b3.a],o,n))}b8=A.y(["date",b8,"contact","fatalsoft.inc@gmail.com","sections",c0],o,n)
 break
 default:b8=A.bv(A.aY(c0))}return b8},
 $S:52}
