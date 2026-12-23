@@ -6,7 +6,9 @@ import '../../../core/formatters/tr_formatters.dart';
 import '../../../domain/entities/fuel_entry.dart';
 import '../../../domain/entities/vehicle.dart';
 import '../../../domain/services/analytics_and_export_service.dart';
+import '../../../domain/services/vehicle_insights.dart';
 import '../../providers/fleet_provider.dart';
+import '../../widgets/cards.dart';
 import '../../widgets/kontak_widgets.dart';
 import '../../widgets/wide_layout.dart';
 import '../reports/data_portability_card.dart';
@@ -87,7 +89,10 @@ class _ReportView extends StatelessWidget {
       return const Center(child: CircularProgressIndicator());
     }
     if (fleet.entries.isEmpty && fleet.expenses.isEmpty) {
-      return KontakEmptyState(title: tr('Henüz kayıt yok'));
+      return KontakEmptyState(
+        icon: Icons.bar_chart,
+        title: tr('Henüz kayıt yok'),
+      );
     }
 
     final VehicleFuelSummary s = fleet.summary;
@@ -96,6 +101,14 @@ class _ReportView extends StatelessWidget {
         AnalyticsAndExportService.buildStationRankings(fleet.analyzedEntries);
     final List<DriverPerformanceSummary> drivers =
         AnalyticsAndExportService.buildDriverRankings(fleet.analyzedEntries);
+    final List<FuelEntry> prices = VehicleInsights.paidPrices(
+      fleet.analyzedEntries,
+      dualFuel: vehicle.fuelType.isDualFuel,
+    );
+    final List<CostShare> shares = VehicleInsights.costShares(
+      entries: fleet.entries,
+      expenses: fleet.expenses,
+    );
     String per100(double v) => TrFormatters.per100(v, unit: unit);
 
     final List<Widget> split = <Widget>[
@@ -136,18 +149,50 @@ class _ReportView extends StatelessWidget {
           Section(
             title: tr('Tüketim'),
             children: <Widget>[
-              ConsumptionChart(
-                points: AnalyticsAndExportService.buildConsumptionTrend(
-                  fleet.analyzedEntries,
-                ),
+              TrendChart(
+                points: <(String, double)>[
+                  for (final ConsumptionTrendPoint p
+                      in AnalyticsAndExportService.buildConsumptionTrend(
+                        fleet.analyzedEntries,
+                      ))
+                    (p.dateLabel, p.consumptionPer100Km),
+                ],
                 average: s.averageConsumptionPer100Km,
-                unit: unit,
+                format: per100,
               ),
               ...split,
             ],
           )
         else if (split.isNotEmpty)
           Section(children: split),
+        if (prices.isNotEmpty)
+          Section(
+            title: tr('Ödenen birim fiyat'),
+            children: <Widget>[
+              TrendChart(
+                expense: true,
+                points: <(String, double)>[
+                  for (final FuelEntry e in prices)
+                    (TrFormatters.dayMonth(e.recordedAt), e.pricePerLiter),
+                ],
+                average:
+                    prices.fold<double>(
+                      0,
+                      (double a, FuelEntry e) => a + e.pricePerLiter,
+                    ) /
+                    prices.length,
+                format: (double v) => TrFormatters.unitPrice(v, unit: unit),
+              ),
+            ],
+          ),
+        if (shares.length > 1)
+          Section(
+            title: tr('Gider dağılımı'),
+            children: <Widget>[
+              for (final CostShare x in shares)
+                ShareRow(x, total: s.totalCost + s.totalExpensesCost),
+            ],
+          ),
         if (stations.isNotEmpty)
           Section(
             title: tr('İstasyonlar'),

@@ -5,9 +5,11 @@ import '../../../core/l10n/l10n.dart';
 import '../../../core/formatters/tr_formatters.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../domain/entities/expense_and_reminder.dart';
+import '../../../domain/entities/fuel_entry.dart';
 import '../../../domain/entities/vehicle.dart';
+import '../../../domain/services/vehicle_insights.dart';
 import '../../providers/fleet_provider.dart';
-import '../../widgets/fuel_entry_row.dart';
+import '../../widgets/cards.dart';
 import '../../widgets/guarded_actions.dart';
 import '../../widgets/kontak_widgets.dart';
 import '../../../data/services/photo_store.dart';
@@ -94,8 +96,13 @@ class _ExpensesAndRemindersViewState
           title: tr('Neyi hatırlatalım?'),
           children: <Widget>[
             for (final (String label, ReminderType type) in _templates)
-              LedgerRow(label: label, onTap: () => add(type)),
+              LedgerRow(
+                icon: reminderIcon(type),
+                label: label,
+                onTap: () => add(type),
+              ),
             LedgerRow(
+              icon: Icons.notifications_none,
               label: tr('Başka bir şey'),
               onTap: () => add(ReminderType.custom),
             ),
@@ -106,16 +113,22 @@ class _ExpensesAndRemindersViewState
 
     final List<ServiceReminder> active = fleet.activeReminders;
     final List<ServiceReminder> done = fleet.completedReminders;
+    final List<(String, ReminderType)> missing = <(String, ReminderType)>[
+      for (final (String, ReminderType) x in _templates)
+        if (!fleet.reminders.any((ServiceReminder r) => r.type == x.$2)) x,
+    ];
     return <Widget>[
       Padding(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+        padding: const EdgeInsets.fromLTRB(kPageInset, 16, kPageInset, 0),
         child: PageAction(
+          icon: Icons.add,
           label: tr('Hatırlatıcı ekle'),
           onPressed: () => add(ReminderType.periodicService),
         ),
       ),
       if (active.isNotEmpty)
         Section(
+          title: tr('Yaklaşan işler'),
           children: <Widget>[
             for (final ServiceReminder r in active) _reminderRow(r, km),
           ],
@@ -127,87 +140,25 @@ class _ExpensesAndRemindersViewState
             for (final ServiceReminder r in done) _reminderRow(r, km),
           ],
         ),
+      if (missing.isNotEmpty)
+        Section(
+          title: tr('Bunları da ekleyin'),
+          children: <Widget>[
+            for (final (String label, ReminderType type) in missing)
+              LedgerRow(
+                icon: reminderIcon(type),
+                label: label,
+                onTap: () => add(type),
+              ),
+          ],
+        ),
     ];
   }
 
   Widget _reminderRow(ServiceReminder r, int km) {
-    final KontakTokens t = KontakTokens.of(context);
-    final ReminderStatus st = r.evaluate(currentOdometerKm: km);
-    final Color tone = r.isCompleted
-        ? t.subInk
-        : st.isOverdue
-        ? t.danger
-        : st.isDueSoon
-        ? t.warning
-        : t.ink;
-
-    String days(int d) => switch (d) {
-      < 0 => tr('{0} gün geçti', <Object?>[-d]),
-      0 => tr('Bugün'),
-      _ => tr('{0} gün', <Object?>[d]),
-    };
-    String kms(int k) => k < 0
-        ? tr('{0} geçti', <Object?>[TrFormatters.km(-k)])
-        : TrFormatters.km(k);
-
-    // Hangisi önce dolacaksa o büyük yazılır
-    final int? rd = st.remainingDays;
-    final int? rk = st.remainingKm;
-    final bool kmFirst = rk != null && (rd == null || rk / 40 < rd);
-    final String main = kmFirst ? kms(rk) : (rd == null ? '' : days(rd));
-    final String? other = kmFirst
-        ? (rd == null ? null : days(rd))
-        : (rk == null ? null : kms(rk));
-
     return ExpandRow(
       key: ValueKey<String>(r.id),
-      header: Row(
-        children: <Widget>[
-          Expanded(
-            child: Text(
-              r.displayTitle,
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
-                color: r.isCompleted ? t.subInk : t.ink,
-              ),
-            ),
-          ),
-          const SizedBox(width: 12),
-          if (r.isCompleted)
-            Icon(
-              Icons.check,
-              size: 20,
-              color: t.positive,
-              semanticLabel: tr('Tamamlandı'),
-            )
-          else
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: <Widget>[
-                Text(
-                  main,
-                  style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: -0.3,
-                    color: tone,
-                    fontFeatures: AppTheme.tabularNums,
-                  ),
-                ),
-                if (other != null)
-                  Text(
-                    other,
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: t.subInk,
-                      fontFeatures: AppTheme.tabularNums,
-                    ),
-                  ),
-              ],
-            ),
-        ],
-      ),
+      header: ReminderHead(reminder: r, currentKm: km),
       details: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
@@ -280,14 +231,19 @@ class _ExpensesAndRemindersViewState
     return <Widget>[
       if (fleet.expenses.isEmpty)
         KontakEmptyState(
+          icon: Icons.receipt_long_outlined,
           title: tr('Gider yok'),
           actionLabel: tr('Gider ekle'),
           onAction: open,
         )
       else ...<Widget>[
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
-          child: PageAction(label: tr('Gider ekle'), onPressed: open),
+          padding: const EdgeInsets.fromLTRB(kPageInset, 16, kPageInset, 0),
+          child: PageAction(
+            icon: Icons.add,
+            label: tr('Gider ekle'),
+            onPressed: open,
+          ),
         ),
         Section(
           title: tr('Toplam'),
@@ -305,6 +261,16 @@ class _ExpensesAndRemindersViewState
               _expenseRow(e, km, () => open(e)),
           ],
         ),
+        Section(
+          title: tr('Dağılım'),
+          children: <Widget>[
+            for (final CostShare s in VehicleInsights.costShares(
+              entries: const <FuelEntry>[],
+              expenses: fleet.expenses,
+            ))
+              ShareRow(s, total: fleet.summary.totalExpensesCost),
+          ],
+        ),
       ],
     ];
   }
@@ -313,24 +279,41 @@ class _ExpensesAndRemindersViewState
     final KontakTokens t = KontakTokens.of(context);
     final String note = (e.notes ?? '').trim();
     // Başlık kategoriyle aynıysa altına bir daha yazılmaz
-    final String sub = note.isNotEmpty
-        ? note
-        : (e.displayTitle.trim() != e.category.label ? e.category.label : '');
+    final String sub = <String>[
+      TrFormatters.shortDate(e.recordedAt),
+      if (note.isNotEmpty)
+        note
+      else if (TrFormatters.searchKey(e.displayTitle.trim()) !=
+          TrFormatters.searchKey(e.category.label))
+        e.category.label,
+    ].join(', ');
     final bool hasReceipt = PhotoStore.exists(e.receiptImagePath);
+
+    final bool big = isBigText(context);
+    final Widget amount = Text(
+      TrFormatters.currency(e.amount),
+      style: TextStyle(
+        fontSize: 15,
+        fontWeight: FontWeight.w600,
+        color: t.ink,
+        fontFeatures: AppTheme.tabularNums,
+      ),
+    );
 
     return ExpandRow(
       key: ValueKey<String>(e.id),
       header: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          DateStub(e.recordedAt),
+          IconTile(expenseIcon(e.category)),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Text(
                   e.displayTitle,
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 15,
@@ -338,29 +321,20 @@ class _ExpensesAndRemindersViewState
                     color: t.ink,
                   ),
                 ),
-                if (sub.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 2),
-                    child: Text(
-                      sub,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 13, color: t.subInk),
-                    ),
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Text(
+                    sub,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 13, color: t.subInk),
                   ),
+                ),
+                if (big) amount,
               ],
             ),
           ),
-          const SizedBox(width: 12),
-          Text(
-            TrFormatters.currency(e.amount),
-            style: TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w600,
-              color: t.ink,
-              fontFeatures: AppTheme.tabularNums,
-            ),
-          ),
+          if (!big) ...<Widget>[const SizedBox(width: 12), amount],
         ],
       ),
       details: Column(

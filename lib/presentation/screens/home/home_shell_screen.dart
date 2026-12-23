@@ -10,15 +10,20 @@ import '../../../domain/entities/expense_and_reminder.dart';
 import '../../../domain/entities/fleet_overview.dart';
 import '../../../domain/entities/fuel_entry.dart';
 import '../../../domain/entities/vehicle.dart';
+import '../../../domain/services/analytics_and_export_service.dart';
+import '../../../domain/services/vehicle_insights.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/fleet_provider.dart';
 import '../../providers/release_provider.dart';
+import '../../widgets/cards.dart';
 import '../../widgets/fuel_entry_row.dart';
 import '../../widgets/guarded_actions.dart';
 import '../../widgets/kontak_widgets.dart';
 import '../../widgets/secure_clipboard.dart';
 import '../../widgets/wide_layout.dart';
 import '../analytics/analytics_and_tools_screen.dart';
+import '../analytics/report_charts.dart';
+import '../expenses/expense_form_sheet.dart';
 import '../expenses/expenses_and_reminders_screen.dart';
 import '../fuel/add_fuel_entry_screen.dart';
 import '../start/update_screen.dart';
@@ -95,6 +100,14 @@ class _HomeShellScreenState extends ConsumerState<HomeShellScreen> {
     final AppVersion? postponed = ref.watch(
       releaseMemoryProvider.select((ReleaseMemory m) => m.postponed),
     );
+
+    // Geciken veya yaklaşan iş varsa Bakım simgesinde işaret durur
+    final bool due = fleet.activeReminders.any((ServiceReminder r) {
+      final ReminderStatus st = r.evaluate(
+        currentOdometerKm: fleet.currentVehicleKm,
+      );
+      return st.isOverdue || st.isDueSoon;
+    });
 
     final Widget page = Scaffold(
       appBar: AppBar(
@@ -181,8 +194,9 @@ class _HomeShellScreenState extends ConsumerState<HomeShellScreen> {
                       _openAddOrEditFuel(v, preserveFleetMode: true),
                   onEditFuelTap: (FuelEntry e) =>
                       _openAddOrEditFuel(vehicle, existingEntry: e),
-                  onSeeAllTap: () => setState(() => _tabIndex = 1),
-                  onOpenRemindersTap: () => setState(() => _tabIndex = 2),
+                  onSeeAllTap: () => go(1),
+                  onOpenRemindersTap: () => go(2),
+                  onOpenReportTap: () => go(3),
                 ),
                 _HistoryTab(
                   fleet: fleet,
@@ -200,12 +214,12 @@ class _HomeShellScreenState extends ConsumerState<HomeShellScreen> {
       ),
       bottomNavigationBar: wide
           ? null
-          : _BottomBar(index: _tabIndex, onChanged: go),
+          : _BottomBar(index: _tabIndex, due: due, onChanged: go),
     );
     if (!wide) return page;
     return Row(
       children: <Widget>[
-        _SideNav(index: _tabIndex, onChanged: go),
+        _SideNav(index: _tabIndex, due: due, onChanged: go),
         Expanded(child: page),
       ],
     );
@@ -258,9 +272,14 @@ List<(IconData, String)> get _tabs => <(IconData, String)>[
 
 /// Geniş ekranda alt menünün yerini alan petrol kenar menüsü.
 class _SideNav extends StatelessWidget {
-  const _SideNav({required this.index, required this.onChanged});
+  const _SideNav({
+    required this.index,
+    required this.due,
+    required this.onChanged,
+  });
 
   final int index;
+  final bool due;
   final ValueChanged<int> onChanged;
 
   @override
@@ -312,13 +331,7 @@ class _SideNav extends StatelessWidget {
                     ),
                     child: Row(
                       children: <Widget>[
-                        Icon(
-                          icon,
-                          size: 21,
-                          color: i == index
-                              ? AppColors.onPetrol
-                              : AppColors.onPetrolSub,
-                        ),
+                        _TabIcon(icon, on: i == index, due: due && i == 2),
                         const SizedBox(width: 14),
                         Text(
                           label,
@@ -344,17 +357,42 @@ class _SideNav extends StatelessWidget {
   );
 }
 
+class _TabIcon extends StatelessWidget {
+  const _TabIcon(this.icon, {required this.on, required this.due});
+
+  final IconData icon;
+  final bool on;
+  final bool due;
+
+  @override
+  Widget build(BuildContext context) => Badge(
+    isLabelVisible: due,
+    smallSize: 8,
+    backgroundColor: AppColors.signal,
+    child: Icon(
+      icon,
+      size: 22,
+      color: on ? AppColors.onPetrol : AppColors.onPetrolSub,
+      semanticLabel: due ? tr('Yaklaşan işler') : null,
+    ),
+  );
+}
+
 class _BottomBar extends StatelessWidget {
-  const _BottomBar({required this.index, required this.onChanged});
+  const _BottomBar({
+    required this.index,
+    required this.due,
+    required this.onChanged,
+  });
 
   final int index;
+  final bool due;
   final ValueChanged<int> onChanged;
 
   @override
   Widget build(BuildContext context) {
-    final KontakTokens t = KontakTokens.of(context);
     return Material(
-      color: t.card,
+      color: AppColors.petrol,
       child: SafeArea(
         top: false,
         child: Row(
@@ -367,33 +405,47 @@ class _BottomBar extends StatelessWidget {
                   child: InkWell(
                     onTap: () => onChanged(i),
                     child: Container(
-                      height: 60,
+                      constraints: const BoxConstraints(minHeight: 60),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 2,
+                        vertical: 6,
+                      ),
                       decoration: BoxDecoration(
                         border: Border(
                           top: BorderSide(
                             width: 3,
-                            color: i == index ? AppColors.signal : t.border,
+                            color: i == index
+                                ? AppColors.signal
+                                : Colors.transparent,
                           ),
                         ),
                       ),
                       child: Column(
+                        mainAxisSize: MainAxisSize.min,
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: <Widget>[
-                          Icon(
+                          _TabIcon(
                             _tabs[i].$1,
-                            size: 22,
-                            color: i == index ? t.ink : t.hintInk,
+                            on: i == index,
+                            due: due && i == 2,
                           ),
                           const SizedBox(height: 3),
-                          Text(
-                            _tabs[i].$2,
-                            maxLines: 1,
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: i == index
-                                  ? FontWeight.w600
-                                  : FontWeight.w400,
-                              color: i == index ? t.ink : t.subInk,
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              _tabs[i].$2,
+                              maxLines: 1,
+                              textScaler: MediaQuery.textScalerOf(context)
+                                  .clamp(maxScaleFactor: 1.3),
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: i == index
+                                    ? FontWeight.w600
+                                    : FontWeight.w400,
+                                color: i == index
+                                    ? AppColors.onPetrol
+                                    : AppColors.onPetrolSub,
+                              ),
                             ),
                           ),
                         ],
@@ -579,6 +631,7 @@ class _DashboardTab extends ConsumerWidget {
     required this.onEditFuelTap,
     required this.onSeeAllTap,
     required this.onOpenRemindersTap,
+    required this.onOpenReportTap,
   });
 
   final FleetState fleet;
@@ -587,6 +640,7 @@ class _DashboardTab extends ConsumerWidget {
   final void Function(FuelEntry entry) onEditFuelTap;
   final VoidCallback onSeeAllTap;
   final VoidCallback onOpenRemindersTap;
+  final VoidCallback onOpenReportTap;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -607,6 +661,7 @@ class _DashboardTab extends ConsumerWidget {
     final Vehicle? vehicle = fleet.selectedVehicle;
     if (vehicle == null) {
       return KontakEmptyState(
+        icon: Icons.directions_car_outlined,
         title: tr('Aracınızı ekleyin'),
         subtitle: tr('Plaka ve güncel kilometre yeterli.'),
         actionLabel: tr('Araç ekle'),
@@ -624,65 +679,77 @@ class _DashboardTab extends ConsumerWidget {
     final VehicleFuelSummary s = fleet.summary;
     final AnalyzedFuelEntry? latest = s.latestAnalyzed;
     final String unit = vehicle.fuelType.unitSymbol;
-    final List<ServiceReminder> reminders = fleet.activeReminders;
+    final int km = fleet.currentVehicleKm;
+    final bool wide = isWideLayout(context);
+    final bool any = s.totalEntries > 0 || s.totalExpensesCost > 0;
     final List<AnalyzedFuelEntry> recent = fleet.analyzedNewestFirst
-        .take(isWideLayout(context) ? 8 : 4)
+        .take(wide ? 6 : 4)
         .toList(growable: false);
 
-    final bool wide = isWideLayout(context);
-    final Widget? totals = s.totalEntries > 0 || s.totalExpensesCost > 0
-        ? Section(
-            title: tr('Toplamlar'),
-            children: <Widget>[
-              if (s.averageConsumptionPer100Km != null)
-                LedgerRow(
-                  label: tr('Ortalama tüketim'),
-                  value: TrFormatters.per100(
-                    s.averageConsumptionPer100Km!,
-                    unit: unit,
-                  ),
-                ),
-              if (s.totalOwnershipCostPerKm != null)
-                LedgerRow(
-                  label: tr('Km maliyeti'),
-                  value: TrFormatters.costPerKm(s.totalOwnershipCostPerKm!),
-                ),
-              if (s.totalTrackedDistanceKm > 0)
-                LedgerRow(
-                  label: tr('Yol'),
-                  value: TrFormatters.km(s.totalTrackedDistanceKm),
-                ),
-              if (s.totalEntries > 0)
-                LedgerRow(
-                  label: tr('Yakıt'),
-                  note: TrFormatters.liters(s.totalLiters, unit: unit),
-                  value: TrFormatters.currency(s.totalCost),
-                ),
-              if (s.totalExpensesCost > 0)
-                LedgerRow(
-                  label: tr('Bakım ve gider'),
-                  value: TrFormatters.currency(s.totalExpensesCost),
-                ),
-            ],
-          )
-        : null;
-    final Widget? recentFills = recent.isNotEmpty
-        ? Section(
-            title: tr('Son dolumlar'),
-            action: fleet.analyzedEntries.length > recent.length
-                ? (tr('Tümü'), onSeeAllTap)
-                : null,
-            children: <Widget>[
-              for (final AnalyzedFuelEntry a in recent)
-                FuelEntryRow(
-                  key: ValueKey<String>(a.entry.id),
-                  analyzed: a,
-                  unit: unit,
-                  onEdit: () => onEditFuelTap(a.entry),
-                ),
-            ],
-          )
-        : null;
+    final Widget upcoming = _UpcomingSection(
+      reminders: fleet.activeReminders,
+      currentKm: km,
+      onTap: onOpenRemindersTap,
+    );
+    final Widget monthly = Section(
+      title: tr('Aylık gider'),
+      action: (tr('Rapor'), onOpenReportTap),
+      children: <Widget>[
+        MonthlyCostChart(
+          key: ValueKey<String>(vehicle.id),
+          buckets: AnalyticsAndExportService.buildLast6MonthsBuckets(
+            entries: fleet.entries,
+            expenses: fleet.expenses,
+          ),
+        ),
+      ],
+    );
+    final Widget fills = Section(
+      title: tr('Son dolumlar'),
+      action: fleet.analyzedEntries.length > recent.length
+          ? (tr('Tümü'), onSeeAllTap)
+          : null,
+      children: <Widget>[
+        if (recent.isEmpty)
+          LedgerRow(
+            icon: Icons.local_gas_station_outlined,
+            label: tr('İlk dolumu ekleyin'),
+            note: tr('Tüketim ikinci dolu depodan sonra hesaplanır.'),
+            onTap: onAddFuelTap,
+          ),
+        for (final AnalyzedFuelEntry a in recent)
+          FuelEntryRow(
+            key: ValueKey<String>(a.entry.id),
+            analyzed: a,
+            unit: unit,
+            onEdit: () => onEditFuelTap(a.entry),
+          ),
+      ],
+    );
+    final Widget totals = Section(
+      title: tr('Toplamlar'),
+      children: <Widget>[
+        if (s.totalTrackedDistanceKm > 0)
+          LedgerRow(
+            icon: Icons.add_road,
+            label: tr('Yol'),
+            value: TrFormatters.km(s.totalTrackedDistanceKm),
+          ),
+        if (s.totalEntries > 0)
+          LedgerRow(
+            icon: Icons.local_gas_station_outlined,
+            label: tr('Yakıt'),
+            note: TrFormatters.liters(s.totalLiters, unit: unit),
+            value: TrFormatters.currency(s.totalCost),
+          ),
+        if (s.totalExpensesCost > 0)
+          LedgerRow(
+            icon: Icons.build_outlined,
+            label: tr('Bakım ve gider'),
+            value: TrFormatters.currency(s.totalExpensesCost),
+          ),
+      ],
+    );
 
     return RefreshIndicator(
       onRefresh: () => ref.read(fleetControllerProvider.notifier).refreshAll(),
@@ -691,11 +758,9 @@ class _DashboardTab extends ConsumerWidget {
         children: <Widget>[
           HeroPanel(
             child: Column(
-              crossAxisAlignment: wide
-                  ? CrossAxisAlignment.start
-                  : CrossAxisAlignment.stretch,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                OdometerDrums(km: fleet.currentVehicleKm),
+                OdometerDrums(key: ValueKey<String>(vehicle.id), km: km),
                 if (latest != null) ...<Widget>[
                   const SizedBox(height: 12),
                   Text(
@@ -714,77 +779,216 @@ class _DashboardTab extends ConsumerWidget {
                   ),
                 ],
                 const SizedBox(height: 18),
-                FilledButton(
-                  style: wide
-                      ? FilledButton.styleFrom(minimumSize: const Size(220, 50))
-                      : null,
-                  onPressed: onAddFuelTap,
-                  child: Text(tr('Yakıt ekle')),
+                _HeroActions(
+                  onFuel: onAddFuelTap,
+                  onExpense: () => showExpenseFormSheet(
+                    context,
+                    vehicle: vehicle,
+                    currentKm: km,
+                  ),
                 ),
+                ..._figures(vehicle, s, unit),
               ],
             ),
           ),
           if (s.anomalyCount > 0)
-            NoticeBar(
-              tr('{0} kayıtta uyarı var', <Object?>[s.anomalyCount]),
-              fullBleed: true,
-              onTap: onSeeAllTap,
-            ),
-          if (reminders.isNotEmpty)
-            _NextReminderBar(
-              reminder: reminders.first,
-              currentKm: fleet.currentVehicleKm,
-              onTap: onOpenRemindersTap,
+            Padding(
+              padding: const EdgeInsets.fromLTRB(kPageInset, 14, kPageInset, 0),
+              child: NoticeBar(
+                tr('{0} kayıtta uyarı var', <Object?>[s.anomalyCount]),
+                onTap: onSeeAllTap,
+              ),
             ),
           if (wide)
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                if (totals != null) Expanded(flex: 4, child: totals),
-                if (totals != null && recentFills != null)
-                  const SizedBox(width: 24),
-                if (recentFills != null) Expanded(flex: 5, child: recentFills),
+                Expanded(
+                  flex: 11,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[if (any) monthly, fills],
+                  ),
+                ),
+                Expanded(
+                  flex: 9,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[upcoming, if (any) totals],
+                  ),
+                ),
               ],
             )
-          else ...<Widget>[?totals, ?recentFills],
+          else ...<Widget>[upcoming, if (any) monthly, fills, if (any) totals],
         ],
       ),
     );
   }
+
+  List<Widget> _figures(Vehicle vehicle, VehicleFuelSummary s, String unit) {
+    final MonthPace? pace = VehicleInsights.monthPace(
+      entries: fleet.entries,
+      expenses: fleet.expenses,
+    );
+    final int? range = VehicleInsights.fullTankRangeKm(
+      tankLiters: vehicle.tankCapacityLiters,
+      per100Km: s.averageConsumptionPer100Km,
+    );
+    final List<Figure> figures = <Figure>[
+      if (s.averageConsumptionPer100Km != null)
+        Figure(
+          tr('Ortalama tüketim'),
+          s.averageConsumptionPer100Km!,
+          (double v) => TrFormatters.per100(v, unit: unit),
+          note: range == null
+              ? null
+              : tr('Dolu depoyla {0}', <Object?>[TrFormatters.km(range)]),
+        ),
+      if (s.totalOwnershipCostPerKm != null)
+        Figure(
+          tr('Km maliyeti'),
+          s.totalOwnershipCostPerKm!,
+          TrFormatters.costPerKm,
+          note: tr('Yakıt ve giderler'),
+        ),
+      if (pace != null)
+        Figure(
+          tr('Bu ay'),
+          pace.current,
+          TrFormatters.currency,
+          note: tr('Geçen ay bugüne dek {0}', <Object?>[
+            TrFormatters.currency(pace.previous),
+          ]),
+        ),
+    ];
+    return figures.isEmpty
+        ? const <Widget>[]
+        : <Widget>[
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 16),
+              child: Divider(color: Color(0x33B4D0D5)),
+            ),
+            HeroFigures(figures),
+          ];
+  }
 }
 
-class _NextReminderBar extends StatelessWidget {
-  const _NextReminderBar({
-    required this.reminder,
+/// Sarı "Yakıt ekle" ve çerçeveli "Gider ekle".
+class _HeroActions extends StatelessWidget {
+  const _HeroActions({required this.onFuel, required this.onExpense});
+
+  final VoidCallback onFuel;
+  final VoidCallback onExpense;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget label(String s) => FittedBox(child: Text(s, maxLines: 1));
+    final Widget row = Row(
+      children: <Widget>[
+        Expanded(
+          child: FilledButton.icon(
+            style: FilledButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+            ),
+            onPressed: onFuel,
+            icon: const Icon(Icons.local_gas_station_outlined, size: 20),
+            label: label(tr('Yakıt ekle')),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(
+              foregroundColor: AppColors.onPetrol,
+              backgroundColor: Colors.transparent,
+              minimumSize: const Size.fromHeight(50),
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              side: const BorderSide(color: Color(0x80B4D0D5)),
+            ),
+            onPressed: onExpense,
+            icon: const Icon(Icons.add, size: 20),
+            label: label(tr('Gider ekle')),
+          ),
+        ),
+      ],
+    );
+    return isWideLayout(context) ? SizedBox(width: 340, child: row) : row;
+  }
+}
+
+/// En acil üç hatırlatıcı.
+class _UpcomingSection extends StatelessWidget {
+  const _UpcomingSection({
+    required this.reminders,
     required this.currentKm,
     required this.onTap,
   });
 
-  final ServiceReminder reminder;
+  final List<ServiceReminder> reminders;
   final int currentKm;
   final VoidCallback onTap;
 
   @override
+  Widget build(BuildContext context) => Section(
+    title: tr('Yaklaşan işler'),
+    action: reminders.isEmpty ? null : (tr('Tümü'), onTap),
+    children: <Widget>[
+      if (reminders.isEmpty)
+        LedgerRow(
+          icon: Icons.notifications_none,
+          label: tr('Hatırlatıcı ekle'),
+          note: tr('Bakım, muayene, sigorta'),
+          onTap: onTap,
+        ),
+      for (final ServiceReminder r in reminders.take(3))
+        InkWell(
+          key: ValueKey<String>(r.id),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: kPageInset,
+              vertical: 12,
+            ),
+            child: ReminderHead(reminder: r, currentKm: currentKm),
+          ),
+        ),
+    ],
+  );
+}
+
+/// Süzülen kayıtların toplamı.
+class _HistorySummary extends StatelessWidget {
+  const _HistorySummary(this.list, {required this.unit});
+
+  final List<AnalyzedFuelEntry> list;
+  final String unit;
+
+  @override
   Widget build(BuildContext context) {
-    final KontakTokens t = KontakTokens.of(context);
-    final ReminderStatus st = reminder.evaluate(currentOdometerKm: currentKm);
-    if (st.isOverdue || st.isDueSoon) {
-      return NoticeBar(
-        '${reminder.displayTitle}: ${st.summaryLabel}',
-        level: st.isOverdue ? NoticeLevel.danger : NoticeLevel.warning,
-        fullBleed: true,
-        onTap: onTap,
-      );
+    double liters = 0;
+    double cost = 0;
+    for (final AnalyzedFuelEntry a in list) {
+      liters += a.entry.liters;
+      cost += a.entry.totalCost;
     }
-    // Yakın bir iş yoksa renkli şerit yerine sıradan satır
-    return Material(
-      color: t.card,
-      child: LedgerRow(
-        label: reminder.displayTitle,
-        note: st.summaryLabel.replaceAll(' • ', ', '),
-        onTap: onTap,
+    return FigureCard(<Figure>[
+      Figure(
+        tr('Dolum'),
+        list.length.toDouble(),
+        (double v) => TrFormatters.integer(v.round()),
       ),
-    );
+      Figure(
+        tr('Miktar'),
+        liters,
+        (double v) => TrFormatters.liters(v, unit: unit),
+      ),
+      Figure(
+        tr('Ort. fiyat'),
+        liters > 0 ? cost / liters : 0,
+        (double v) => TrFormatters.unitPrice(v, unit: unit),
+      ),
+      Figure(tr('Tutar'), cost, TrFormatters.currency),
+    ]);
   }
 }
 
@@ -824,6 +1028,11 @@ class _FleetOverviewViewState extends ConsumerState<_FleetOverviewView> {
         )
         .toList(growable: false);
 
+    double most = 1;
+    for (final VehicleFleetMetric m in o.vehicleMetrics) {
+      if (m.grandTotalCost > most) most = m.grandTotalCost;
+    }
+
     final double gutter = tabListPadding(context).right;
     return RefreshIndicator(
       onRefresh: () => ref.read(fleetControllerProvider.notifier).refreshAll(),
@@ -859,19 +1068,47 @@ class _FleetOverviewViewState extends ConsumerState<_FleetOverviewView> {
                     fontFeatures: AppTheme.tabularNums,
                   ),
                 ),
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 16),
+                  child: Divider(color: Color(0x33B4D0D5)),
+                ),
+                HeroFigures(<Figure>[
+                  Figure(
+                    tr('Yakıt'),
+                    o.totalFleetFuelCost,
+                    TrFormatters.currency,
+                  ),
+                  Figure(
+                    tr('Bakım ve gider'),
+                    o.totalFleetExpenseCost,
+                    TrFormatters.currency,
+                  ),
+                ]),
               ],
             ),
           ),
           if (o.vehiclesWithAlertsCount > 0)
-            NoticeBar(
-              tr('{0} araçta gecikmiş bakım var', <Object?>[
-                o.vehiclesWithAlertsCount,
-              ]),
-              fullBleed: true,
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                kPageInset,
+                14,
+                kPageInset + gutter,
+                0,
+              ),
+              child: NoticeBar(
+                tr('{0} araçta gecikmiş bakım var', <Object?>[
+                  o.vehiclesWithAlertsCount,
+                ]),
+              ),
             ),
           if (searchable)
             Padding(
-              padding: EdgeInsets.fromLTRB(20, 14, 20 + gutter, 0),
+              padding: EdgeInsets.fromLTRB(
+                kPageInset,
+                14,
+                kPageInset + gutter,
+                0,
+              ),
               child: TextField(
                 onChanged: (String v) => setState(() => _query = v),
                 decoration: InputDecoration(
@@ -888,6 +1125,7 @@ class _FleetOverviewViewState extends ConsumerState<_FleetOverviewView> {
                 for (final VehicleFleetMetric m in rows)
                   _FleetVehicleRow(
                     metric: m,
+                    share: m.grandTotalCost / most,
                     onInspect: () => ref
                         .read(fleetControllerProvider.notifier)
                         .selectVehicle(m.vehicle.id),
@@ -905,11 +1143,15 @@ class _FleetOverviewViewState extends ConsumerState<_FleetOverviewView> {
 class _FleetVehicleRow extends StatelessWidget {
   const _FleetVehicleRow({
     required this.metric,
+    required this.share,
     required this.onInspect,
     required this.onAddFuel,
   });
 
   final VehicleFleetMetric metric;
+
+  /// En çok harcayan araca göre pay (0-1).
+  final double share;
   final VoidCallback onInspect;
   final VoidCallback onAddFuel;
 
@@ -918,6 +1160,7 @@ class _FleetVehicleRow extends StatelessWidget {
     final KontakTokens t = KontakTokens.of(context);
     final Vehicle v = metric.vehicle;
     final String sub = <String>[
+      v.name,
       TrFormatters.km(metric.latestOdometerKm),
       if (metric.averageConsumptionPer100Km != null)
         TrFormatters.per100(
@@ -927,73 +1170,73 @@ class _FleetVehicleRow extends StatelessWidget {
       if ((metric.lastDriverName ?? '').isNotEmpty) metric.lastDriverName!,
     ].join(', ');
 
-    return InkWell(
-      onTap: onInspect,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(kPageInset, 14, 8, 8),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Row(
-              children: <Widget>[
-                PlateBadge(v.plate),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    v.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                      color: t.ink,
-                    ),
+    return Row(
+      children: <Widget>[
+        Expanded(
+          child: InkWell(
+            onTap: onInspect,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(kPageInset, 14, 4, 14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Row(
+                    children: <Widget>[
+                      PlateBadge(v.plate),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          TrFormatters.currency(metric.grandTotalCost),
+                          textAlign: TextAlign.right,
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                            color: t.ink,
+                            fontFeatures: AppTheme.tabularNums,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-                const SizedBox(width: 10),
-                Padding(
-                  padding: const EdgeInsets.only(right: 12),
-                  child: Text(
-                    TrFormatters.currency(metric.grandTotalCost),
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                      color: t.ink,
-                      fontFeatures: AppTheme.tabularNums,
-                    ),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 10, bottom: 6),
+                    child: Meter(share, color: t.chartFuel),
                   ),
-                ),
-              ],
-            ),
-            Row(
-              children: <Widget>[
-                Expanded(
-                  child: Text(
+                  Text(
                     sub,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 13,
                       color: t.subInk,
                       fontFeatures: AppTheme.tabularNums,
                     ),
                   ),
-                ),
-                if (metric.hasOverdueAlert)
-                  Text(
-                    tr('Bakım gecikti'),
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w500,
-                      color: t.danger,
+                  if (metric.hasOverdueAlert)
+                    Text(
+                      tr('Bakım gecikti'),
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: t.danger,
+                      ),
                     ),
-                  ),
-                TextButton(onPressed: onAddFuel, child: Text(tr('Yakıt ekle'))),
-              ],
+                ],
+              ),
             ),
-          ],
+          ),
         ),
-      ),
+        Padding(
+          padding: const EdgeInsets.only(right: 6),
+          child: IconButton(
+            tooltip: '${tr('Yakıt ekle')}, ${TrFormatters.plate(v.plate)}',
+            onPressed: onAddFuel,
+            icon: Icon(
+              Icons.local_gas_station_outlined,
+              size: 22,
+              color: t.accent,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -1043,6 +1286,7 @@ class _HistoryTabState extends ConsumerState<_HistoryTab> {
     }
     if (fleet.entries.isEmpty) {
       return KontakEmptyState(
+        icon: Icons.local_gas_station_outlined,
         title: tr('Kayıt yok'),
         actionLabel: tr('Yakıt ekle'),
         onAction: widget.onAddFuelTap,
@@ -1050,16 +1294,17 @@ class _HistoryTabState extends ConsumerState<_HistoryTab> {
     }
 
     final String q = TrFormatters.searchKey(_searchQuery);
+    // "48.516", "48,516" ve "48516" aynı kaydı bulsun
+    final String km = q.replaceAll(RegExp('[.,]'), '');
     bool hit(String? s) => s != null && TrFormatters.searchKey(s).contains(q);
     final List<AnalyzedFuelEntry> list = fleet.historyNewestFirst
         .where((AnalyzedFuelEntry a) {
           if (q.isEmpty) return true;
           final FuelEntry e = a.entry;
-          // "48.516" ve "48516" aynı kaydı bulsun
           return hit(e.stationName) ||
               hit(e.notes) ||
               hit(e.driverName) ||
-              e.odometerKm.toString().contains(q.replaceAll('.', ''));
+              (km.isNotEmpty && e.odometerKm.toString().contains(km));
         })
         .toList(growable: false);
 
@@ -1082,7 +1327,7 @@ class _HistoryTabState extends ConsumerState<_HistoryTab> {
     return Column(
       children: <Widget>[
         Padding(
-          padding: EdgeInsets.fromLTRB(20, 6, 20 + gutter, 8),
+          padding: EdgeInsets.fromLTRB(kPageInset, 6, kPageInset + gutter, 8),
           child: Row(
             children: <Widget>[
               Expanded(
@@ -1109,7 +1354,7 @@ class _HistoryTabState extends ConsumerState<_HistoryTab> {
             width: double.infinity,
             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+              padding: const EdgeInsets.symmetric(horizontal: kPageInset),
               child: KontakModeChips<String?>(
                 selected: fleet.filterDriverId,
                 onChanged: (String? id) => ref
@@ -1128,12 +1373,16 @@ class _HistoryTabState extends ConsumerState<_HistoryTab> {
           ),
         Expanded(
           child: list.isEmpty
-              ? KontakEmptyState(title: tr('Eşleşen kayıt yok'))
+              ? KontakEmptyState(
+                  icon: Icons.search_off,
+                  title: tr('Eşleşen kayıt yok'),
+                )
               : ListView.builder(
                   padding: tabListPadding(context),
-                  itemCount: months.length,
+                  itemCount: months.length + 1,
                   itemBuilder: (BuildContext context, int i) {
-                    final List<AnalyzedFuelEntry> m = months[i];
+                    if (i == 0) return _HistorySummary(list, unit: unit);
+                    final List<AnalyzedFuelEntry> m = months[i - 1];
                     final double total = m.fold<double>(
                       0,
                       (double sum, AnalyzedFuelEntry a) =>

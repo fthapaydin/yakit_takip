@@ -266,7 +266,6 @@ const Map<String, String> kEnglish = <String, String>{
   'Yakıt {0}': 'Fuel {0}',
   'Bakım ve gider {0}': 'Service and other {0}',
   'Grafik için üç dolum gerekir.': 'The chart needs three fill-ups.',
-  '- -  ortalama {0}': '- -  average {0}',
   'Yeni kurtarma anahtarı': 'New recovery key',
   'Eskisi artık geçersiz. Bunu bir yere yazın, bir daha gösterilmez.':
       'The old one no longer works. Write this down; it won\'t be shown again.',
@@ -312,10 +311,6 @@ const Map<String, String> kEnglish = <String, String>{
   'Başka bir şey': 'Something else',
   'Hatırlatıcı ekle': 'Add reminder',
   'Tamamlananlar': 'Completed',
-  '{0} gün geçti': '{0} {0|day|days} over',
-  'Bugün': 'Today',
-  '{0} gün': '{0} {0|day|days}',
-  '{0} geçti': '{0} over',
   'Tamamlandı': 'Completed',
   'Hedef km': 'Target km',
   'Sil': 'Delete',
@@ -446,7 +441,6 @@ const Map<String, String> kEnglish = <String, String>{
   'Araç bilgileri': 'Vehicle details',
   'Torpido': 'Glovebox',
   'Km karnesi': 'Mileage record',
-  'Görünüm': 'Appearance',
   'Açık': 'Light',
   'Koyu': 'Dark',
   'Sistem': 'System',
@@ -479,8 +473,6 @@ const Map<String, String> kEnglish = <String, String>{
   'Hesabınız silindi.': 'Your account was deleted.',
   'Hesap silinemedi. Tekrar deneyin.':
       'The account couldn\'t be deleted. Try again.',
-  'Seçili araç': 'Selected vehicle',
-  'Araç işlemleri': 'Vehicle options',
   'Aracın tüm yakıt, gider ve hatırlatıcı kayıtları da silinir. Geri alınamaz.': 'All of its fuel, expense and reminder records will be deleted too. This can\'t be undone.',
   'Aracı sil': 'Delete vehicle',
   'Araç silindi.': 'Vehicle deleted.',
@@ -546,7 +538,6 @@ const Map<String, String> kEnglish = <String, String>{
   ', {0} satır geçersiz/reddedildi': ', {0} {0|row|rows} skipped',
   '8+ karakter': '8+ characters',
   'PDF rapor': 'PDF report',
-  'Dil': 'Language',
   'Fişi çekin,\nyakıtı yazsın.': 'Snap the receipt.\nFuel is logged.',
   'Tüketim, gider ve bakım tek defterde.':
       'Consumption, costs and service in one place.',

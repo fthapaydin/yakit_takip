@@ -24,16 +24,23 @@ EdgeInsets tabListPadding(BuildContext context) {
 
 /// Sayfanın ana düğmesi; geniş ekranda boydan boya uzamaz.
 class PageAction extends StatelessWidget {
-  const PageAction({super.key, required this.label, required this.onPressed});
+  const PageAction({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.icon,
+  });
 
   final String label;
   final VoidCallback? onPressed;
+  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
-    final Widget button = FilledButton(
+    final Widget button = FilledButton.icon(
       onPressed: onPressed,
-      child: Text(label),
+      icon: icon == null ? null : Icon(icon, size: 20),
+      label: Text(label),
     );
     if (!isWideLayout(context)) return button;
     return Align(

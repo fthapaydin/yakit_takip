@@ -5,10 +5,11 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/l10n/l10n.dart';
 import '../../core/formatters/tr_formatters.dart';
 import '../../core/theme/app_theme.dart';
+import 'cards.dart';
 import 'wide_layout.dart';
 
 /// Sayfa kenar boşluğu; bant içi satırlar da aynı hizadan başlar.
-const double kPageInset = 20;
+const double kPageInset = 16;
 
 /// Kontak işareti: "aç" konumuna çevrilmiş kontak yuvası.
 class KontakBrandMark extends StatelessWidget {
@@ -178,21 +179,7 @@ class OdometerDrums extends StatelessWidget {
           children: <Widget>[
             for (int i = 0; i < digits.length; i++) ...<Widget>[
               if (i > 0 && (digits.length - i) % 3 == 0)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(4, 0, 4, 3),
-                  child: Text(
-                    TrFormatters.groupSeparator,
-                    textScaler: TextScaler.noScaling,
-                    style: TextStyle(
-                      fontSize: 30,
-                      height: 1,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.onPetrol.withValues(
-                        alpha: i <= leadingZeros ? 0.35 : 1,
-                      ),
-                    ),
-                  ),
-                )
+                const SizedBox(width: 10)
               else if (i > 0)
                 const SizedBox(width: 3),
               _Drum(
@@ -288,7 +275,7 @@ class _Drum extends StatelessWidget {
   }
 }
 
-/// Ekranı kenardan kenara kaplayan petrol panel.
+/// Ekranı kenardan kenara kaplayan petrol panel, arkasında kadran çizgileri.
 class HeroPanel extends StatelessWidget {
   const HeroPanel({super.key, required this.child, this.padding});
 
@@ -299,14 +286,111 @@ class HeroPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      color: KontakTokens.of(context).hero,
-      padding: padding ?? const EdgeInsets.fromLTRB(20, 14, 20, 20),
-      child: child,
+      decoration: heroDecoration(context),
+      child: CustomPaint(
+        painter: const DialPainter(),
+        child: Padding(
+          padding:
+              padding ??
+              const EdgeInsets.fromLTRB(kPageInset, 12, kPageInset, 20),
+          child: child,
+        ),
+      ),
     );
   }
 }
 
-/// Başlık + kenardan kenara düz bant. Satırlar ince çizgiyle ayrılır.
+BoxDecoration heroDecoration(BuildContext context, {double radius = 0}) {
+  final KontakTokens t = KontakTokens.of(context);
+  return BoxDecoration(
+    borderRadius: BorderRadius.circular(radius),
+    gradient: LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      colors: <Color>[t.hero, t.isDark ? t.bg : AppColors.petrolDeep],
+    ),
+  );
+}
+
+/// Sayacın arkasındaki kadran çizgileri.
+class DialPainter extends CustomPainter {
+  const DialPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    // Geniş ekranda göstergelerin değil sayacın arkasında kalır
+    final double r = math.min(size.width * 0.52, 230);
+    final Offset c = Offset(size.width > 560 ? r : size.width / 2, r);
+    final Paint p = Paint()
+      ..color = AppColors.onPetrolSub.withValues(alpha: 0.22)
+      ..strokeWidth = 1.4;
+    canvas
+      ..save()
+      ..clipRect(Offset.zero & size);
+    for (int i = 0; i <= 60; i++) {
+      final double a = math.pi * (0.85 + i * 1.3 / 60);
+      final Offset dir = Offset(math.cos(a), math.sin(a));
+      canvas.drawLine(
+        c + dir * (r * (i % 5 == 0 ? 0.88 : 0.94)),
+        c + dir * r,
+        p,
+      );
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant DialPainter old) => false;
+}
+
+/// Bölüm kartlarının köşe yarıçapı; düğme ve alanlar [AppTheme.radius].
+const double kCardRadius = 14;
+
+/// Bölüm başlığı ve sağındaki metin düğmesi.
+class SectionHeader extends StatelessWidget {
+  const SectionHeader(this.title, {super.key, this.action, this.trailing});
+
+  final String title;
+
+  /// (etiket, işlem)
+  final (String, VoidCallback)? action;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(left: kPageInset + 2, right: 8, top: 6),
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 48),
+      child: Row(
+        children: <Widget>[
+          Expanded(
+            child: Semantics(
+              header: true,
+              child: Text(
+                title,
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.2,
+                  color: KontakTokens.of(context).ink,
+                ),
+              ),
+            ),
+          ),
+          if (trailing != null)
+            Padding(
+              padding: const EdgeInsets.only(left: 10, right: 10),
+              child: trailing,
+            ),
+          if (action != null)
+            TextButton(onPressed: action!.$2, child: Text(action!.$1)),
+        ],
+      ),
+    ),
+  );
+}
+
+/// Başlık + yuvarlak köşeli kart. Satırlar ince çizgiyle ayrılır.
 class Section extends StatelessWidget {
   const Section({
     super.key,
@@ -332,48 +416,28 @@ class Section extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         if (title != null)
-          Padding(
-            padding: const EdgeInsets.only(left: kPageInset, right: 10),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 48),
-              child: Row(
-                children: <Widget>[
-                  Expanded(
-                    child: Semantics(
-                      header: true,
-                      child: Text(
-                        title!,
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                          color: t.ink,
-                        ),
-                      ),
-                    ),
-                  ),
-                  if (trailing != null)
-                    Padding(
-                      padding: const EdgeInsets.only(right: 10),
-                      child: trailing,
-                    ),
-                  if (action != null)
-                    TextButton(onPressed: action!.$2, child: Text(action!.$1)),
-                ],
-              ),
-            ),
-          ),
+          SectionHeader(title!, action: action, trailing: trailing)
+        else
+          const SizedBox(height: 14),
         // Material: satırlardaki dokunma dalgası bandın üstünde görünsün
-        Material(
-          color: t.card,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              for (int i = 0; i < children.length; i++) ...<Widget>[
-                if (divided && i > 0)
-                  const Divider(indent: kPageInset, endIndent: 0),
-                children[i],
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: kPageInset),
+          child: Material(
+            color: t.card,
+            clipBehavior: Clip.antiAlias,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(kCardRadius),
+              side: BorderSide(color: t.border),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                for (int i = 0; i < children.length; i++) ...<Widget>[
+                  if (divided && i > 0) const Divider(),
+                  children[i],
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ],
@@ -390,6 +454,8 @@ class LedgerRow extends StatelessWidget {
     this.note,
     this.valueColor,
     this.labelColor,
+    this.icon,
+    this.iconLevel,
     this.onTap,
     this.dense = false,
   });
@@ -401,6 +467,8 @@ class LedgerRow extends StatelessWidget {
   final String? note;
   final Color? valueColor;
   final Color? labelColor;
+  final IconData? icon;
+  final NoticeLevel? iconLevel;
   final VoidCallback? onTap;
   final bool dense;
 
@@ -410,10 +478,18 @@ class LedgerRow extends StatelessWidget {
     final Widget row = Padding(
       padding: EdgeInsets.symmetric(
         horizontal: kPageInset,
-        vertical: dense ? 6 : 14,
+        vertical: dense
+            ? 6
+            : icon != null
+            ? 10
+            : 14,
       ),
       child: Row(
         children: <Widget>[
+          if (icon != null) ...<Widget>[
+            IconTile(icon!, level: iconLevel),
+            const SizedBox(width: 12),
+          ],
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -621,7 +697,7 @@ class KontakTabOption<T> {
   final String label;
 }
 
-/// Sayfa sekmeleri: düz metin, seçilinin altında sarı çizgi.
+/// Sayfa sekmeleri: düz metin, seçilinin altında çizgi.
 class KontakPageTabs<T> extends StatelessWidget {
   const KontakPageTabs({
     super.key,
@@ -661,7 +737,7 @@ class KontakPageTabs<T> extends StatelessWidget {
                         bottom: BorderSide(
                           width: 3,
                           color: opt.value == selected
-                              ? AppColors.signal
+                              ? t.accent
                               : Colors.transparent,
                         ),
                       ),
@@ -702,12 +778,11 @@ class KontakTrackTabs<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final KontakTokens t = KontakTokens.of(context);
-    return Material(
-      color: t.card,
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: t.muted,
         borderRadius: BorderRadius.circular(AppTheme.radius),
-        side: BorderSide(color: t.border),
       ),
       child: Row(
         children: <Widget>[
@@ -716,24 +791,28 @@ class KontakTrackTabs<T> extends StatelessWidget {
               child: Semantics(
                 button: true,
                 selected: opt.value == selected,
-                child: InkWell(
-                  onTap: () => onChanged(opt.value),
-                  child: Container(
-                    height: 46,
-                    color: opt.value == selected ? t.accent : null,
-                    alignment: Alignment.center,
-                    padding: const EdgeInsets.symmetric(horizontal: 6),
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        opt.label,
-                        maxLines: 1,
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w500,
-                          color: opt.value == selected
-                              ? (t.isDark ? t.bg : t.card)
-                              : t.subInk,
+                child: Material(
+                  color: opt.value == selected ? t.card : Colors.transparent,
+                  borderRadius: BorderRadius.circular(AppTheme.radius - 3),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: () => onChanged(opt.value),
+                    child: Container(
+                      height: 42,
+                      alignment: Alignment.center,
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          opt.label,
+                          maxLines: 1,
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: opt.value == selected
+                                ? FontWeight.w600
+                                : FontWeight.w500,
+                            color: opt.value == selected ? t.ink : t.subInk,
+                          ),
                         ),
                       ),
                     ),
@@ -772,9 +851,8 @@ class KontakModeChips<T> extends StatelessWidget {
             button: true,
             selected: opt.value == selected,
             child: Material(
-              color: opt.value == selected ? t.accent : t.card,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(AppTheme.radius),
+              color: opt.value == selected ? t.accentBg : t.card,
+              shape: StadiumBorder(
                 side: BorderSide(
                   color: opt.value == selected ? t.accent : t.border,
                 ),
@@ -792,9 +870,7 @@ class KontakModeChips<T> extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w500,
-                      color: opt.value == selected
-                          ? (t.isDark ? t.bg : t.card)
-                          : t.ink,
+                      color: opt.value == selected ? t.accent : t.ink,
                     ),
                   ),
                 ),
@@ -814,12 +890,14 @@ class KontakEmptyState extends StatelessWidget {
     this.subtitle,
     this.actionLabel,
     this.onAction,
+    this.icon,
   });
 
   final String title;
   final String? subtitle;
   final String? actionLabel;
   final VoidCallback? onAction;
+  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
@@ -829,6 +907,14 @@ class KontakEmptyState extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
+          if (icon != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 16),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: IconTile(icon!),
+              ),
+            ),
           Text(
             title,
             style: TextStyle(

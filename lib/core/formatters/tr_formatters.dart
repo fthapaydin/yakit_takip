@@ -197,11 +197,11 @@ class TrFormatters {
   /// Ay başlığı: "Aralık 2026"
   static String monthYear(DateTime dt) => '${_monthName(dt.month)} ${dt.year}';
 
-  /// Üç harfli ay: "Ara"
   /// Grafik ekseni: "08 Ara".
   static String dayMonth(DateTime dt) =>
       '${dt.day.toString().padLeft(2, '0')} ${shortMonth(dt)}';
 
+  /// Üç harfli ay: "Ara"
   static String shortMonth(DateTime dt) => _shortMonthName(dt.month);
 
   /// Türkiye formatındaki tam sayı metnini ("1.245.680") int değerine çevirir.

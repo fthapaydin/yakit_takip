@@ -48,26 +48,37 @@ class FleetManagementView extends ConsumerWidget {
     return ListView(
       padding: tabListPadding(context),
       children: <Widget>[
-        Section(
-          title: tr('Araçlar'),
-          action: fleet.vehicles.isEmpty
-              ? null
-              : (tr('Araç ekle'), () => showAddVehicleSheet(context)),
-          children: <Widget>[
-            if (fleet.vehicles.isEmpty)
+        if (fleet.vehicles.isEmpty)
+          Section(
+            title: tr('Araçlar'),
+            children: <Widget>[
               LedgerRow(
+                icon: Icons.add,
                 label: tr('Araç ekle'),
                 onTap: () => showAddVehicleSheet(context),
-              )
-            else
-              for (final Vehicle v in fleet.vehicles)
-                _VehicleRow(
-                  vehicle: v,
-                  metric: fleet.fleetOverview.metricForVehicle(v.id),
-                  selected: fleet.vehicles.length > 1 && v.id == selected?.id,
-                ),
-          ],
-        ),
+              ),
+            ],
+          )
+        else ...<Widget>[
+          SectionHeader(
+            tr('Araçlar'),
+            action: (tr('Araç ekle'), () => showAddVehicleSheet(context)),
+          ),
+          for (final (int i, Vehicle v) in fleet.vehicles.indexed)
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                kPageInset,
+                i == 0 ? 0 : 10,
+                kPageInset,
+                0,
+              ),
+              child: _VehicleCard(
+                vehicle: v,
+                metric: fleet.fleetOverview.metricForVehicle(v.id),
+                selected: fleet.vehicles.length > 1 && v.id == selected?.id,
+              ),
+            ),
+        ],
         if (selected != null)
           Section(
             title: fleet.vehicles.length > 1
@@ -75,15 +86,18 @@ class FleetManagementView extends ConsumerWidget {
                 : tr('Araç bilgileri'),
             children: <Widget>[
               LedgerRow(
+                icon: Icons.menu_book_outlined,
                 label: tr('Torpido'),
                 note: tireKm == null
-                    ? null
+                    ? tr('Lastik, yağ, poliçe, yol yardım')
                     : '${fleet.gloveboxProfile!.activeTireSeason.label}, '
                           '${TrFormatters.km(tireKm)}',
                 onTap: () => open(DigitalGloveboxScreen(vehicle: selected)),
               ),
               LedgerRow(
+                icon: Icons.assignment_turned_in_outlined,
                 label: tr('Km karnesi'),
+                note: tr('Satışta gösterilecek kayıt özeti'),
                 onTap: () =>
                     open(VerifiedResalePassportScreen(vehicle: selected)),
               ),
@@ -97,6 +111,7 @@ class FleetManagementView extends ConsumerWidget {
           children: <Widget>[
             if (fleet.drivers.isEmpty)
               LedgerRow(
+                icon: Icons.person_add_alt,
                 label: tr('Sürücü ekle'),
                 onTap: () => showDriverFormSheet(context),
               )
@@ -105,10 +120,16 @@ class FleetManagementView extends ConsumerWidget {
           ],
         ),
         Section(
-          title: tr('Görünüm'),
+          title: tr('Görünüm ve dil'),
+          divided: false,
           children: <Widget>[
             Padding(
-              padding: const EdgeInsets.all(kPageInset),
+              padding: const EdgeInsets.fromLTRB(
+                kPageInset,
+                kPageInset,
+                kPageInset,
+                10,
+              ),
               child: KontakTrackTabs<ThemeMode>(
                 selected: themeMode,
                 onChanged: (ThemeMode m) =>
@@ -129,26 +150,35 @@ class FleetManagementView extends ConsumerWidget {
                 ],
               ),
             ),
-          ],
-        ),
-        Section(
-          title: tr('Dil'),
-          children: const <Widget>[
-            Padding(padding: EdgeInsets.all(kPageInset), child: LanguageTabs()),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(
+                kPageInset,
+                0,
+                kPageInset,
+                kPageInset,
+              ),
+              child: LanguageTabs(),
+            ),
           ],
         ),
         if (user != null)
           Section(
             title: tr('Hesap'),
             children: <Widget>[
-              LedgerRow(label: user.fullName, note: user.email),
               LedgerRow(
+                icon: Icons.person_outline,
+                label: user.fullName,
+                note: user.email,
+              ),
+              LedgerRow(
+                icon: Icons.storage_outlined,
                 label: tr('Kayıtlar'),
                 value: cfg.mode == DataBackendMode.localSecure
                     ? tr('Bu cihazda')
                     : (Uri.tryParse(cfg.apiBaseUrl)?.host ?? cfg.apiBaseUrl),
               ),
               LedgerRow(
+                icon: Icons.key_outlined,
                 label: tr('Şifre değiştir'),
                 onTap: () async {
                   final ScaffoldMessengerState m = ScaffoldMessenger.of(
@@ -178,11 +208,16 @@ class FleetManagementView extends ConsumerWidget {
                     () => ref.read(authControllerProvider.notifier).signOut(),
                   );
                 },
-                child: LedgerRow(label: tr('Çıkış yap'), labelColor: t.danger),
+                child: LedgerRow(icon: Icons.logout, label: tr('Çıkış yap')),
               ),
               InkWell(
                 onTap: () => showDeleteAccountSheet(context),
-                child: LedgerRow(label: tr('Hesabı sil'), labelColor: t.danger),
+                child: LedgerRow(
+                  icon: Icons.delete_outline,
+                  iconLevel: NoticeLevel.danger,
+                  label: tr('Hesabı sil'),
+                  labelColor: t.danger,
+                ),
               ),
             ],
           ),
@@ -191,20 +226,24 @@ class FleetManagementView extends ConsumerWidget {
           children: <Widget>[
             if (update != null)
               LedgerRow(
+                icon: Icons.system_update_outlined,
                 label: tr('Güncelle'),
                 value: tr('{0} hazır', <Object?>[update.latest]),
                 onTap: () => openUpdateScreen(context, update),
               ),
             LedgerRow(
+              icon: Icons.auto_awesome_outlined,
               label: tr('Yenilikler'),
               value: '$kAppVersion',
               onTap: () => open(WhatsNewScreen(releases: appReleases)),
             ),
             LedgerRow(
+              icon: Icons.shield_outlined,
               label: tr('Gizlilik politikası'),
               onTap: () => open(const PrivacyScreen()),
             ),
             LedgerRow(
+              icon: Icons.play_circle_outline,
               label: tr('Tanıtım'),
               onTap: () => open(
                 Builder(
@@ -220,8 +259,8 @@ class FleetManagementView extends ConsumerWidget {
   }
 }
 
-class _VehicleRow extends ConsumerWidget {
-  const _VehicleRow({
+class _VehicleCard extends ConsumerWidget {
+  const _VehicleCard({
     required this.vehicle,
     required this.metric,
     required this.selected,
@@ -237,85 +276,125 @@ class _VehicleRow extends ConsumerWidget {
     final Vehicle v = vehicle;
     final double? cons = metric?.averageConsumptionPer100Km;
 
+    final TextStyle fact = TextStyle(
+      fontSize: 13.5,
+      color: t.subInk,
+      fontFeatures: AppTheme.tabularNums,
+    );
+
     return Semantics(
       selected: selected,
-      child: InkWell(
-        onTap: () =>
-            ref.read(fleetControllerProvider.notifier).selectVehicle(v.id),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(kPageInset, 12, 6, 12),
-          child: Row(
-            children: <Widget>[
-              Expanded(
+      child: Material(
+        color: t.card,
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(kCardRadius),
+          side: selected
+              ? BorderSide(color: t.accent, width: 2)
+              : BorderSide(color: t.border),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            InkWell(
+              onTap: () => ref
+                  .read(fleetControllerProvider.notifier)
+                  .selectVehicle(v.id),
+              child: Padding(
+                padding: const EdgeInsets.all(kPageInset),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     Row(
                       children: <Widget>[
                         PlateBadge(v.plate),
-                        const SizedBox(width: 10),
-                        Flexible(
-                          child: Text(
-                            v.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                        const Spacer(),
+                        if (selected) ...<Widget>[
+                          Icon(Icons.check, size: 18, color: t.accent),
+                          const SizedBox(width: 4),
+                          Text(
+                            tr('Seçili'),
                             style: TextStyle(
-                              fontSize: 15,
+                              fontSize: 13.5,
                               fontWeight: FontWeight.w600,
-                              color: t.ink,
-                            ),
-                          ),
-                        ),
-                        if (selected)
-                          Padding(
-                            padding: const EdgeInsets.only(left: 6),
-                            child: Icon(
-                              Icons.check,
-                              size: 18,
                               color: t.accent,
-                              semanticLabel: tr('Seçili araç'),
                             ),
                           ),
+                        ],
                       ],
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 10),
                     Text(
-                      <String>[
-                        v.fuelType.label,
-                        TrFormatters.km(
-                          metric?.latestOdometerKm ?? v.initialKm,
-                        ),
-                        if (cons != null)
-                          TrFormatters.per100(
-                            cons,
-                            unit: v.fuelType.unitSymbol,
-                          ),
-                      ].join(', '),
+                      v.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: 13,
-                        color: t.subInk,
-                        fontFeatures: AppTheme.tabularNums,
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.3,
+                        color: t.ink,
                       ),
                     ),
+                    const SizedBox(height: 4),
+                    Wrap(
+                      spacing: 14,
+                      runSpacing: 2,
+                      children: <Widget>[
+                        Text(
+                          TrFormatters.km(
+                            metric?.latestOdometerKm ?? v.initialKm,
+                          ),
+                          style: fact,
+                        ),
+                        Text(
+                          cons == null
+                              ? v.fuelType.label
+                              : TrFormatters.per100(
+                                  cons,
+                                  unit: v.fuelType.unitSymbol,
+                                ),
+                          style: fact,
+                        ),
+                        Text(
+                          TrFormatters.currency(metric?.grandTotalCost ?? 0),
+                          style: fact,
+                        ),
+                      ],
+                    ),
+                    if (metric?.hasOverdueAlert ?? false)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text(
+                          tr('Bakım gecikti'),
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w600,
+                            color: t.danger,
+                          ),
+                        ),
+                      ),
                   ],
                 ),
               ),
-              PopupMenuButton<bool>(
-                tooltip: tr('Araç işlemleri'),
-                icon: Icon(Icons.more_vert, color: t.subInk),
-                onSelected: (bool edit) => edit
-                    ? showVehicleFormSheet(context, existing: v)
-                    : _delete(context, ref),
-                itemBuilder: (_) => <PopupMenuEntry<bool>>[
-                  PopupMenuItem<bool>(value: true, child: Text(tr('Düzenle'))),
-                  PopupMenuItem<bool>(
-                    value: false,
-                    child: Text(tr('Sil'), style: TextStyle(color: t.danger)),
+            ),
+            const Divider(),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              child: Wrap(
+                alignment: WrapAlignment.end,
+                children: <Widget>[
+                  TextButton(
+                    onPressed: () => showVehicleFormSheet(context, existing: v),
+                    child: Text(tr('Düzenle')),
+                  ),
+                  DangerTextButton(
+                    label: tr('Sil'),
+                    onPressed: () => _delete(context, ref),
                   ),
                 ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -358,6 +437,7 @@ class _DriverRow extends ConsumerWidget {
       children: <Widget>[
         Expanded(
           child: LedgerRow(
+            icon: Icons.person_outline,
             label: driver.fullName,
             note: note.isEmpty ? null : note,
           ),

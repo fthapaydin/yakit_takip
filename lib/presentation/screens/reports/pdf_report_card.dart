@@ -105,7 +105,7 @@ class _PdfReportSectionState extends ConsumerState<PdfReportSection> {
       divided: false,
       children: <Widget>[
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 6),
+          padding: const EdgeInsets.fromLTRB(kPageInset, 16, kPageInset, 6),
           child: KontakTrackTabs<_PeriodChoice>(
             selected: _period,
             onChanged: (_PeriodChoice p) => setState(() => _period = p),
@@ -142,7 +142,7 @@ class _PdfReportSectionState extends ConsumerState<PdfReportSection> {
           onChanged: (bool v) => setState(() => _maskPlates = v),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 18),
+          padding: const EdgeInsets.fromLTRB(kPageInset, 8, kPageInset, 16),
           child: BusyButton(
             label: tr('PDF paylaş'),
             busy: _busy,

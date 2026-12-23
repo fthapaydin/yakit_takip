@@ -179,10 +179,12 @@ class _DataPortabilitySectionState
           title: tr('Dışarı aktar'),
           children: <Widget>[
             LedgerRow(
+              icon: Icons.table_chart_outlined,
               label: tr('Excel tablosu'),
               onTap: _busy ? null : _exportCsv,
             ),
             LedgerRow(
+              icon: Icons.save_alt,
               label: tr('Yedek dosyası'),
               onTap: _busy ? null : _exportBackup,
             ),
@@ -192,14 +194,17 @@ class _DataPortabilitySectionState
           title: tr('İçeri aktar'),
           children: <Widget>[
             LedgerRow(
+              icon: Icons.file_upload_outlined,
               label: tr('Fuelio, Drivvo veya Excel (CSV)'),
               onTap: _busy ? null : _importCsvFile,
             ),
             LedgerRow(
+              icon: Icons.settings_backup_restore,
               label: tr('Kontak yedeği'),
               onTap: _busy ? null : _restoreBackup,
             ),
             LedgerRow(
+              icon: Icons.content_paste,
               label: tr('Metin yapıştır'),
               onTap: _busy ? null : _openPasteSheet,
             ),

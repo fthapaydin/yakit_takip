@@ -131,7 +131,7 @@ class AppTheme {
   static const String fontFamily = 'Inter';
 
   /// Düğme, alan ve küçük yüzeylerin ortak köşe yarıçapı.
-  static const double radius = 6;
+  static const double radius = 10;
 
   static ThemeData light() => _build(KontakTokens.light, Brightness.light);
   static ThemeData dark() => _build(KontakTokens.dark, Brightness.dark);
@@ -213,13 +213,13 @@ class AppTheme {
         backgroundColor: t.bg,
         surfaceTintColor: Colors.transparent,
         shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(12)),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
         ),
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: t.card,
         surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         titleTextStyle: _text(18, FontWeight.w700, t.ink, spacing: -0.3),
         contentTextStyle: _text(14.5, FontWeight.w400, t.ink),
       ),

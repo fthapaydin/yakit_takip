@@ -4,6 +4,7 @@ import '../../core/l10n/l10n.dart';
 import '../../core/formatters/tr_formatters.dart';
 import '../../core/theme/app_theme.dart';
 import '../../domain/entities/fuel_entry.dart';
+import 'cards.dart';
 import 'kontak_widgets.dart';
 import '../../data/services/photo_store.dart';
 import 'odometer_photo_viewer.dart';
@@ -39,6 +40,54 @@ class FuelEntryRow extends StatelessWidget {
         : analyzed.consumptionPer100Km;
     final double? delta = analyzed.consumptionDeltaPer100Km;
     final bool changed = delta != null && delta.abs() >= 0.01;
+
+    // Büyütülmüş yazıda tutar yana sığmaz, altına geçer
+    final bool big = isBigText(context);
+    final Widget amount = Column(
+      crossAxisAlignment: big
+          ? CrossAxisAlignment.start
+          : CrossAxisAlignment.end,
+      children: <Widget>[
+        Text(
+          TrFormatters.currency(e.totalCost),
+          style: TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w600,
+            color: t.ink,
+            fontFeatures: AppTheme.tabularNums,
+          ),
+        ),
+        const SizedBox(height: 2),
+        if (cons != null)
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              if (changed)
+                Icon(
+                  delta < 0 ? Icons.arrow_drop_down : Icons.arrow_drop_up,
+                  size: 18,
+                  color: delta < 0 ? t.positive : t.danger,
+                  semanticLabel: delta < 0
+                      ? tr('Tüketim azaldı')
+                      : tr('Tüketim arttı'),
+                ),
+              Text(
+                TrFormatters.per100(cons, unit: unit),
+                style: TextStyle(
+                  fontSize: 13,
+                  color: t.subInk,
+                  fontFeatures: AppTheme.tabularNums,
+                ),
+              ),
+            ],
+          )
+        else if (!e.isFullTank)
+          Text(
+            e.isReserveLightOn ? tr('Yedekte') : tr('Kısmi'),
+            style: TextStyle(fontSize: 13, color: t.subInk),
+          ),
+      ],
+    );
 
     return ExpandRow(
       header: Row(
@@ -92,53 +141,11 @@ class FuelEntryRow extends StatelessWidget {
                     fontFeatures: AppTheme.tabularNums,
                   ),
                 ),
+                if (big) amount,
               ],
             ),
           ),
-          const SizedBox(width: 12),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: <Widget>[
-              Text(
-                TrFormatters.currency(e.totalCost),
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                  color: t.ink,
-                  fontFeatures: AppTheme.tabularNums,
-                ),
-              ),
-              const SizedBox(height: 2),
-              if (cons != null)
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    if (changed)
-                      Icon(
-                        delta < 0 ? Icons.arrow_drop_down : Icons.arrow_drop_up,
-                        size: 18,
-                        color: delta < 0 ? t.positive : t.danger,
-                        semanticLabel: delta < 0
-                            ? tr('Tüketim azaldı')
-                            : tr('Tüketim arttı'),
-                      ),
-                    Text(
-                      TrFormatters.per100(cons, unit: unit),
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: t.subInk,
-                        fontFeatures: AppTheme.tabularNums,
-                      ),
-                    ),
-                  ],
-                )
-              else if (!e.isFullTank)
-                Text(
-                  e.isReserveLightOn ? tr('Yedekte') : tr('Kısmi'),
-                  style: TextStyle(fontSize: 13, color: t.subInk),
-                ),
-            ],
-          ),
+          if (!big) ...<Widget>[const SizedBox(width: 12), amount],
         ],
       ),
       details: _details(context, t),
@@ -160,7 +167,7 @@ class FuelEntryRow extends StatelessWidget {
       children: <Widget>[
         for (final FuelAnomalyFlag f in analyzed.anomalies)
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+            padding: const EdgeInsets.fromLTRB(kPageInset, 0, kPageInset, 8),
             child: NoticeBar(
               f.title,
               level: f.severity == AnomalySeverity.critical
@@ -221,7 +228,7 @@ class FuelEntryRow extends StatelessWidget {
         if (_filled(e.notes)) row(tr('Not'), e.notes!.trim()),
         if (hasPhoto)
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
+            padding: const EdgeInsets.fromLTRB(kPageInset, 8, kPageInset, 4),
             child: InkWell(
               onTap: () => openPage<void>(
                 context,
@@ -265,24 +272,38 @@ class DateStub extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final KontakTokens t = KontakTokens.of(context);
-    return SizedBox(
-      width: 46,
+    return Container(
+      width: 40,
+      constraints: const BoxConstraints(minHeight: 42),
+      padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 5),
+      margin: const EdgeInsets.only(right: 12),
+      decoration: BoxDecoration(
+        color: t.accentBg,
+        borderRadius: BorderRadius.circular(AppTheme.radius),
+      ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.center,
         children: <Widget>[
-          Text(
-            '${date.day}',
-            style: TextStyle(
-              fontSize: 19,
-              height: 1.05,
-              fontWeight: FontWeight.w600,
-              color: t.ink,
-              fontFeatures: AppTheme.tabularNums,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              '${date.day}',
+              style: TextStyle(
+                fontSize: 17,
+                height: 1.05,
+                fontWeight: FontWeight.w600,
+                color: t.accent,
+                fontFeatures: AppTheme.tabularNums,
+              ),
             ),
           ),
-          Text(
-            TrFormatters.shortMonth(date),
-            style: TextStyle(fontSize: 12.5, color: t.subInk),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              TrFormatters.shortMonth(date),
+              maxLines: 1,
+              style: TextStyle(fontSize: 11.5, height: 1.2, color: t.accent),
+            ),
           ),
         ],
       ),

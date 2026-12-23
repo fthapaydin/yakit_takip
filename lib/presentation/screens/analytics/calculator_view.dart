@@ -238,7 +238,8 @@ class _CalculatorViewState extends State<CalculatorView> {
 
     return ListView(
       padding:
-          const EdgeInsets.fromLTRB(20, 16, 20, 0) + tabListPadding(context),
+          const EdgeInsets.fromLTRB(kPageInset, 16, kPageInset, 0) +
+          tabListPadding(context),
       children: <Widget>[
         KontakModeChips<_Mode>(
           selected: _mode,
@@ -256,45 +257,51 @@ class _CalculatorViewState extends State<CalculatorView> {
           f,
           const SizedBox(height: 12),
         ],
-        if (result != null)
-          Semantics(
-            liveRegion: true,
-            child: Container(
-              margin: const EdgeInsets.only(top: 6),
-              padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(
-                color: t.hero,
-                borderRadius: BorderRadius.circular(AppTheme.radius),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      result.$1,
+        Semantics(
+          liveRegion: true,
+          child: Container(
+            margin: const EdgeInsets.only(top: 6),
+            clipBehavior: Clip.antiAlias,
+            decoration: heroDecoration(context, radius: kCardRadius),
+            child: CustomPaint(
+              painter: const DialPainter(),
+              child: Container(
+                constraints: const BoxConstraints(minHeight: 132),
+                padding: const EdgeInsets.all(18),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    if (result != null) ...<Widget>[
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          result.$1,
+                          style: const TextStyle(
+                            color: AppColors.onPetrol,
+                            fontSize: 32,
+                            fontWeight: FontWeight.w600,
+                            letterSpacing: -0.9,
+                            fontFeatures: AppTheme.tabularNums,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                    ],
+                    Text(
+                      result?.$2 ?? tr('Değerleri yazınca sonuç burada çıkar.'),
                       style: const TextStyle(
-                        color: AppColors.onPetrol,
-                        fontSize: 32,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: -0.9,
+                        color: AppColors.onPetrolSub,
+                        fontSize: 14,
                         fontFeatures: AppTheme.tabularNums,
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    result.$2,
-                    style: const TextStyle(
-                      color: AppColors.onPetrolSub,
-                      fontSize: 14,
-                      fontFeatures: AppTheme.tabularNums,
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
+        ),
       ],
     );
   }

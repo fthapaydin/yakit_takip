@@ -17,7 +17,7 @@ class PrivacyScreen extends StatelessWidget {
       divided: false,
       children: <Widget>[
         Padding(
-          padding: const EdgeInsets.fromLTRB(kPageInset, 2, kPageInset, 8),
+          padding: const EdgeInsets.fromLTRB(kPageInset, 14, kPageInset, 4),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[

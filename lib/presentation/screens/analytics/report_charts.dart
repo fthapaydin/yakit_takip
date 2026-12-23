@@ -6,6 +6,7 @@ import '../../../core/l10n/l10n.dart';
 import '../../../core/formatters/tr_formatters.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../domain/services/analytics_and_export_service.dart';
+import '../../widgets/cards.dart';
 import '../../widgets/kontak_widgets.dart';
 
 TextPainter _label(String s, Color color, {bool strong = false}) => TextPainter(
@@ -78,7 +79,7 @@ class _MonthlyCostChartState extends State<MonthlyCostChart> {
     final bool hasExpense = b.any((MonthlyCostBucket m) => m.expenseCost > 0);
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+      padding: const EdgeInsets.fromLTRB(kPageInset, 14, kPageInset, 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
@@ -100,9 +101,16 @@ class _MonthlyCostChartState extends State<MonthlyCostChart> {
                       .floor()
                       .clamp(0, b.length - 1),
                 ),
-                child: CustomPaint(
-                  size: Size(box.maxWidth, 150),
-                  painter: _BarsPainter(buckets: b, selected: index, t: t),
+                child: Grow(
+                  builder: (_, double g) => CustomPaint(
+                    size: Size(box.maxWidth, 150),
+                    painter: _BarsPainter(
+                      buckets: b,
+                      selected: index,
+                      t: t,
+                      grow: g,
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -145,14 +153,23 @@ class _Legend extends StatelessWidget {
   Widget build(BuildContext context) => Row(
     mainAxisSize: MainAxisSize.min,
     children: <Widget>[
-      Container(width: 10, height: 10, color: color),
+      Container(
+        width: 10,
+        height: 10,
+        decoration: BoxDecoration(
+          color: color,
+          borderRadius: BorderRadius.circular(3),
+        ),
+      ),
       const SizedBox(width: 7),
-      Text(
-        label,
-        style: TextStyle(
-          fontSize: 13,
-          color: KontakTokens.of(context).subInk,
-          fontFeatures: AppTheme.tabularNums,
+      Flexible(
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 13,
+            color: KontakTokens.of(context).subInk,
+            fontFeatures: AppTheme.tabularNums,
+          ),
         ),
       ),
     ],
@@ -164,8 +181,11 @@ class _BarsPainter extends CustomPainter {
     required this.buckets,
     required this.selected,
     required this.t,
+    required this.grow,
   });
 
+  /// Sütunların açılıştaki boyu (0-1).
+  final double grow;
   final List<MonthlyCostBucket> buckets;
   final int selected;
   final KontakTokens t;
@@ -175,7 +195,7 @@ class _BarsPainter extends CustomPainter {
     const double axis = 26;
     final double h = size.height - axis;
     final double slot = size.width / buckets.length;
-    final double barW = math.min(30, slot * 0.56);
+    final double barW = math.min(40, slot * 0.56);
     double maxV = 0;
     for (final MonthlyCostBucket b in buckets) {
       maxV = math.max(maxV, b.totalCost);
@@ -188,7 +208,7 @@ class _BarsPainter extends CustomPainter {
     );
 
     void bar(double x, double bottom, double height, Color color, bool top) {
-      const Radius r = Radius.circular(3);
+      const Radius r = Radius.circular(4);
       canvas.drawRRect(
         RRect.fromRectAndCorners(
           Rect.fromLTWH(x, bottom - height, barW, height),
@@ -205,8 +225,8 @@ class _BarsPainter extends CustomPainter {
       final double x = i * slot + (slot - barW) / 2;
       final double alpha = on ? 1 : 0.45;
       if (maxV > 0) {
-        final double fuel = b.fuelCost / maxV * h;
-        final double exp = b.expenseCost / maxV * h;
+        final double fuel = b.fuelCost / maxV * h * grow;
+        final double exp = b.expenseCost / maxV * h * grow;
         // Üst üste iki parça arasında 2 px boşluk
         final double gap = fuel > 0 && exp > 4 ? 2 : 0;
         if (fuel > 0) {
@@ -233,60 +253,64 @@ class _BarsPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _BarsPainter old) =>
-      old.buckets != buckets || old.selected != selected || old.t != t;
+      old.buckets != buckets ||
+      old.selected != selected ||
+      old.grow != grow ||
+      old.t != t;
 }
 
-/// Dolumdan doluma tüketim. Noktaya dokununca üstteki değer ona geçer.
-class ConsumptionChart extends StatefulWidget {
-  const ConsumptionChart({
+/// Dolumdan doluma değişen bir değer (tüketim, ödenen birim fiyat).
+/// Noktaya dokununca üstteki sayı ona geçer.
+class TrendChart extends StatefulWidget {
+  const TrendChart({
     super.key,
     required this.points,
-    required this.unit,
+    required this.format,
     this.average,
+    this.expense = false,
   });
 
-  final List<ConsumptionTrendPoint> points;
-  final String unit;
+  /// (tarih, değer), eskiden yeniye.
+  final List<(String, double)> points;
+  final String Function(double v) format;
   final double? average;
 
+  /// Para çizgileri gider rengiyle, tüketim yakıt rengiyle çizilir.
+  final bool expense;
+
   @override
-  State<ConsumptionChart> createState() => _ConsumptionChartState();
+  State<TrendChart> createState() => _TrendChartState();
 }
 
-class _ConsumptionChartState extends State<ConsumptionChart> {
+class _TrendChartState extends State<TrendChart> {
   int? _picked;
 
   @override
   Widget build(BuildContext context) {
     final KontakTokens t = KontakTokens.of(context);
-    final List<ConsumptionTrendPoint> p = widget.points;
+    final List<(String, double)> p = widget.points;
     if (p.length < 2) {
       return Padding(
-        padding: EdgeInsets.all(kPageInset),
+        padding: const EdgeInsets.all(kPageInset),
         child: Text(tr('Grafik için üç dolum gerekir.')),
       );
     }
     int index = _picked ?? p.length - 1;
     if (index >= p.length) index = p.length - 1;
+    final double? average = widget.average;
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 14),
+      padding: const EdgeInsets.fromLTRB(kPageInset, 14, kPageInset, 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          _Headline(
-            value: TrFormatters.per100(
-              p[index].consumptionPer100Km,
-              unit: widget.unit,
-            ),
-            caption: p[index].dateLabel,
-          ),
+          _Headline(value: widget.format(p[index].$2), caption: p[index].$1),
           const SizedBox(height: 14),
           LayoutBuilder(
             builder: (BuildContext context, BoxConstraints box) => Semantics(
               label: <String>[
-                for (final ConsumptionTrendPoint x in p)
-                  '${x.dateLabel} ${TrFormatters.decimal(x.consumptionPer100Km)}',
+                for (final (String date, double v) in p)
+                  '$date ${widget.format(v)}',
               ].join(', '),
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
@@ -298,18 +322,49 @@ class _ConsumptionChartState extends State<ConsumptionChart> {
                           .round()
                           .clamp(0, p.length - 1),
                 ),
-                child: CustomPaint(
-                  size: Size(box.maxWidth, 140),
-                  painter: _LinePainter(
-                    points: p,
-                    average: widget.average,
-                    selected: index,
-                    t: t,
+                child: Grow(
+                  milliseconds: 800,
+                  builder: (_, double g) => CustomPaint(
+                    size: Size(box.maxWidth, 140),
+                    painter: _LinePainter(
+                      points: p,
+                      average: average,
+                      selected: index,
+                      color: widget.expense ? t.chartExpense : t.chartFuel,
+                      grow: g,
+                      t: t,
+                    ),
                   ),
                 ),
               ),
             ),
           ),
+          if (average != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Row(
+                children: <Widget>[
+                  for (int i = 0; i < 2; i++)
+                    Container(
+                      width: 6,
+                      height: 1.5,
+                      margin: const EdgeInsets.only(right: 3),
+                      color: t.hintInk,
+                    ),
+                  const SizedBox(width: 4),
+                  Flexible(
+                    child: Text(
+                      tr('Ortalama {0}', <Object?>[widget.format(average)]),
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: t.subInk,
+                        fontFeatures: AppTheme.tabularNums,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
         ],
       ),
     );
@@ -320,14 +375,20 @@ class _LinePainter extends CustomPainter {
   const _LinePainter({
     required this.points,
     required this.selected,
+    required this.color,
+    required this.grow,
     required this.t,
     this.average,
   });
 
   static const double side = 7;
 
-  final List<ConsumptionTrendPoint> points;
+  final List<(String, double)> points;
   final int selected;
+  final Color color;
+
+  /// Çizginin soldan sağa açılan kısmı (0-1).
+  final double grow;
   final double? average;
   final KontakTokens t;
 
@@ -338,9 +399,9 @@ class _LinePainter extends CustomPainter {
     final double h = size.height - axis - top;
     double lo = double.infinity;
     double hi = double.negativeInfinity;
-    for (final ConsumptionTrendPoint p in points) {
-      lo = math.min(lo, p.consumptionPer100Km);
-      hi = math.max(hi, p.consumptionPer100Km);
+    for (final (_, double v) in points) {
+      lo = math.min(lo, v);
+      hi = math.max(hi, v);
     }
     final double? avg = average;
     if (avg != null) {
@@ -371,38 +432,41 @@ class _LinePainter extends CustomPainter {
 
     final Path path = Path();
     for (int i = 0; i < points.length; i++) {
-      final Offset o = Offset(x(i), y(points[i].consumptionPer100Km));
+      final Offset o = Offset(x(i), y(points[i].$2));
       i == 0 ? path.moveTo(o.dx, o.dy) : path.lineTo(o.dx, o.dy);
     }
-    canvas.drawPath(
-      path,
-      Paint()
-        ..color = t.chartFuel
-        ..style = PaintingStyle.stroke
-        ..strokeJoin = StrokeJoin.round
-        ..strokeWidth = 2,
-    );
+    canvas
+      ..save()
+      ..clipRect(Rect.fromLTWH(0, 0, size.width * grow, size.height))
+      ..drawPath(
+        Path.from(path)
+          ..lineTo(x(points.length - 1), top + h)
+          ..lineTo(x(0), top + h)
+          ..close(),
+        Paint()..color = color.withValues(alpha: 0.1),
+      )
+      ..drawPath(
+        path,
+        Paint()
+          ..color = color
+          ..style = PaintingStyle.stroke
+          ..strokeJoin = StrokeJoin.round
+          ..strokeWidth = 2,
+      );
     for (int i = 0; i < points.length; i++) {
-      final Offset o = Offset(x(i), y(points[i].consumptionPer100Km));
+      final Offset o = Offset(x(i), y(points[i].$2));
       final bool on = i == selected;
       canvas
         ..drawCircle(o, on ? 7 : 5, Paint()..color = t.card)
-        ..drawCircle(o, on ? 5.5 : 3, Paint()..color = t.chartFuel);
+        ..drawCircle(o, on ? 5.5 : 3, Paint()..color = color);
     }
+    canvas.restore();
 
-    // Uçlarda tarih, ortada ortalama çizgisinin anlamı
-    final TextPainter first = _label(points.first.dateLabel, t.subInk);
-    final TextPainter last = _label(points.last.dateLabel, t.subInk);
+    final TextPainter first = _label(points.first.$1, t.subInk);
+    final TextPainter last = _label(points.last.$1, t.subInk);
     final double ly = top + h + 7;
     first.paint(canvas, Offset(0, ly));
     last.paint(canvas, Offset(size.width - last.width, ly));
-    if (avg != null) {
-      final TextPainter a = _label(
-        tr('- -  ortalama {0}', <Object?>[TrFormatters.decimal(avg)]),
-        t.subInk,
-      );
-      a.paint(canvas, Offset((size.width - a.width) / 2, ly));
-    }
   }
 
   @override
@@ -410,5 +474,7 @@ class _LinePainter extends CustomPainter {
       old.points != points ||
       old.selected != selected ||
       old.average != average ||
+      old.grow != grow ||
+      old.color != color ||
       old.t != t;
 }

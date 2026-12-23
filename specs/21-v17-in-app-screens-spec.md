@@ -34,3 +34,11 @@
 ## 5. Deneme
 
 `npm run demo` (webapp) derlenmiş siteyi bellekteki örnek hesapla açar; `npm run test:browser` aynı örnek kayıtlarla ekranları dolaşır.
+
+Telefonda `test/presentation/v17_screens_test.dart` beş sekmeyi örnek kayıtlarla açar: 320, 390 ve 1280 genişlik, açık ve koyu tema, iki dil, iki kat büyütülmüş yazı. `SHOTS=klasör` verilirse ekranları PNG olarak da yazar.
+
+## 6. Düzeltilen hatalar
+
+1. Geçmiş araması İngilizce ayraçla yazılan kilometreyi ("48,516") bulmuyor, tek başına "." ise bütün kayıtları getiriyordu.
+2. Büyütülmüş yazıda alt menü ve grafik açıklaması taşıyor, dolum ve hatırlatıcı satırları okunmuyordu. Tutar ve kalan süre artık alt satıra geçer.
+3. Web'de tutar ile ₺ işareti ayrı satırlara düşebiliyordu.

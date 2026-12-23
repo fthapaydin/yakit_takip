@@ -5,7 +5,6 @@ import '../../../core/formatters/tr_formatters.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../domain/entities/expense_and_reminder.dart';
-import '../../../domain/services/analytics_and_export_service.dart';
 import '../../widgets/kontak_widgets.dart';
 import '../../widgets/language_tabs.dart';
 import '../analytics/report_charts.dart';
@@ -404,18 +403,11 @@ class _Consumption extends StatelessWidget {
     children: <Widget>[
       _SheetTitle(tr('Tüketim')),
       Expanded(
-        child: ConsumptionChart(
-          unit: 'L',
-          average:
-              _values.reduce((double a, double b) => a + b) / _values.length,
-          points: <ConsumptionTrendPoint>[
+        child: TrendChart(
+          format: TrFormatters.per100,
+          points: <(String, double)>[
             for (int i = 0; i < _values.length; i++)
-              ConsumptionTrendPoint(
-                dateLabel: TrFormatters.shortMonth(DateTime(2026, i + 1)),
-                odometerKm: 45000 + i * 700,
-                consumptionPer100Km: _values[i],
-                unitPrice: 46.9,
-              ),
+              (TrFormatters.shortMonth(DateTime(2026, i + 1)), _values[i]),
           ],
         ),
       ),
