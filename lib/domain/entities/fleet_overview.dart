@@ -77,9 +77,6 @@ class VehicleFleetMetric {
 
   double get grandTotalCost => totalFuelCost + totalExpenseCost;
 
-  double? get fuelCostPerKm =>
-      totalDistanceKm > 0 ? (totalFuelCost / totalDistanceKm) : null;
-
   bool get hasOverdueAlert => overdueReminderCount > 0;
 }
 
@@ -100,11 +97,6 @@ class FleetOverviewSummary {
   int get totalFleetDistanceKm => vehicleMetrics.fold<int>(
     0,
     (int sum, VehicleFleetMetric m) => sum + m.totalDistanceKm,
-  );
-
-  double get totalFleetLiters => vehicleMetrics.fold<double>(
-    0.0,
-    (double sum, VehicleFleetMetric m) => sum + m.totalLiters,
   );
 
   double get totalFleetFuelCost => vehicleMetrics.fold<double>(

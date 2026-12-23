@@ -43,6 +43,14 @@ class AppConfig {
           'id': 'com.yakittakip.yakit_takip',
         });
 
+  /// Giriş ekranında "Sunucu" seçeneği. Mağaza sürümünde ancak sunucu adresi
+  /// derlemeye yazıldıysa görünür; yoksa kullanıcı işe yaramayan bir geliştirici
+  /// ayarıyla karşılaşır (spec 24).
+  static bool offersServer({
+    bool releaseMode = const bool.fromEnvironment('dart.vm.product'),
+    bool addressBuiltIn = const bool.hasEnvironment('API_BASE_URL'),
+  }) => !releaseMode || addressBuiltIn;
+
   static const int maxFailedLoginAttempts = 5;
   static const Duration lockoutDuration = Duration(minutes: 3);
   static const int highDistanceWarningThresholdKm = 2500;

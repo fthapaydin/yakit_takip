@@ -1,7 +1,16 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
+}
+
+// Mağaza anahtarı: android/key.properties (git'e girmez) storeFile, storePassword,
+// keyAlias ve keyPassword satırlarını içerir. Nasıl oluşturulur: specs/24.
+val storeKey = Properties().apply {
+    val file = rootProject.file("key.properties")
+    if (file.exists()) file.inputStream().use { load(it) }
 }
 
 android {
@@ -19,10 +28,8 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
+        // Mağazadaki ilk yayından sonra değiştirilemez.
         applicationId = "com.yakittakip.yakit_takip"
-        // You can update the following values to match your application needs.
-        // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = maxOf(flutter.minSdkVersion, 24)
         targetSdk = flutter.targetSdkVersion
         // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
@@ -33,11 +40,21 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (!storeKey.isEmpty()) {
+            create("store") {
+                storeFile = rootProject.file(storeKey.getProperty("storeFile"))
+                storePassword = storeKey.getProperty("storePassword")
+                keyAlias = storeKey.getProperty("keyAlias")
+                keyPassword = storeKey.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            // Anahtar yoksa deneme anahtarı: telefona kurulur ama mağaza kabul etmez.
+            signingConfig = signingConfigs.getByName(if (storeKey.isEmpty()) "debug" else "store")
         }
     }
 }

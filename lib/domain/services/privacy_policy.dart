@@ -18,7 +18,7 @@ const List<PolicySection> _turkish = <PolicySection>[
     title: 'Kısaca',
     paragraphs: <String>[
       'Kontak, araçlarınızın yakıt, bakım ve giderlerini tutar. Reklam göstermez, sizi izlemez, verilerinizi satmaz.',
-      'Telefonda kayıtların yerini siz seçersiniz. "Bu cihaz" seçiliyse kayıtlar telefonunuzdan çıkmaz. "Sunucu" seçiliyse veya web uygulamasını kullanıyorsanız kayıtlar sunucuda durur.',
+      'Telefonda kayıtlar telefonunuzdan çıkmaz. Kayıt yeri olarak "Sunucu" seçerseniz veya web uygulamasını kullanıyorsanız kayıtlar sunucuda durur.',
     ],
   ),
   (
@@ -92,7 +92,7 @@ const List<PolicySection> _english = <PolicySection>[
     title: 'In short',
     paragraphs: <String>[
       'Kontak keeps track of fuel, maintenance and costs for your vehicles. It shows no ads, does not track you and does not sell your data.',
-      'On your phone you choose where records are kept. With "This device" they never leave your phone. With "Server", or when you use the web app, they are kept on the server.',
+      'On your phone, records never leave your phone. If you choose "Server" as the place to keep them, or use the web app, they are kept on the server.',
     ],
   ),
   (

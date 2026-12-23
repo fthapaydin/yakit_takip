@@ -166,17 +166,18 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                                   openAuthPage(const ForgotPasswordScreen()),
                               child: Text(tr('Şifremi unuttum')),
                             ),
-                            TextButton(
-                              onPressed: () => showKontakSheet<void>(
-                                context,
-                                (_) => const _DataSourceSheet(),
+                            if (AppConfig.offersServer())
+                              TextButton(
+                                onPressed: () => showKontakSheet<void>(
+                                  context,
+                                  (_) => const _DataSourceSheet(),
+                                ),
+                                child: Text(
+                                  cfg.mode == DataBackendMode.localSecure
+                                      ? tr('Kayıtlar: bu cihaz')
+                                      : tr('Kayıtlar: sunucu'),
+                                ),
                               ),
-                              child: Text(
-                                cfg.mode == DataBackendMode.localSecure
-                                    ? tr('Kayıtlar: bu cihaz')
-                                    : tr('Kayıtlar: sunucu'),
-                              ),
-                            ),
                           ],
                         ),
                       ],

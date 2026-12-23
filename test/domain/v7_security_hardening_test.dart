@@ -22,5 +22,13 @@ void main() {
         expect(AppConfig.validateApiBaseUrl(''), isNotNull);
       },
     );
+
+    test('mağaza sürümü sunucu seçeneğini ancak adres yazılıysa gösterir', () {
+      bool shown({required bool release, required bool address}) =>
+          AppConfig.offersServer(releaseMode: release, addressBuiltIn: address);
+      expect(shown(release: true, address: false), isFalse);
+      expect(shown(release: true, address: true), isTrue);
+      expect(shown(release: false, address: false), isTrue);
+    });
   });
 }

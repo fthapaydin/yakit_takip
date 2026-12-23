@@ -51,6 +51,7 @@ Tüm teknik şartnameler [`specs/`](./specs) klasöründedir:
 - [`21-v17-in-app-screens-spec.md`](./specs/21-v17-in-app-screens-spec.md) — V17 Uygulama İçi Ekranlar
 - [`22-v18-shared-demo-spec.md`](./specs/22-v18-shared-demo-spec.md) — V18 Paylaşılan Deneme Yayını
 - [`23-v19-verification-backup-budget-and-year-spec.md`](./specs/23-v19-verification-backup-budget-and-year-spec.md) — V19 E-posta Doğrulaması, Yedek, Aylık Bütçe ve Yıl Özeti
+- [`24-v20-release-readiness-spec.md`](./specs/24-v20-release-readiness-spec.md) — V20 Yayına Hazırlık
 
 Bütün korumalar ve sınırlar tek sayfada: [`docs/KORUMALAR.md`](./docs/KORUMALAR.md)
 

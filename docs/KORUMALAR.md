@@ -53,7 +53,7 @@ Kuralların gerekçesi şartnamelerdedir ([11](../specs/11-v7-nearby-prices-and-
 
 ## Henüz olmayanlar
 
-1. Mağaza imzası: Android sürümü hâlâ deneme anahtarıyla imzalanıyor ([`build.gradle.kts`](../android/app/build.gradle.kts)). Yayından önce şart.
+1. Mağaza anahtarı oluşturulmadı; o zamana kadar Android sürümü deneme anahtarıyla imzalanır. Yayından önce şart ([nasıl](../specs/24-v20-release-readiness-spec.md)).
 2. Uygulama kilidi (parmak izi, yüz, PIN) yok; telefonu açık bulan kayıtları görür.
 3. Telefondaki veritabanı ve dışa aktarılan yedek dosyası şifreli değil.
 4. Deneme sayaçları bellekte: sunucu yeniden başlayınca sıfırlanır.

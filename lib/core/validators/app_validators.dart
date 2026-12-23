@@ -31,14 +31,6 @@ class PasswordCheckResult {
       hasSpecialChar &&
       isNotWeakPattern;
 
-  int get passedRuleCount => <bool>[
-    hasMinLength && hasMaxLength,
-    hasUppercase,
-    hasLowercase,
-    hasDigit,
-    hasSpecialChar,
-  ].where((bool v) => v).length;
-
   String? get firstErrorMessage {
     if (!hasMinLength) return tr('Şifre en az 8 karakter olmalıdır.');
     if (!hasMaxLength) return tr('Şifre en fazla 64 karakter olabilir.');
