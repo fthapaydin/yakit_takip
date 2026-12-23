@@ -54,10 +54,18 @@ Soruların ve önerilerin için: fatalsoft.inc@gmail.com
 Kontak bağımsız bir uygulamadır. TÜVTÜRK veya herhangi bir kamu kurumuyla bağlantısı yoktur.
 ```
 
-## Sürüm notu (104/500)
+## Sürüm notu (389/500)
 
 ```text
-İlk sürüm. Yakıt, gider ve bakım kaydı, fiş okuma, hatırlatıcılar, aylık bütçe, yıl özeti, PDF ve yedek.
+Merhaba, Kontak'ın ilk sürümü yayında!
+
+• Yakıt fişinin fotoğrafını çek, değerler forma yazılsın
+• Aracının ne kadar yaktığını ve kilometre maliyetini gör
+• Bakım, sigorta ve diğer giderleri aynı yerde tut
+• Muayene ve yağ bakımı için hatırlatıcı kur
+• Aylık bütçeni belirle, yıl özetini paylaş
+
+Kayıtların telefonunda kalır. Eksik gördüğün bir şey olursa bize yaz: fatalsoft.inc@gmail.com
 ```
 
 ## Görsellerin alternatif metni

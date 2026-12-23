@@ -54,10 +54,18 @@ Questions and suggestions: fatalsoft.inc@gmail.com
 Kontak is an independent app. It is not affiliated with TÜVTÜRK or any government body.
 ```
 
-## Release notes (118/500)
+## Release notes (405/500)
 
 ```text
-First release. Fuel, cost and service log, receipt reading, reminders, monthly budget, yearly summary, PDF and backup.
+Hello! This is the first release of Kontak.
+
+• Take a photo of your fuel receipt and the form fills in
+• See your car's consumption and cost per kilometre
+• Keep service, insurance and other costs in one place
+• Set reminders for inspection and oil service
+• Set a monthly budget and share your yearly summary
+
+Your records stay on your phone. If something is missing, write to us: fatalsoft.inc@gmail.com
 ```
 
 ## Alt text
