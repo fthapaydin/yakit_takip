@@ -75,5 +75,10 @@
   {"kind": "glovebox", "name": "alan 201", "ok": false, "value": {"tire_size_pressure": {"$repeat": ["a", 201]}, "active_tire_season": "summer", "tire_mounted_at_km": 40000, "part_codes_notes": null}},
   {"kind": "glovebox", "name": "par\u00e7a notu 2000", "ok": true, "value": {"tire_size_pressure": "195/55 R16", "active_tire_season": "summer", "tire_mounted_at_km": 40000, "part_codes_notes": {"$repeat": ["a", 2000]}}},
   {"kind": "glovebox", "name": "par\u00e7a notu 2001", "ok": false, "value": {"tire_size_pressure": "195/55 R16", "active_tire_season": "summer", "tire_mounted_at_km": 40000, "part_codes_notes": {"$repeat": ["a", 2001]}}},
-  {"kind": "glovebox", "name": "km eksi", "ok": false, "value": {"tire_size_pressure": "195/55 R16", "active_tire_season": "summer", "tire_mounted_at_km": -1, "part_codes_notes": null}}
+  {"kind": "glovebox", "name": "km eksi", "ok": false, "value": {"tire_size_pressure": "195/55 R16", "active_tire_season": "summer", "tire_mounted_at_km": -1, "part_codes_notes": null}},
+  {"kind": "vehicle", "name": "b\u00fct\u00e7e bo\u015f", "ok": true, "value": {"name": "Renault Clio", "plate": "34ABC123", "fuelType": "diesel", "initialKm": 41000, "tankCapacityLiters": 50, "monthlyBudget": null}},
+  {"kind": "vehicle", "name": "b\u00fct\u00e7e 5000", "ok": true, "value": {"name": "Renault Clio", "plate": "34ABC123", "fuelType": "diesel", "initialKm": 41000, "tankCapacityLiters": 50, "monthlyBudget": 5000}},
+  {"kind": "vehicle", "name": "b\u00fct\u00e7e 0", "ok": false, "value": {"name": "Renault Clio", "plate": "34ABC123", "fuelType": "diesel", "initialKm": 41000, "tankCapacityLiters": 50, "monthlyBudget": 0}},
+  {"kind": "vehicle", "name": "b\u00fct\u00e7e s\u0131n\u0131r \u00fcst\u00fc", "ok": false, "value": {"name": "Renault Clio", "plate": "34ABC123", "fuelType": "diesel", "initialKm": 41000, "tankCapacityLiters": 50, "monthlyBudget": 10000001}},
+  {"kind": "vehicle", "name": "b\u00fct\u00e7e metin", "ok": false, "value": {"name": "Renault Clio", "plate": "34ABC123", "fuelType": "diesel", "initialKm": 41000, "tankCapacityLiters": 50, "monthlyBudget": "5000"}}
 ]

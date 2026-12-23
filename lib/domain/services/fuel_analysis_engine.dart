@@ -3,6 +3,22 @@ import '../../core/formatters/tr_formatters.dart';
 import '../entities/expense_and_reminder.dart';
 import '../entities/fuel_entry.dart';
 
+/// Ölçülmüş aralıkların toplamından bulunan ortalama.
+class MeasuredAverage {
+  const MeasuredAverage({
+    required this.km,
+    required this.liters,
+    required this.cost,
+  });
+
+  final int km;
+  final double liters;
+  final double cost;
+
+  double get per100Km => liters / km * 100;
+  double get costPerKm => cost / km;
+}
+
 class ChronologicalNeighbors {
   const ChronologicalNeighbors({this.previous, this.next});
 
@@ -78,12 +94,85 @@ class FuelAnalysisEngine {
         (AnalyzedFuelEntry a, AnalyzedFuelEntry b) =>
             rank[a.entry.id]!.compareTo(rank[b.entry.id]!),
       );
-      return merged;
+      // Yol, yakıt türünden bağımsızdır: önceki dolum hangi yakıtla olursa
+      // olsun ondan sayılır. Yoksa LPG ve benzin satırları aynı yolu iki kez
+      // toplatır.
+      return <AnalyzedFuelEntry>[
+        for (int i = 0; i < merged.length; i++)
+          _withRoad(merged[i], i == 0 ? null : merged[i - 1].entry.odometerKm),
+      ];
     }
     return _analyzeSingleChain(
       rawEntries,
       vehicleTankCapacityLiters: vehicleTankCapacityLiters,
     );
+  }
+
+  static AnalyzedFuelEntry _withRoad(AnalyzedFuelEntry a, int? previousKm) =>
+      AnalyzedFuelEntry(
+        entry: a.entry,
+        isBaseline: previousKm == null,
+        previousOdometerKm: previousKm,
+        distanceDeltaKm: previousKm == null
+            ? null
+            : a.entry.odometerKm - previousKm,
+        previousLiters: a.previousLiters,
+        litersDelta: a.litersDelta,
+        previousCost: a.previousCost,
+        costDelta: a.costDelta,
+        consumptionPer100Km: a.consumptionPer100Km,
+        previousConsumptionPer100Km: a.previousConsumptionPer100Km,
+        consumptionDeltaPer100Km: a.consumptionDeltaPer100Km,
+        costPerKm: a.costPerKm,
+        isAccumulatedPartialSpan: a.isAccumulatedPartialSpan,
+        isReserveToReserveCalc: a.isReserveToReserveCalc,
+        spanKm: a.spanKm,
+        spanLiters: a.spanLiters,
+        spanCost: a.spanCost,
+        anomalies: a.anomalies,
+      );
+
+  /// Satırlardaki ölçümlerin yola göre ağırlıklı ortalaması. Tam depo aralığı
+  /// ile çakışan "ışık yandı" aralığı iki kez sayılmaz. Ölçüm yoksa veya
+  /// ölçümler farklı yakıtlardansa boş döner.
+  static MeasuredAverage? measuredAverage(Iterable<AnalyzedFuelEntry> rows) {
+    final List<AnalyzedFuelEntry> spans = <AnalyzedFuelEntry>[
+      for (final AnalyzedFuelEntry a in rows)
+        if ((a.spanKm ?? 0) > 0) a,
+    ];
+    if (spans.isEmpty ||
+        spans
+                .map((AnalyzedFuelEntry a) => a.entry.fuelSubType ?? '')
+                .toSet()
+                .length >
+            1) {
+      return null;
+    }
+    int startOf(AnalyzedFuelEntry a) => a.entry.odometerKm - a.spanKm!;
+    final List<AnalyzedFuelEntry> full = <AnalyzedFuelEntry>[
+      for (final AnalyzedFuelEntry a in spans)
+        if (!a.isReserveToReserveCalc) a,
+    ];
+    final List<AnalyzedFuelEntry> used = <AnalyzedFuelEntry>[
+      ...full,
+      for (final AnalyzedFuelEntry a in spans)
+        if (a.isReserveToReserveCalc &&
+            !full.any(
+              (AnalyzedFuelEntry f) =>
+                  startOf(a) < f.entry.odometerKm &&
+                  startOf(f) < a.entry.odometerKm,
+            ))
+          a,
+    ];
+    int km = 0;
+    double liters = 0;
+    double cost = 0;
+    for (final AnalyzedFuelEntry a in used) {
+      km += a.spanKm!;
+      liters += a.spanLiters!;
+      cost += a.spanCost!;
+    }
+    return MeasuredAverage(km: km, liters: liters, cost: cost);
   }
 
   static List<AnalyzedFuelEntry> _analyzeSingleChain(
@@ -127,6 +216,16 @@ class FuelAnalysisEngine {
       double? costPerKm;
       bool accumulatedSpan = false;
       bool reserveToReserve = false;
+      int? spanKm;
+      double? spanLiters;
+      double? spanCost;
+      void measure(int km, double liters, double cost) {
+        spanKm = km;
+        spanLiters = liters;
+        spanCost = cost;
+        consumptionPer100Km = liters / km * 100.0;
+        costPerKm = cost / km;
+      }
 
       if (distanceDelta > 0) {
         if (current.isFullTank &&
@@ -135,11 +234,12 @@ class FuelAnalysisEngine {
           // Arada kısmi alımlar vardı, şimdi depo tam doldu
           final int spanDistance =
               current.odometerKm - sorted[lastFullTankIndex].odometerKm;
-          final double spanLiters = accumulatedPartialLiters + current.liters;
-          final double spanCost = accumulatedPartialCost + current.totalCost;
           if (spanDistance > 0) {
-            consumptionPer100Km = (spanLiters / spanDistance) * 100.0;
-            costPerKm = spanCost / spanDistance;
+            measure(
+              spanDistance,
+              accumulatedPartialLiters + current.liters,
+              accumulatedPartialCost + current.totalCost,
+            );
             accumulatedSpan = true;
           }
           accumulatedPartialLiters = 0;
@@ -153,8 +253,7 @@ class FuelAnalysisEngine {
           // hiç tam depo yoksa başlangıç seviyesi bilinmez: bu alım sadece
           // referans (çapa) olur, sahte tüketim üretilmez.
           if (lastFullTankIndex == i - 1) {
-            consumptionPer100Km = (current.liters / distanceDelta) * 100.0;
-            costPerKm = current.totalCost / distanceDelta;
+            measure(distanceDelta, current.liters, current.totalCost);
           }
           accumulatedPartialLiters = 0;
           accumulatedPartialCost = 0;
@@ -168,8 +267,7 @@ class FuelAnalysisEngine {
           final int spanDistance =
               current.odometerKm - sorted[lastReserveLightIndex].odometerKm;
           if (spanDistance > 0 && reserveSpanLiters > 0) {
-            consumptionPer100Km = (reserveSpanLiters / spanDistance) * 100.0;
-            costPerKm = reserveSpanCost / spanDistance;
+            measure(spanDistance, reserveSpanLiters, reserveSpanCost);
             reserveToReserve = true;
           }
           // Şimdi yeni ışık referansını bu alımda konulan yakıtla başlat
@@ -194,12 +292,20 @@ class FuelAnalysisEngine {
           // Kısmi alımda depo seviyesi bilinmediği için satır bazında tüketim
           // hesaplanmaz; tüketim bir sonraki tam depoda toplu hesaplanır.
         }
+      } else {
+        // Sayaç ilerlemeden alınan yakıt da sonraki ölçüme katılır
+        accumulatedPartialLiters += current.liters;
+        accumulatedPartialCost += current.totalCost;
+        if (lastReserveLightIndex != null) {
+          reserveSpanLiters += current.liters;
+          reserveSpanCost += current.totalCost;
+        }
       }
 
       final double? prevCons = lastComputedConsumption;
       final double? consDelta =
           (consumptionPer100Km != null && prevCons != null)
-          ? (consumptionPer100Km - prevCons)
+          ? (consumptionPer100Km! - prevCons)
           : null;
 
       if (consumptionPer100Km != null) {
@@ -222,6 +328,9 @@ class FuelAnalysisEngine {
           costPerKm: costPerKm,
           isAccumulatedPartialSpan: accumulatedSpan,
           isReserveToReserveCalc: reserveToReserve,
+          spanKm: spanKm,
+          spanLiters: spanLiters,
+          spanCost: spanCost,
         ),
       );
     }
@@ -259,6 +368,9 @@ class FuelAnalysisEngine {
             costPerKm: r.costPerKm,
             isAccumulatedPartialSpan: r.isAccumulatedPartialSpan,
             isReserveToReserveCalc: r.isReserveToReserveCalc,
+            spanKm: r.spanKm,
+            spanLiters: r.spanLiters,
+            spanCost: r.spanCost,
             anomalies: detectAnomalies(
               entry: r.entry,
               distanceDeltaKm: r.distanceDeltaKm,
@@ -376,6 +488,13 @@ class FuelAnalysisEngine {
     return flags;
   }
 
+  /// Hiç tam dolum veya "ışık yandı" ölçümü yokken ortalama ancak depo
+  /// farkının önemsizleştiği yolda ve bu kadar kayıtta yaklaşık verilir.
+  static const int estimateMinKm = 1000;
+  static const int estimateMinEntries = 4;
+
+  /// Özetteki ortalamalar (spec 23 §5): ölçülmüş aralıkların toplamıdır.
+  /// Ölçülemeyen değer uydurulmaz, boş kalır.
   static VehicleFuelSummary summarize(
     List<FuelEntry> rawEntries, {
     List<VehicleExpense> expenses = const <VehicleExpense>[],
@@ -413,11 +532,6 @@ class FuelAnalysisEngine {
     double costAfterBaseline = 0;
     int anomalyCount = 0;
 
-    double cityConsSum = 0;
-    int cityConsCount = 0;
-    double highwayConsSum = 0;
-    int highwayConsCount = 0;
-
     for (int i = 0; i < analyzed.length; i++) {
       final AnalyzedFuelEntry a = analyzed[i];
       final FuelEntry e = a.entry;
@@ -431,29 +545,57 @@ class FuelAnalysisEngine {
       if (i > 0) {
         litersAfterBaseline += e.liters;
         costAfterBaseline += e.totalCost;
-        if (a.consumptionPer100Km != null) {
-          if (e.drivingCondition == DrivingCondition.city) {
-            cityConsSum += a.consumptionPer100Km!;
-            cityConsCount++;
-          } else if (e.drivingCondition == DrivingCondition.highway) {
-            highwayConsSum += a.consumptionPer100Km!;
-            highwayConsCount++;
-          }
-        }
       }
     }
 
-    double? avgConsumption;
-    double? avgCostPerKm;
-    double? tcoPerKm;
-    if (totalDistance > 0 && analyzed.length >= 2) {
-      avgConsumption = (litersAfterBaseline / totalDistance) * 100.0;
-      avgCostPerKm = costAfterBaseline / totalDistance;
-      tcoPerKm = (costAfterBaseline + totalExpenses) / totalDistance;
-    } else if (analyzed.length >= 2 && latest.consumptionPer100Km != null) {
-      avgConsumption = latest.consumptionPer100Km;
-      avgCostPerKm = latest.costPerKm;
+    MeasuredAverage? on(DrivingCondition c) => measuredAverage(
+      analyzed.where((AnalyzedFuelEntry a) => a.entry.drivingCondition == c),
+    );
+    final Map<String, List<AnalyzedFuelEntry>> byFuel =
+        <String, List<AnalyzedFuelEntry>>{};
+    for (final AnalyzedFuelEntry a in analyzed) {
+      byFuel
+          .putIfAbsent(a.entry.fuelSubType ?? '', () => <AnalyzedFuelEntry>[])
+          .add(a);
     }
+    final List<MeasuredAverage?> measured = <MeasuredAverage?>[
+      for (final List<AnalyzedFuelEntry> rows in byFuel.values)
+        measuredAverage(rows),
+    ];
+    final bool canEstimate =
+        totalDistance >= estimateMinKm && analyzed.length >= estimateMinEntries;
+
+    double? avgConsumption;
+    bool estimated = false;
+    // LPG ve benzin litreleri tek ortalamada toplanamaz
+    if (byFuel.length == 1) {
+      avgConsumption = measured.single?.per100Km;
+      if (avgConsumption == null && canEstimate) {
+        avgConsumption = litersAfterBaseline / totalDistance * 100.0;
+        estimated = true;
+      }
+    }
+
+    // Çift yakıtta iki yakıtın km başına tutarı toplanır
+    double? avgCostPerKm;
+    if (measured.every((MeasuredAverage? m) => m != null)) {
+      avgCostPerKm = measured.fold<double>(
+        0,
+        (double s, MeasuredAverage? m) => s + m!.costPerKm,
+      );
+    } else if (canEstimate) {
+      avgCostPerKm = costAfterBaseline / totalDistance;
+    }
+
+    // Yolu bilinmeyen dönemin gideri km'ye bölünmez
+    final DateTime f = first.entry.recordedAt;
+    final DateTime firstDay = DateTime(f.year, f.month, f.day);
+    final double trackedExpenses = expenses
+        .where((VehicleExpense e) => !e.recordedAt.isBefore(firstDay))
+        .fold<double>(0, (double s, VehicleExpense e) => s + e.amount);
+    final double? tcoPerKm = avgCostPerKm == null || totalDistance <= 0
+        ? null
+        : avgCostPerKm + trackedExpenses / totalDistance;
 
     return VehicleFuelSummary(
       totalEntries: analyzed.length,
@@ -465,12 +607,9 @@ class FuelAnalysisEngine {
       uttsVerifiedCost: uttsCost,
       anomalyCount: anomalyCount,
       averageConsumptionPer100Km: avgConsumption,
-      cityConsumptionPer100Km: cityConsCount > 0
-          ? (cityConsSum / cityConsCount)
-          : null,
-      highwayConsumptionPer100Km: highwayConsCount > 0
-          ? (highwayConsSum / highwayConsCount)
-          : null,
+      isAverageEstimated: estimated,
+      cityConsumptionPer100Km: on(DrivingCondition.city)?.per100Km,
+      highwayConsumptionPer100Km: on(DrivingCondition.highway)?.per100Km,
       averageCostPerKm: avgCostPerKm,
       totalOwnershipCostPerKm: tcoPerKm,
       latestAnalyzed: latest,
@@ -494,6 +633,9 @@ class _PassOneRow {
     this.costPerKm,
     this.isAccumulatedPartialSpan = false,
     this.isReserveToReserveCalc = false,
+    this.spanKm,
+    this.spanLiters,
+    this.spanCost,
   });
 
   final FuelEntry entry;
@@ -510,4 +652,7 @@ class _PassOneRow {
   final double? costPerKm;
   final bool isAccumulatedPartialSpan;
   final bool isReserveToReserveCalc;
+  final int? spanKm;
+  final double? spanLiters;
+  final double? spanCost;
 }

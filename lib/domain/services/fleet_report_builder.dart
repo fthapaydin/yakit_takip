@@ -145,7 +145,6 @@ class FleetReportBuilder {
 
       int distance = 0;
       double liters = 0;
-      double litersWithDistance = 0;
       double fuelCost = 0;
       double utts = 0;
       for (final AnalyzedFuelEntry a in inPeriod) {
@@ -154,11 +153,8 @@ class FleetReportBuilder {
         if (a.entry.isUttsVerified) utts += a.entry.totalCost;
         // Aracın ilk (taban) kaydı mesafe üretmez; dönem öncesi kayıt varsa
         // dönemdeki ilk dolumun mesafesi doğru şekilde hesaba katılır.
-        final int? d = a.distanceDeltaKm;
-        if (!a.isBaseline && d != null && d > 0) {
-          distance += d;
-          litersWithDistance += a.entry.liters;
-        }
+        final int d = a.distanceDeltaKm ?? 0;
+        if (d > 0) distance += d;
       }
       final double expenseCost = input.expenses
           .where((VehicleExpense e) => period.contains(e.recordedAt))
@@ -173,9 +169,8 @@ class FleetReportBuilder {
           fuelCost: fuelCost,
           uttsCost: utts,
           expenseCost: expenseCost,
-          consumptionPer100Km: distance > 0
-              ? litersWithDistance / distance * 100
-              : null,
+          consumptionPer100Km: FuelAnalysisEngine.measuredAverage(inPeriod)
+              ?.per100Km,
         ),
       );
       lines.addAll(

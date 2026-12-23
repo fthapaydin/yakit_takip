@@ -254,11 +254,12 @@ class ServiceReminder {
         ? (targetKm! - currentOdometerKm)
         : null;
     final int? remDays = targetDate != null
-        ? DateTime(
+        // UTC: yaz saatine geçilen gün 23 saat sürer ve bir gün eksik sayılırdı
+        ? DateTime.utc(
             targetDate!.year,
             targetDate!.month,
             targetDate!.day,
-          ).difference(DateTime(now.year, now.month, now.day)).inDays
+          ).difference(DateTime.utc(now.year, now.month, now.day)).inDays
         : null;
 
     final bool overdueKm = remKm != null && remKm <= 0;

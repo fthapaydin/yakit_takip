@@ -189,6 +189,9 @@ class AnalyzedFuelEntry {
     this.costPerKm,
     this.isAccumulatedPartialSpan = false,
     this.isReserveToReserveCalc = false,
+    this.spanKm,
+    this.spanLiters,
+    this.spanCost,
     this.anomalies = const <FuelAnomalyFlag>[],
   });
 
@@ -209,6 +212,12 @@ class AnalyzedFuelEntry {
   /// Depoyu fullemeden iki "Yakıt Işığı Yandı" noktası arasındaki kesin hesap mı?
   final bool isReserveToReserveCalc;
 
+  /// Tüketimin ölçüldüğü yol, yakıt ve tutar. Ortalamalar satırların
+  /// ortalaması değil, bunların toplamı üzerinden alınır.
+  final int? spanKm;
+  final double? spanLiters;
+  final double? spanCost;
+
   /// Suistimal, eski fotoğraf veya mekanik anomali uyarıları
   final List<FuelAnomalyFlag> anomalies;
 }
@@ -224,6 +233,7 @@ class VehicleFuelSummary {
     this.uttsVerifiedCost = 0,
     this.anomalyCount = 0,
     this.averageConsumptionPer100Km,
+    this.isAverageEstimated = false,
     this.cityConsumptionPer100Km,
     this.highwayConsumptionPer100Km,
     this.averageCostPerKm,
@@ -240,6 +250,9 @@ class VehicleFuelSummary {
   final double uttsVerifiedCost;
   final int anomalyCount;
   final double? averageConsumptionPer100Km;
+
+  /// Hiç ölçüm yokken uzun yoldan yaklaşık bulunduysa doğru.
+  final bool isAverageEstimated;
   final double? cityConsumptionPer100Km;
   final double? highwayConsumptionPer100Km;
   final double? averageCostPerKm;

@@ -143,202 +143,65 @@ class HybridFleetRepository implements FleetRepository {
           ownerId: ownerId,
           vehicleId: v.id,
         );
-        final int count = entries.length;
-        final int latestKm = count > 0 ? entries.last.odometerKm : v.initialKm;
-        final int? lastDelta = count >= 2
-            ? (entries.last.odometerKm - entries[count - 2].odometerKm)
-            : null;
-        final int totalDist = count >= 2
-            ? (entries.last.odometerKm - entries.first.odometerKm)
-            : 0;
-        final double totalLiters = entries.fold<double>(
-          0.0,
-          (double s, FuelEntry e) => s + e.liters,
-        );
-        final double consumedAfterFirst = count >= 2
-            ? (totalLiters - entries.first.liters)
-            : 0.0;
-        final double? avgCons = (totalDist > 0 && consumedAfterFirst > 0)
-            ? (consumedAfterFirst / totalDist) * 100
-            : null;
-        final double fuelCost = entries.fold<double>(
-          0.0,
-          (double s, FuelEntry e) => s + e.totalCost,
-        );
-        final double expCost = expenses.fold<double>(
-          0.0,
-          (double s, VehicleExpense e) => s + e.amount,
-        );
         metrics.add(
-          VehicleFleetMetric(
-            vehicle: v,
-            entryCount: count,
-            latestOdometerKm: latestKm,
-            lastDistanceDeltaKm: lastDelta,
-            totalDistanceKm: totalDist,
-            totalLiters: totalLiters,
-            totalFuelCost: fuelCost,
-            totalExpenseCost: expCost,
-            averageConsumptionPer100Km: avgCons,
-            lastDriverName: count > 0 ? entries.last.driverName : null,
-            lastRecordedAt: count > 0 ? entries.last.recordedAt : null,
+          VehicleFleetMetric.from(
+            v,
+            entries: entries,
+            expenses: expenses,
+            reminders: await listReminders(ownerId: ownerId, vehicleId: v.id),
           ),
         );
       }
       return FleetOverviewSummary(vehicleMetrics: metrics);
     }
 
-    // Tek sorguda (N+1 olmadan) tüm filodaki araçların KM, yakıt, tüketim, gider ve uyarı özeti
+    // Araç başına sorgu açılmaz: kayıtlar bir kez okunur, hesap ekranlardakiyle
+    // aynı motordan geçer.
     final Database db = await database.database;
-    final String nowIso = DateTime.now().toIso8601String();
-    final List<Map<String, Object?>> rows = await db.rawQuery(
-      '''
-      SELECT
-        v.id,
-        v.owner_id,
-        v.name,
-        v.plate,
-        v.fuel_type,
-        v.initial_km,
-        v.tank_capacity_liters,
-        v.created_at,
-        COALESCE(fa.entry_count, 0) AS entry_count,
-        fa.min_km AS min_km,
-        fa.max_km AS max_km,
-        COALESCE(fa.total_liters, 0.0) AS total_liters,
-        COALESCE(fa.total_fuel_cost, 0.0) AS total_fuel_cost,
-        fa.last_recorded_at AS last_recorded_at,
-        (
-          SELECT f1.liters
-          FROM fuel_entries f1
-          WHERE f1.vehicle_id = v.id AND f1.owner_id = v.owner_id
-          ORDER BY f1.recorded_at ASC, f1.odometer_km ASC
-          LIMIT 1
-        ) AS first_liters,
-        (
-          SELECT f2.odometer_km
-          FROM fuel_entries f2
-          WHERE f2.vehicle_id = v.id AND f2.owner_id = v.owner_id
-          ORDER BY f2.recorded_at DESC, f2.odometer_km DESC
-          LIMIT 1 OFFSET 1
-        ) AS prev_km,
-        (
-          SELECT d.full_name
-          FROM fuel_entries f3
-          JOIN drivers d ON d.id = f3.driver_id
-          WHERE f3.vehicle_id = v.id AND f3.owner_id = v.owner_id AND f3.driver_id IS NOT NULL
-          ORDER BY f3.recorded_at DESC
-          LIMIT 1
-        ) AS last_driver_name,
-        COALESCE(ea.total_expense_cost, 0.0) AS total_expense_cost,
-        COALESCE(ra.active_count, 0) AS active_reminder_count,
-        COALESCE(ra.date_overdue_count, 0) AS date_overdue_count,
-        ra.min_target_km AS min_target_km
-      FROM vehicles v
-      LEFT JOIN (
-        SELECT
-          vehicle_id,
-          COUNT(*) AS entry_count,
-          MIN(odometer_km) AS min_km,
-          MAX(odometer_km) AS max_km,
-          SUM(liters) AS total_liters,
-          SUM(total_cost) AS total_fuel_cost,
-          MAX(recorded_at) AS last_recorded_at
-        FROM fuel_entries
-        WHERE owner_id = ?
-        GROUP BY vehicle_id
-      ) fa ON fa.vehicle_id = v.id
-      LEFT JOIN (
-        SELECT
-          vehicle_id,
-          SUM(amount) AS total_expense_cost
-        FROM vehicle_expenses
-        WHERE owner_id = ?
-        GROUP BY vehicle_id
-      ) ea ON ea.vehicle_id = v.id
-      LEFT JOIN (
-        SELECT
-          vehicle_id,
-          COUNT(*) AS active_count,
-          SUM(CASE WHEN target_date IS NOT NULL AND target_date < ? THEN 1 ELSE 0 END) AS date_overdue_count,
-          MIN(target_km) AS min_target_km
-        FROM service_reminders
-        WHERE owner_id = ? AND is_completed = 0
-        GROUP BY vehicle_id
-      ) ra ON ra.vehicle_id = v.id
-      WHERE v.owner_id = ?
-      ORDER BY v.created_at ASC
-      ''',
-      <Object?>[ownerId, ownerId, nowIso, ownerId, ownerId],
+    Future<Map<String, List<Map<String, Object?>>>> byVehicle(
+      String sql,
+    ) async {
+      final Map<String, List<Map<String, Object?>>> out =
+          <String, List<Map<String, Object?>>>{};
+      for (final Map<String, Object?> row in await db.rawQuery(sql, <Object?>[
+        ownerId,
+      ])) {
+        out
+            .putIfAbsent(
+              row['vehicle_id']! as String,
+              () => <Map<String, Object?>>[],
+            )
+            .add(row);
+      }
+      return out;
+    }
+
+    final Map<String, List<Map<String, Object?>>> fuel = await byVehicle(
+      'SELECT f.*, d.full_name AS driver_name FROM fuel_entries f '
+      'LEFT JOIN drivers d ON d.id = f.driver_id WHERE f.owner_id = ?',
     );
-
-    final List<VehicleFleetMetric> metrics = rows
-        .map((Map<String, Object?> row) {
-          final Vehicle vehicle = Vehicle.fromMap(row);
-          final int entryCount = (row['entry_count'] as num?)?.toInt() ?? 0;
-          final int? minKm = (row['min_km'] as num?)?.toInt();
-          final int? maxKm = (row['max_km'] as num?)?.toInt();
-          final int? prevKm = (row['prev_km'] as num?)?.toInt();
-          final double totalLiters =
-              (row['total_liters'] as num?)?.toDouble() ?? 0.0;
-          final double firstLiters =
-              (row['first_liters'] as num?)?.toDouble() ?? 0.0;
-          final double totalFuelCost =
-              (row['total_fuel_cost'] as num?)?.toDouble() ?? 0.0;
-          final double totalExpenseCost =
-              (row['total_expense_cost'] as num?)?.toDouble() ?? 0.0;
-          final int activeReminders =
-              (row['active_reminder_count'] as num?)?.toInt() ?? 0;
-          final int dateOverdue =
-              (row['date_overdue_count'] as num?)?.toInt() ?? 0;
-          final int? minTargetKm = (row['min_target_km'] as num?)?.toInt();
-
-          final int latestKm = maxKm ?? vehicle.initialKm;
-          final int? lastDelta =
-              (maxKm != null && prevKm != null && maxKm > prevKm)
-              ? (maxKm - prevKm)
-              : null;
-          final int totalDistance =
-              (entryCount >= 2 &&
-                  maxKm != null &&
-                  minKm != null &&
-                  maxKm > minKm)
-              ? (maxKm - minKm)
-              : 0;
-          final double consumedAfterBaseline = entryCount >= 2
-              ? (totalLiters - firstLiters)
-              : 0.0;
-          final double? avgCons =
-              (totalDistance > 0 && consumedAfterBaseline > 0)
-              ? (consumedAfterBaseline / totalDistance) * 100
-              : null;
-
-          final int kmOverdue = (minTargetKm != null && latestKm >= minTargetKm)
-              ? 1
-              : 0;
-          final String? lastRecRaw = row['last_recorded_at'] as String?;
-
-          return VehicleFleetMetric(
-            vehicle: vehicle,
-            entryCount: entryCount,
-            latestOdometerKm: latestKm,
-            lastDistanceDeltaKm: lastDelta,
-            totalDistanceKm: totalDistance,
-            totalLiters: totalLiters,
-            totalFuelCost: totalFuelCost,
-            totalExpenseCost: totalExpenseCost,
-            averageConsumptionPer100Km: avgCons,
-            lastDriverName: row['last_driver_name'] as String?,
-            lastRecordedAt: lastRecRaw != null
-                ? DateTime.tryParse(lastRecRaw)
-                : null,
-            activeReminderCount: activeReminders,
-            overdueReminderCount: dateOverdue + kmOverdue,
-          );
-        })
-        .toList(growable: false);
-
-    return FleetOverviewSummary(vehicleMetrics: metrics);
+    final Map<String, List<Map<String, Object?>>> spent = await byVehicle(
+      'SELECT * FROM vehicle_expenses WHERE owner_id = ?',
+    );
+    final Map<String, List<Map<String, Object?>>> due = await byVehicle(
+      'SELECT * FROM service_reminders WHERE owner_id = ?',
+    );
+    const List<Map<String, Object?>> none = <Map<String, Object?>>[];
+    return FleetOverviewSummary(
+      vehicleMetrics: <VehicleFleetMetric>[
+        for (final Vehicle v in await listVehicles(ownerId))
+          VehicleFleetMetric.from(
+            v,
+            entries: (fuel[v.id] ?? none).map(FuelEntry.fromMap).toList(),
+            expenses: (spent[v.id] ?? none)
+                .map(VehicleExpense.fromMap)
+                .toList(),
+            reminders: (due[v.id] ?? none)
+                .map(ServiceReminder.fromMap)
+                .toList(),
+          ),
+      ],
+    );
   }
 
   @override

@@ -35,6 +35,7 @@ class Vehicle {
     required this.initialKm,
     required this.createdAt,
     this.tankCapacityLiters,
+    this.monthlyBudget,
   });
 
   final String id;
@@ -44,11 +45,15 @@ class Vehicle {
   final FuelType fuelType;
   final int initialKm;
   final double? tankCapacityLiters;
+
+  /// Yakıt ve giderler için aylık bütçe (₺); belirlenmediyse boş.
+  final double? monthlyBudget;
   final DateTime createdAt;
 
   factory Vehicle.fromMap(Map<String, Object?> map) {
     final Object? capRaw =
         map['tank_capacity_liters'] ?? map['tankCapacityLiters'];
+    final Object? budgetRaw = map['monthly_budget'] ?? map['monthlyBudget'];
     return Vehicle(
       id: map['id']! as String,
       ownerId: (map['owner_id'] ?? map['ownerId'])! as String,
@@ -59,6 +64,7 @@ class Vehicle {
       ),
       initialKm: ((map['initial_km'] ?? map['initialKm'])! as num).toInt(),
       tankCapacityLiters: capRaw == null ? null : (capRaw as num).toDouble(),
+      monthlyBudget: (budgetRaw as num?)?.toDouble(),
       createdAt: DateTime.parse(
         (map['created_at'] ?? map['createdAt'])! as String,
       ).toLocal(),
@@ -73,6 +79,7 @@ class Vehicle {
     'fuelType': fuelType.code,
     'initialKm': initialKm,
     'tankCapacityLiters': tankCapacityLiters,
+    'monthlyBudget': monthlyBudget,
     'createdAt': createdAt.toIso8601String(),
   };
 }

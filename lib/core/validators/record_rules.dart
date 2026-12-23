@@ -65,6 +65,13 @@ abstract final class RecordRules {
           'Depo kapasitesi 5 ile 1.500 L arasında olmalıdır.',
           optional: true,
         );
+        r.number(
+          'monthlyBudget',
+          1,
+          maxAmount,
+          'Aylık bütçe 1,00 ₺ ile 10.000.000,00 ₺ arasında olmalıdır.',
+          optional: true,
+        );
       case 'driver':
         final int length = r.required('fullName').length;
         if (length < 2 || length > InputLimits.personName) {

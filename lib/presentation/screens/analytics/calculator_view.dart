@@ -5,11 +5,10 @@ import '../../../core/formatters/tr_formatters.dart';
 import '../../../core/formatters/tr_input_formatters.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../domain/entities/vehicle.dart';
+import '../../../domain/services/trip_calculator.dart';
 import '../../providers/fleet_provider.dart';
 import '../../widgets/kontak_widgets.dart';
 import '../../widgets/wide_layout.dart';
-
-enum _Mode { trip, range, fill, hike, job }
 
 /// Hesaplayıcı. Alanlar yalnızca aracın kendi kayıtlarından dolar;
 /// kayıt yoksa boş kalır, örnek değer yazılmaz.
@@ -23,7 +22,7 @@ class CalculatorView extends StatefulWidget {
 }
 
 class _CalculatorViewState extends State<CalculatorView> {
-  _Mode _mode = _Mode.trip;
+  TripMode _mode = TripMode.trip;
   int _passengers = 1;
   double _tankPercent = 25;
 
@@ -127,7 +126,7 @@ class _CalculatorViewState extends State<CalculatorView> {
   Widget get _priceField => _dec(_price, tr('Birim fiyat'), '₺/$_unit');
 
   List<Widget> _fields(KontakTokens t) => switch (_mode) {
-    _Mode.trip => <Widget>[
+    TripMode.trip => <Widget>[
       _int(_distance, tr('Mesafe')),
       _pair(_consField, _priceField),
       DropdownButtonFormField<int>(
@@ -140,22 +139,22 @@ class _CalculatorViewState extends State<CalculatorView> {
         onChanged: (int? v) => setState(() => _passengers = v ?? 1),
       ),
     ],
-    _Mode.range => <Widget>[
+    TripMode.range => <Widget>[
       _dec(_budget, tr('Bütçe'), '₺', digits: 7),
       _pair(_consField, _priceField),
     ],
-    _Mode.fill => <Widget>[
+    TripMode.fill => <Widget>[
       _pair(_dec(_tank, tr('Depo'), _unit), _priceField),
       _tankSlider(t),
     ],
-    _Mode.hike => <Widget>[
+    TripMode.hike => <Widget>[
       _pair(
         _dec(_tank, tr('Depo'), _unit),
         _dec(_hike, tr('Beklenen zam'), '₺/$_unit', digits: 3),
       ),
       _tankSlider(t),
     ],
-    _Mode.job => <Widget>[
+    TripMode.job => <Widget>[
       _pair(_int(_startKm, tr('Çıkış')), _int(_endKm, tr('Varış'))),
       _pair(_consField, _priceField),
       _pair(
@@ -183,52 +182,21 @@ class _CalculatorViewState extends State<CalculatorView> {
   );
 
   /// (büyük değer, açıklama) — girdi eksikse null.
-  (String, String)? _result() {
-    final double cons = _d(_cons);
-    final double price = _d(_price);
-    final double missing = _d(_tank) * (100 - _tankPercent) / 100;
-    String qty(double v) => TrFormatters.liters(v, unit: _unit);
-
-    switch (_mode) {
-      case _Mode.trip:
-        final double l = _i(_distance) * cons / 100;
-        final double cost = l * price;
-        if (cost <= 0) return null;
-        return (
-          TrFormatters.currency(cost),
-          _passengers > 1
-              ? tr('{0}, kişi başı {1}', <Object?>[
-                  qty(l),
-                  TrFormatters.currency(cost / _passengers),
-                ])
-              : qty(l),
-        );
-      case _Mode.range:
-        if (cons <= 0 || price <= 0 || _d(_budget) <= 0) return null;
-        final double l = _d(_budget) / price;
-        return (TrFormatters.km((l / cons * 100).round()), qty(l));
-      case _Mode.fill:
-        if (missing <= 0 || price <= 0) return null;
-        return (TrFormatters.currency(missing * price), qty(missing));
-      case _Mode.hike:
-        if (missing <= 0 || _d(_hike) <= 0) return null;
-        return (
-          TrFormatters.currency(missing * _d(_hike)),
-          tr('Zamdan önce {0} alırsanız', <Object?>[qty(missing)]),
-        );
-      case _Mode.job:
-        final int km = _i(_endKm) - _i(_startKm);
-        if (km <= 0 || cons <= 0 || price <= 0) return null;
-        final double fuel = km * cons / 100 * price;
-        return (
-          TrFormatters.currency(_d(_revenue) - fuel - _d(_extra)),
-          tr('{0}, yakıt {1}', <Object?>[
-            TrFormatters.km(km),
-            TrFormatters.currency(fuel),
-          ]),
-        );
-    }
-  }
+  (String, String)? _result() => TripCalculator(
+    consumption: _d(_cons),
+    price: _d(_price),
+    tank: _d(_tank),
+    tankPercent: _tankPercent,
+    distanceKm: _i(_distance),
+    passengers: _passengers,
+    budget: _d(_budget),
+    hike: _d(_hike),
+    startKm: _i(_startKm),
+    endKm: _i(_endKm),
+    revenue: _d(_revenue),
+    extra: _d(_extra),
+    unit: _unit,
+  ).result(_mode);
 
   @override
   Widget build(BuildContext context) {
@@ -241,15 +209,27 @@ class _CalculatorViewState extends State<CalculatorView> {
           const EdgeInsets.fromLTRB(kPageInset, 16, kPageInset, 0) +
           tabListPadding(context),
       children: <Widget>[
-        KontakModeChips<_Mode>(
+        KontakModeChips<TripMode>(
           selected: _mode,
-          onChanged: (_Mode m) => setState(() => _mode = m),
-          options: <KontakTabOption<_Mode>>[
-            KontakTabOption<_Mode>(value: _Mode.trip, label: tr('Yolculuk')),
-            KontakTabOption<_Mode>(value: _Mode.range, label: tr('Menzil')),
-            KontakTabOption<_Mode>(value: _Mode.fill, label: tr('Depo')),
-            KontakTabOption<_Mode>(value: _Mode.hike, label: tr('Zam farkı')),
-            KontakTabOption<_Mode>(value: _Mode.job, label: tr('Sefer kârı')),
+          onChanged: (TripMode m) => setState(() => _mode = m),
+          options: <KontakTabOption<TripMode>>[
+            KontakTabOption<TripMode>(
+              value: TripMode.trip,
+              label: tr('Yolculuk'),
+            ),
+            KontakTabOption<TripMode>(
+              value: TripMode.range,
+              label: tr('Menzil'),
+            ),
+            KontakTabOption<TripMode>(value: TripMode.fill, label: tr('Depo')),
+            KontakTabOption<TripMode>(
+              value: TripMode.hike,
+              label: tr('Zam farkı'),
+            ),
+            KontakTabOption<TripMode>(
+              value: TripMode.job,
+              label: tr('Sefer kârı'),
+            ),
           ],
         ),
         const SizedBox(height: 18),

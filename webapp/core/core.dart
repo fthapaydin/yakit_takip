@@ -17,6 +17,7 @@ import 'package:yakit_takip/domain/services/fuel_analysis_engine.dart';
 import 'package:yakit_takip/domain/services/privacy_policy.dart';
 import 'package:yakit_takip/domain/services/release_notes.dart';
 import 'package:yakit_takip/domain/services/vehicle_insights.dart';
+import 'package:yakit_takip/domain/services/year_summary.dart';
 import 'package:yakit_takip/domain/services/verified_vehicle_passport_service.dart';
 
 import 'bridge.dart';
@@ -72,6 +73,8 @@ String _call(String name, String payload) => encodeResult(() {
     'catalog' => _catalog(),
     'view' => _view(p),
     'fleet' => _fleet(p),
+    'year' => _year(p),
+    'budgetWarning' => _budgetWarning(p),
     'password' => _password(p),
     'field' => _field(p),
     'fuelCheck' => _fuelCheck(p),
@@ -200,6 +203,11 @@ Object? _view(Json p) {
     entries: entries,
     expenses: expenses,
   );
+  final BudgetStatus? budget = VehicleInsights.budgetStatus(
+    budget: vehicle.monthlyBudget,
+    entries: entries,
+    expenses: expenses,
+  );
   final VerifiedPassportMetrics m =
       VerifiedVehiclePassportService.computeMetrics(
         vehicle: vehicle,
@@ -281,6 +289,15 @@ Object? _view(Json p) {
           'value': e.pricePerLiter,
         },
     ],
+    'budget': budget == null
+        ? null
+        : <String, Object?>{
+            'amount': budget.budget,
+            'ratio': budget.ratio,
+            'level': budget.level.name,
+            'headline': budget.headline,
+          },
+    'years': YearSummary.years(entries: entries, expenses: expenses),
     'pace': pace == null
         ? null
         : <String, Object?>{'current': pace.current, 'previous': pace.previous},
@@ -335,6 +352,34 @@ Object? _view(Json p) {
     },
   };
 }
+
+Object? _year(Json p) {
+  final YearSummary? y = YearSummary.build(
+    vehicle: vehicleOf(p['vehicle']),
+    entries: fuelEntries(p['entries']),
+    expenses: expenseList(p['expenses']),
+    year: _num(p['year'])!.toInt(),
+  );
+  return y == null
+      ? null
+      : <String, Object?>{
+          'year': y.year,
+          'vehicleName': y.vehicleName,
+          'distanceKm': y.distanceKm,
+          'totalCost': y.totalCost,
+          'lines': <List<String>>[
+            for (final (String label, String value) in y.lines)
+              <String>[label, value],
+          ],
+        };
+}
+
+/// Kayıttan sonra bütçe bir basamak ilerlediyse uyarı metni.
+Object? _budgetWarning(Json p) => VehicleInsights.budgetStatus(
+  budget: vehicleOf(p['vehicle']).monthlyBudget,
+  entries: fuelEntries(p['entries']),
+  expenses: expenseList(p['expenses']),
+)?.warningAfter(BudgetLevel.values.byName(p['before']! as String));
 
 /// Araç listesindeki kısa özet.
 Object? _fleet(Json p) => <Json>[

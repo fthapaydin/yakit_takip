@@ -6,6 +6,7 @@ import '../../core/formatters/tr_formatters.dart';
 import '../entities/expense_and_reminder.dart';
 import '../entities/fuel_entry.dart';
 import '../entities/vehicle.dart';
+import 'fuel_analysis_engine.dart';
 
 class MonthlyCostBucket {
   const MonthlyCostBucket({
@@ -180,11 +181,21 @@ class AnalyticsAndExportService {
   ) {
     final Map<String, List<AnalyzedFuelEntry>> grouped =
         <String, List<AnalyzedFuelEntry>>{};
+    // LPG ile benzinin birim fiyatı tek ortalamada karışmaz
+    final bool mixed =
+        analyzed
+            .map((AnalyzedFuelEntry a) => a.entry.fuelSubType)
+            .toSet()
+            .length >
+        1;
 
     for (final AnalyzedFuelEntry item in analyzed) {
       final String? raw = item.entry.stationName?.trim();
       if (raw == null || raw.isEmpty) continue;
-      grouped.putIfAbsent(raw, () => <AnalyzedFuelEntry>[]).add(item);
+      // Aynı istasyonun büyük/küçük harf farkı ayrı satır olmaz
+      final String key =
+          '${TrFormatters.searchKey(raw)}|${item.entry.fuelSubType ?? ''}';
+      grouped.putIfAbsent(key, () => <AnalyzedFuelEntry>[]).add(item);
     }
 
     final List<StationPerformanceSummary> result =
@@ -193,38 +204,35 @@ class AnalyticsAndExportService {
         in grouped.entries) {
       double liters = 0;
       double weightedPrice = 0;
-      double consSum = 0;
-      int consCount = 0;
 
       for (final AnalyzedFuelEntry a in kv.value) {
         liters += a.entry.liters;
         weightedPrice += a.entry.pricePerLiter * a.entry.liters;
-        if (!a.isBaseline && a.consumptionPer100Km != null) {
-          consSum += a.consumptionPer100Km!;
-          consCount++;
-        }
       }
 
+      final FuelEntry last = kv.value.last.entry;
       result.add(
         StationPerformanceSummary(
-          stationName: kv.key,
+          stationName: <String>[
+            last.stationName!.trim(),
+            if (mixed && last.fuelSubTypeLabel != null)
+              '(${last.fuelSubTypeLabel})',
+          ].join(' '),
           fillCount: kv.value.length,
           totalLiters: liters,
           averageUnitPrice: liters > 0 ? (weightedPrice / liters) : 0,
-          averageConsumptionPer100Km: consCount > 0
-              ? (consSum / consCount)
-              : null,
+          averageConsumptionPer100Km: FuelAnalysisEngine.measuredAverage(
+            kv.value,
+          )?.per100Km,
         ),
       );
     }
 
     result.sort((StationPerformanceSummary a, StationPerformanceSummary b) {
-      if (a.averageConsumptionPer100Km != null &&
-          b.averageConsumptionPer100Km != null) {
-        return a.averageConsumptionPer100Km!.compareTo(
-          b.averageConsumptionPer100Km!,
-        );
-      }
+      final double? ca = a.averageConsumptionPer100Km;
+      final double? cb = b.averageConsumptionPer100Km;
+      if (ca != null && cb != null) return ca.compareTo(cb);
+      if (ca != null || cb != null) return ca != null ? -1 : 1;
       return a.averageUnitPrice.compareTo(b.averageUnitPrice);
     });
     return result;
@@ -250,15 +258,12 @@ class AnalyticsAndExportService {
       int dist = 0;
       double liters = 0;
       double cost = 0;
-      double litersWithDistance = 0;
 
       for (final AnalyzedFuelEntry a in kv.value) {
         liters += a.entry.liters;
         cost += a.entry.totalCost;
-        if (!a.isBaseline && (a.distanceDeltaKm ?? 0) > 0) {
-          dist += a.distanceDeltaKm!;
-          litersWithDistance += a.entry.liters;
-        }
+        final int d = a.distanceDeltaKm ?? 0;
+        if (d > 0) dist += d;
       }
 
       out.add(
@@ -268,9 +273,9 @@ class AnalyticsAndExportService {
           totalDistanceKm: dist,
           totalLiters: liters,
           totalCost: cost,
-          averageConsumptionPer100Km: dist > 0
-              ? (litersWithDistance / dist) * 100.0
-              : null,
+          averageConsumptionPer100Km: FuelAnalysisEngine.measuredAverage(
+            kv.value,
+          )?.per100Km,
         ),
       );
     }

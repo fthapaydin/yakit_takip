@@ -1,6 +1,12 @@
 /// Türkçe metin -> İngilizce karşılığı. Yeni metin eklenince buraya da eklenir;
 /// `test/core/l10n_test.dart` eksikleri yakalar.
 const Map<String, String> kEnglish = <String, String>{
+  '{0} aşıldı': '{0} over',
+  'Aylık bütçe aşıldı: {0} fazla.': 'Monthly budget exceeded by {0}.',
+  'Aylık bütçenin %{0} kadarı harcandı, {1} kaldı.':
+      '{0}% of the monthly budget is spent, {1} left.',
+  'En pahalı ay': 'Most expensive month',
+  'En çok gidilen istasyon': 'Most visited station',
   'Deneme sürümü. Eklediğiniz kayıtlar bir süre sonra silinir, gerçek bilgi yazmayın.': 'Demo version. Records you add are deleted after a while, do not enter real details.',
   'Geçerli bir API adresi giriniz (ör. https://api.ornek.com/api/v1).':
       'Enter a valid API address (e.g. https://api.example.com/api/v1).',
