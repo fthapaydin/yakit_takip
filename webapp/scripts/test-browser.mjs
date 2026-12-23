@@ -2,7 +2,7 @@
 // Tarayıcı bulunamazsa CHROME=<yol>; ekran görüntüleri için SHOTS=<klasör>.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -13,7 +13,7 @@ import { SAMPLE, seedSample } from './sample-data.mjs';
 
 // İki bölüm ayrı sunucu ve ayrı tarayıcıyla yan yana çalışır: yeni hesap ve dolu hesap.
 if (!process.env.PART) {
-  const codes = await Promise.all(['yeni', 'dolu', ...(existsSync('pages') ? ['sayfa'] : [])].map((PART) => new Promise((done) => spawn(process.execPath, ['--no-warnings', process.argv[1]], { stdio: 'inherit', env: { ...process.env, PART } }).once('exit', done))));
+  const codes = await Promise.all(['yeni', 'dolu', ...(existsSync('pages') ? ['sayfa', 'eski'] : [])].map((PART) => new Promise((done) => spawn(process.execPath, ['--no-warnings', process.argv[1]], { stdio: 'inherit', env: { ...process.env, PART } }).once('exit', done))));
   process.exit(codes.some(Boolean) ? 1 : 0);
 }
 
@@ -32,8 +32,10 @@ const mails = [];
 const sendCode = process.env.PART === 'yeni' ? async (email, code, language) => { mails.push({ email, code, language }); } : undefined;
 const server = createApiServer({ db, jwtSecret: 't'.repeat(48), webRoot: join(web, 'dist'), sendCode });
 await new Promise((done) => server.listen(0, '127.0.0.1', done));
+/** PART=eski: sunucusuz sitenin 2020-2022 telefonundaki hâli; o tarayıcılarda olmayan işlevler silinir. */
 /** PART=sayfa: aynı ekranlar sunucusuz deneme sitesinde (pages/), GitHub Pages gibi bir alt klasörde. */
-const PAGES = process.env.PART === 'sayfa';
+const OLD = process.env.PART === 'eski';
+const PAGES = OLD || process.env.PART === 'sayfa';
 const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript', css: 'text/css', json: 'application/json', png: 'image/png', ttf: 'font/ttf', gz: 'application/octet-stream' };
 const files = PAGES && createServer((req, res) => {
   const name = decodeURIComponent(new URL(req.url, 'http://x').pathname).replace(/^\/yakit_takip\//, '');
@@ -73,6 +75,19 @@ function helpers() {
     },
     seen: (part) => document.body.textContent.includes(part),
   };
+}
+
+/** Eski tarayıcının bilmediği işlevler ve seçiciler (iOS 14-16, Chrome 87-113). */
+function becomeOld() {
+  for (const [from, names] of [
+    [Array.prototype, ['at', 'findLast', 'findLastIndex', 'toSorted', 'toReversed', 'toSpliced', 'with']], [String.prototype, ['at']], [Object.getPrototypeOf(Uint8Array.prototype), ['at', 'findLast', 'toSorted']],
+    [Map, ['groupBy']], [Object, ['groupBy', 'hasOwn']], [Promise, ['withResolvers', 'try']], [window, ['structuredClone']], [AbortSignal, ['timeout', 'any']], [Crypto.prototype, ['randomUUID']],
+    [HTMLElement.prototype, ['showPopover', 'hidePopover', 'togglePopover', 'popover']], [HTMLDialogElement.prototype, ['showModal', 'show', 'close']],
+  ]) for (const name of names) delete from[name];
+  for (const [proto, names] of [[Element.prototype, ['matches', 'closest', 'querySelector', 'querySelectorAll']], [Document.prototype, ['querySelector', 'querySelectorAll']]]) for (const name of names) {
+    const real = proto[name];
+    proto[name] = function (s) { if (/:(popover-open|modal|has\(|user-)/.test(s)) throw new DOMException(`'${s}' is not a valid selector.`, 'SyntaxError'); return real.call(this, s); };
+  }
 }
 
 async function openTab() {
@@ -123,6 +138,7 @@ async function openTab() {
     await tab.send('Emulation.setEmulatedMedia', { features: [] });
   };
   for (const domain of ['Page', 'Runtime', 'Log', 'Network']) await tab.send(`${domain}.enable`);
+  if (OLD) await tab.send('Page.addScriptToEvaluateOnNewDocument', { source: `(${becomeOld})()` });
   await tab.send('Page.addScriptToEvaluateOnNewDocument', { source: `(${helpers})()` });
   await tab.send('Emulation.setLocaleOverride', { locale: 'tr-TR' }).catch(() => {});
   tab.goto = async (url) => { await tab.send('Page.navigate', { url }); await tab.until(`document.querySelector('.landing, .shell')`, 'sayfa'); };
@@ -472,6 +488,18 @@ const filled = async () => {
   });
 
   await cleanConsole(a);
+  if (OLD) await step('açılamayan sayfa boş kalmaz, nedenini yazar; derleme eski yazımda', async () => {
+    const b = await openTab();
+    await b.send('Network.setBlockedURLs', { urls: ['*core.js'] });
+    await b.send('Page.navigate', { url: base });
+    await b.until(`document.querySelector('#boot.failed button')`, 'açıklama');
+    await b.sees('core.js');
+    await b.size(375, 812); await b.shot('eski-acilamadi');
+    await b.send('Network.setBlockedURLs', { urls: [] });
+    await b.goto(`${base}?b=1`); await b.shot('eski-karsilama');
+    await b.route('giris'); await b.until(`document.querySelector('dialog.plain')`); await b.sees('Deneme sürümü'); await b.shot('eski-giris');
+    for (const js of readdirSync(join(web, 'pages', 'assets')).filter((f) => f.endsWith('.js'))) assert.ok(!/\?\?=|\|\|=|&&=/.test(readFileSync(join(web, 'pages', 'assets', js), 'utf8')), js);
+  });
 };
 
 const stop = setTimeout(() => { console.log('✖ süre doldu'); chrome.kill(); process.exit(1); }, 150_000);

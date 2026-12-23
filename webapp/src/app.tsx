@@ -49,6 +49,8 @@ function Toast({ message }: { message: string | null }) {
   const [node, setNode] = useState<HTMLDivElement | null>(null);
   useEffect(() => {
     if (!node) return;
+    // 2023 öncesi tarayıcı `popover` bilmez, `:popover-open` seçicisi orada hata verir
+    if (!node.showPopover) { node.hidden = !message; return; }
     if (node.matches(':popover-open')) node.hidePopover();
     if (message) node.showPopover();
   }, [node, message]);

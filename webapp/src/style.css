@@ -41,7 +41,9 @@ small { display: block; font-weight: 400; font-size: 13px; color: var(--sub); }
 .positive { color: var(--positive) !important; } .warning { color: var(--warning) !important; } .danger { color: var(--danger) !important; }
 .quiet { padding: var(--inset); color: var(--sub); }
 .brand-mark { border-radius: 24%; }
-.splash { min-height: 100dvh; display: grid; place-items: center; background: var(--petrol); }
+/* Uygulama gelene kadar ve açılamazsa (public/boot.js) */
+#boot { min-height: 100vh; padding: 30vh 24px 40px; background: var(--petrol); color: var(--on-petrol); text-align: center; } #boot > * { display: block; max-width: 420px; margin: 0 auto 18px; } #boot b { font-size: 28px; } #boot small { color: var(--on-petrol-sub); overflow-wrap: anywhere; } #boot button { padding: 13px 22px; border: 0; border-radius: var(--radius); background: var(--signal); color: var(--on-signal); font: inherit; font-weight: 700; }
+.splash { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; background: var(--petrol); }
 
 .primary, .danger-fill, .outline, .on-petrol { min-height: 50px; padding: 0 22px; border-radius: var(--radius); font-weight: 600; text-align: center; }
 .primary { background: var(--signal); color: var(--on-signal); }
@@ -89,7 +91,7 @@ small { display: block; font-weight: 400; font-size: 13px; color: var(--sub); }
 @keyframes enter { from { opacity: 0; translate: 0 8px; } }
 
 /* Uygulama iskeleti */
-.shell { min-height: 100dvh; }
+.shell { min-height: 100vh; min-height: 100dvh; }
 .shell > nav { position: fixed; z-index: 2; inset: auto 0 0; display: flex; padding-bottom: env(safe-area-inset-bottom); background: var(--petrol); }
 .shell > nav .brand { display: none; }
 .shell > nav a { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 7px 2px 8px; border-top: 3px solid transparent; color: var(--on-petrol-sub); font-size: 12px; text-decoration: none; }
@@ -115,7 +117,7 @@ main > :not(.hero) { animation: enter .22s ease-out; }
 .hero .big { font-size: 34px; letter-spacing: -.03em; }
 .hero .primary { width: 100%; margin-top: 18px; }
 .skeleton { display: grid; gap: 14px; padding: 0 var(--gap); } .skeleton i { height: 128px; border-radius: var(--card-radius); background: var(--muted); animation: pulse 1s infinite alternate; } .skeleton i:first-child { height: 210px; margin: 0 calc(-1 * var(--gap)); border-radius: 0; background: var(--hero); }
-.loading { height: 40dvh; background: radial-gradient(circle, var(--border) 0 5px, transparent 6px) center / 24px 24px no-repeat; animation: pulse 1s infinite alternate; }
+.loading { height: 40vh; height: 40dvh; background: radial-gradient(circle, var(--border) 0 5px, transparent 6px) center / 24px 24px no-repeat; animation: pulse 1s infinite alternate; }
 @keyframes pulse { to { opacity: .35; } }
 .progress { height: 3px; background: var(--accent); animation: pulse .7s infinite alternate; }
 
@@ -127,7 +129,7 @@ main > :not(.hero) { animation: enter .22s ease-out; }
 .ledger { border: 1px solid var(--border); border-radius: var(--card-radius); background: var(--card); box-shadow: var(--lift); overflow: hidden; }
 .line { width: 100%; min-height: 60px; display: flex; align-items: center; gap: 13px; padding: 10px var(--inset); color: var(--ink); text-decoration: none; }
 .ledger > * + * { border-top: 1px solid var(--border); }
-button.line:hover, a.line:hover { background: color-mix(in srgb, var(--muted) 45%, transparent); }
+button.line:hover, a.line:hover { background: var(--muted); background: color-mix(in srgb, var(--muted) 45%, transparent); }
 button.line:focus-visible { outline-offset: -3px; }
 .line > .icon { color: var(--hint); }
 .line.dense { min-height: 0; padding-block: 6px; font-size: 14px; } .line.dense .grow { color: var(--sub); }
@@ -135,7 +137,7 @@ button.line:focus-visible { outline-offset: -3px; }
 .value.two b, .value.two small { display: block; } .value.two small { font-weight: 400; }
 .date-stub { flex: none; width: 42px; padding: 5px 0 6px; border-radius: 11px; background: var(--accent-bg); color: var(--accent); text-align: center; line-height: 1.15; } .date-stub b { font-size: 17px; } .date-stub small { font-size: 12px; color: inherit; }
 .flag { display: grid; } .flag .icon { stroke-width: 2.2; }
-.expand.open { background: color-mix(in srgb, var(--muted) 30%, var(--card)); }
+.expand.open { background: var(--muted); background: color-mix(in srgb, var(--muted) 30%, var(--card)); }
 .expand .grow > span:not(.split) { display: block; font-weight: 600; } .expand .line > .grow { font-weight: 600; } .expand .line.dense .grow { font-weight: 400; }
 .details { padding-bottom: 6px; } .details .notice { margin: 0 var(--inset) 8px; width: calc(100% - 2 * var(--inset)); }
 .details .photo { margin: 8px var(--inset); max-width: calc(100% - 2 * var(--inset)); }
@@ -157,7 +159,7 @@ code { display: block; margin: 12px 0 4px; font: 600 22px/1.4 Inter, sans-serif;
 .o1 { order: 1; } .o2 { order: 2; } .o3 { order: 3; } .o4 { order: 4; } .o5 { order: 5; } .o6 { order: 6; }
 .cars { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 12px; }
 .car-card { min-width: 0; display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: var(--card-radius); background: var(--card); box-shadow: var(--lift); overflow: hidden; } .car-card.on { border-color: var(--accent); outline: 1px solid var(--accent); }
-.car-pick { flex: 1; width: 100%; display: flex; flex-direction: column; justify-content: flex-start; padding: 15px var(--inset) 12px; } .car-pick:hover { background: color-mix(in srgb, var(--muted) 35%, transparent); } .car-pick > b { display: block; margin: 11px 0 3px; font-size: 17px; letter-spacing: -.02em; }
+.car-pick { flex: 1; width: 100%; display: flex; flex-direction: column; justify-content: flex-start; padding: 15px var(--inset) 12px; } .car-pick:hover { background: var(--muted); background: color-mix(in srgb, var(--muted) 35%, transparent); } .car-pick > b { display: block; margin: 11px 0 3px; font-size: 17px; letter-spacing: -.02em; }
 .car-facts { display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: 13.5px; color: var(--sub); } .chosen { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 600; color: var(--accent); }
 .car-do { display: flex; justify-content: flex-end; padding: 0 8px; border-top: 1px solid var(--border); }
 .car-card.add { min-height: 96px; display: flex; align-items: center; justify-content: center; gap: 8px; border-style: dashed; color: var(--accent); font-weight: 600; } .inset > .primary { width: 100%; }
@@ -189,16 +191,17 @@ code { display: block; margin: 12px 0 4px; font: 600 22px/1.4 Inter, sans-serif;
 .photo-box { position: relative; align-self: flex-start; } .photo-box .photo { max-height: 180px; } .photo-box button { position: absolute; top: 6px; right: 6px; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; background: rgb(6 46 55 / .85); color: #fff; }
 
 dialog[open] { animation: enter .2s ease-out; } dialog::backdrop { animation: fade .2s; } @keyframes fade { from { opacity: 0; } }
-dialog { width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0; background: var(--bg); color: var(--ink); }
+dialog { width: 100%; max-width: none; height: 100vh; height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0; background: var(--bg); color: var(--ink); }
+dialog.plain { display: block; position: fixed; inset: 0; z-index: 20; overflow: auto; }
 dialog::backdrop { background: rgb(4 24 29 / .6); }
 dialog > header { display: flex; align-items: center; gap: 6px; min-height: 58px; padding: 6px 14px 6px 8px; } dialog > header h1 { flex: 1; min-width: 0; font-size: 19px; }
-dialog form, dialog > .form-body { height: calc(100dvh - 58px); } dialog form { display: flex; flex-direction: column; }
+dialog form, dialog > .form-body { height: calc(100vh - 58px); height: calc(100dvh - 58px); } dialog form { display: flex; flex-direction: column; }
 .form-body { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; padding: 4px var(--inset) 20px; } .form-body > * { flex: none; } .form-body.flush { gap: 0; padding: 0; } .form-body.flush .section:first-child { margin-top: 6px; } .form-body.flush > .ledger { margin: 6px var(--gap) 18px; } .form-body.flush .section:last-child { margin-bottom: 18px; } .welcome { display: flex; align-items: center; gap: 14px; color: var(--sub); }
 .form-body h2 { margin-top: 14px; font-size: 16px; } .form-body > .line { padding-inline: 0; }
 dialog footer { padding: 12px var(--inset) calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--border); } dialog footer button { width: 100%; } dialog footer .notice { margin-bottom: 10px; padding-inline: 14px; border-radius: var(--radius); }
 .prose { line-height: 1.55; } .prose p + p { margin-top: 10px; }
 pre { padding: 14px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); font: 12.5px/1.5 ui-monospace, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
-.toast { inset: auto 16px calc(84px + env(safe-area-inset-bottom)); width: fit-content; max-width: min(520px, calc(100vw - 32px)); margin: 0 auto; padding: 13px 18px; border: 0; border-radius: var(--radius); background: var(--ink); color: var(--bg); font-size: 14.5px; }
+.toast { position: fixed; z-index: 30; inset: auto 16px calc(84px + env(safe-area-inset-bottom)); width: fit-content; max-width: min(520px, calc(100vw - 32px)); margin: 0 auto; padding: 13px 18px; border: 0; border-radius: var(--radius); background: var(--ink); color: var(--bg); font-size: 14.5px; }
 
 /* Grafikler */
 .chart { container-type: inline-size; padding: 16px var(--inset); } .headline b { font-size: 25px; font-weight: 600; letter-spacing: -.03em; } .chart svg { display: block; width: 100%; margin-top: 12px; overflow: visible; touch-action: pan-y; }
@@ -211,14 +214,14 @@ pre { padding: 14px; border: 1px solid var(--border); border-radius: var(--radiu
 .slider { color: var(--sub); font-size: 14px; } .slider input { display: block; width: 100%; height: 40px; accent-color: var(--accent); }
 
 @media (min-width: 700px) {
-  dialog { width: 480px; height: fit-content; max-height: min(860px, 92dvh); margin: auto; border-radius: 18px; overflow: hidden; box-shadow: 0 30px 80px -20px rgb(0 0 0 / .5); } dialog.wide { width: 600px; }
-  dialog form, dialog > .form-body { height: auto; max-height: calc(min(860px, 92dvh) - 58px); }
+  dialog { width: 480px; height: fit-content; max-height: min(860px, 92vh); max-height: min(860px, 92dvh); margin: auto; border-radius: 18px; overflow: hidden; box-shadow: 0 30px 80px -20px rgb(0 0 0 / .5); } dialog.wide { width: 600px; }
+  dialog form, dialog > .form-body { height: auto; max-height: calc(min(860px, 92vh) - 58px); max-height: calc(min(860px, 92dvh) - 58px); }
   .toast { bottom: 28px; }
 }
 @media (min-width: 900px) {
   :root { --inset: 20px; --gap: 28px; }
   .shell { display: grid; grid-template-columns: 236px minmax(0, 1fr); }
-  .shell > nav { position: sticky; inset: 0 auto auto 0; height: 100dvh; flex-direction: column; gap: 4px; padding: 0 12px 12px; } .shell > nav .brand { display: flex; align-items: center; gap: 12px; padding: 20px 8px 22px; color: var(--on-petrol); font-size: 21px; letter-spacing: -.03em; }
+  .shell > nav { position: sticky; inset: 0 auto auto 0; height: 100vh; height: 100dvh; flex-direction: column; gap: 4px; padding: 0 12px 12px; } .shell > nav .brand { display: flex; align-items: center; gap: 12px; padding: 20px 8px 22px; color: var(--on-petrol); font-size: 21px; letter-spacing: -.03em; }
   .shell > nav a { flex: none; flex-direction: row; gap: 13px; padding: 12px; border-top: 0; border-radius: 11px; font-size: 15px; } .shell > nav a:hover { background: rgb(241 246 246 / .06); color: var(--on-petrol); }
   .shell > nav a[aria-current] { background: rgb(241 246 246 / .11); } .shell > nav a[aria-current] .nav-icon { color: var(--signal); }
   .shell > nav .who { display: flex; margin-top: auto; padding: 10px; } .who .initials { flex: none; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 50%; background: var(--signal); color: var(--on-signal); font-size: 14px; font-weight: 700; } .who .cut { display: block; } .who b { color: var(--on-petrol); font-size: 14px; font-weight: 600; } .who small { color: var(--on-petrol-sub); font-size: 12.5px; }

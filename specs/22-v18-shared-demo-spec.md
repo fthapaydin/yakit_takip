@@ -28,9 +28,15 @@ npx vercel deploy --prebuilt --prod --yes --project kontak-demo
 
 ## 4. Sunucusuz yayın (GitHub Pages)
 
-Türkiye'de bazı internet sağlayıcıları `*.vercel.app` adreslerini açmıyor. Bu yüzden aynı deneme, sunucu istemeyen bir site olarak da üretilir (`npm run pages:build` → `webapp/pages/`) ve `gh-pages` dalından yayınlanır.
+Türkiye'de bazı internet sağlayıcılarının `*.vercel.app` adreslerini açmadığı bildiriliyor. Bu yüzden aynı deneme, sunucu istemeyen bir site olarak da üretilir (`npm run pages:build` → `webapp/pages/`) ve `gh-pages` dalından yayınlanır.
 
 1. Sunucunun yanıtlarını `webapp/src/local_api.ts` tarayıcıda verir. Bu dosya asıl siteye girmez.
 2. Kayıtlar yalnızca o sekmede durur (`sessionStorage`): kimse başkasının yazdığını görmez, sekme kapanınca silinir.
 3. Site alt klasörde de çalışır; adresler sayfaya göredir. Sayfa kuralları (CSP) sayfanın içindedir.
 4. `webapp/tests/local_api.test.ts` aynı işlemleri gerçek sunucuya ve yerel yanıtlara yapar, farkta kırılır. `PART=sayfa npm run test:browser` bütün ekranları bu sitede dolaşır.
+
+## 5. Eski telefonlar
+
+1. Site iOS 14, Chrome 87 ve sonrasına göre derlenir (`vite.config.ts`). O tarayıcılarda olmayan işlevleri `webapp/public/boot.js` tamamlar.
+2. Sayfa yine de açılamazsa boş kalmaz: neden, tarayıcı adı ve "Yeniden dene" düğmesi görünür. Hiçbir yere bilgi gönderilmez.
+3. `PART=eski npm run test:browser` bu işlevleri silip bütün ekranları dolaşır. Gerçek eski telefonun yerini tutmaz.

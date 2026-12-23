@@ -185,7 +185,10 @@ export const Switch = ({ label, value, onChange }: { label: string; value: boole
 export function Dialog({ title, onClose, children, wide, aside }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean; aside?: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
-  useEffect(() => { ref.current!.showModal(); }, []);
+  useEffect(() => {
+    const dialog = ref.current!;
+    if (dialog.showModal) dialog.showModal(); else { dialog.setAttribute('open', ''); dialog.classList.add('plain'); }
+  }, []);
   return (
     <dialog ref={ref} className={wide ? 'wide' : ''} aria-labelledby={id} onCancel={(e) => { if (e.target === ref.current) { e.preventDefault(); onClose(); } }}>
       <header><button type="button" className="icon-button" aria-label={tr('Geri')} onClick={onClose}><Icon name="back" /></button><h1 id={id}>{title}</h1>{aside}</header>
