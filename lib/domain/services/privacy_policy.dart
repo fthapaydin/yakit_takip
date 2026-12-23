@@ -1,7 +1,7 @@
 import '../../core/l10n/l10n.dart';
 
 /// Politikada herkese görünen iletişim adresi.
-const String kPrivacyContactEmail = 'fatalaosft.inc@gmail.com';
+const String kPrivacyContactEmail = 'fatalsoft.inc@gmail.com';
 
 /// Metnin yürürlük tarihi. Toplanan veri değişirse metinle birlikte değişir.
 final DateTime kPrivacyPolicyDate = DateTime(2026, 12, 23);

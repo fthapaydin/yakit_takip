@@ -12,7 +12,7 @@ Mağaza sürümünde sunucu yoktur: hesap ve kayıtlar yalnızca telefonda durur
 | Uygulama mı oyun mu | Uygulama |
 | Ücretsiz mi | Ücretsiz (sonradan ücretliye çevrilemez) |
 | Kategori | Otomobil ve Araçlar |
-| E-posta (herkese görünür) | `fatalaosft.inc@gmail.com` |
+| E-posta (herkese görünür) | `fatalsoft.inc@gmail.com` |
 
 ## Gizlilik politikası
 

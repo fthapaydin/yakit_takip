@@ -232,7 +232,7 @@ const main = async () => {
   });
 
   await step('alt bilgide iletişim adresi var, sayfa bağlantıları çalışır', async () => {
-    assert.equal(await a.run(`document.querySelector('.footer .mail').href`), 'mailto:fatalaosft.inc@gmail.com');
+    assert.equal(await a.run(`document.querySelector('.footer .mail').href`), 'mailto:fatalsoft.inc@gmail.com');
     assert.ok(await a.run(`[...document.querySelectorAll('.landing a[href^="#"]')].filter((l) => !l.getAttribute('href').startsWith('#/')).every((l) => document.querySelector(l.getAttribute('href')))`), 'kırık bağlantı');
     assert.deepEqual(await a.run(`Promise.all(['/gizlilik', '/privacy', '/robots.txt'].map((u) => fetch(u).then((r) => r.status)))`), [200, 200, 200]);
   });
