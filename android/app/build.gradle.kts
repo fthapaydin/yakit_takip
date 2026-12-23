@@ -14,7 +14,7 @@ val storeKey = Properties().apply {
 }
 
 android {
-    namespace = "com.yakittakip.yakit_takip"
+    namespace = "fatalsoft.yakittakip"
     // flutter_local_notifications 23 → androidx.core 1.19 en az API 37 ile derlenmeli.
     // Yalnızca derleme SDK'sı; targetSdk (çalışma davranışı) değişmez.
     compileSdk = maxOf(flutter.compileSdkVersion, 37)
@@ -29,7 +29,7 @@ android {
 
     defaultConfig {
         // Mağazadaki ilk yayından sonra değiştirilemez.
-        applicationId = "com.yakittakip.yakit_takip"
+        applicationId = "fatalsoft.yakittakip"
         minSdk = maxOf(flutter.minSdkVersion, 24)
         targetSdk = flutter.targetSdkVersion
         // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION

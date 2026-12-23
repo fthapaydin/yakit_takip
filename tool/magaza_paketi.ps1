@@ -31,9 +31,9 @@ if (-not (Test-Path $props)) {
         $password = Read-Plain 'Anahtarın şifresi'
     } else {
         Write-Host 'Mağaza anahtarı oluşturulacak. Şifreyi bir yere yazın.'
-        Write-Host 'En az 12 karakter, Türkçe harf ve boşluk olmadan.'
+        Write-Host 'En az 8 karakter, Türkçe harf ve boşluk olmadan.'
         $password = Read-Plain 'Yeni şifre'
-        if ($password -cnotmatch '^[\x21-\x7E]{12,}$') { throw 'Şifre en az 12 karakter olmalı, Türkçe harf veya boşluk içermemeli.' }
+        if ($password -cnotmatch '^[\x21-\x7E]{8,}$') { throw 'Şifre en az 8 karakter olmalı, Türkçe harf veya boşluk içermemeli.' }
         if ($password -cne (Read-Plain 'Şifre, bir daha')) { throw 'İki şifre aynı değil. Yeniden çalıştırın.' }
         New-Item -ItemType Directory -Force $AnahtarKlasoru | Out-Null
     }

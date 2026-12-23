@@ -24,7 +24,7 @@ Proje klasöründe:
 powershell -ExecutionPolicy Bypass -File tool\magaza_paketi.ps1
 ```
 
-İlk seferde bir şifre ister, anahtarı `magaza-anahtari` adlı klasöre (kullanıcı klasörünüzde) koyar ve paketi derler. Sonraki sürümlerde aynı komut yeterlidir.
+Anahtar 23.12.2026'da oluşturuldu: kullanıcı klasörünüzde `magaza-anahtari\magaza.jks`. Komut onu kullanır, yeniden şifre sormaz. Başka bir bilgisayarda önce bu klasörü aynı yere kopyalayın, komut şifreyi bir kez sorar.
 
 Anahtar dosyasını ve şifresini bilgisayarın dışında da saklayın. Kaybolursa yeni sürüm yüklemek için Google'dan anahtar sıfırlama istemek gerekir.
 
@@ -32,7 +32,7 @@ Anahtar dosyasını ve şifresini bilgisayarın dışında da saklayın. Kaybolu
 
 "Uygulama oluştur" deyin, sonra `formlar.md` dosyasındaki cevapları sırayla girin. Metinleri ve görselleri "Ana mağaza girişi" bölümüne koyun, İngilizceyi çeviri olarak ekleyin.
 
-**Paket adı (`com.yakittakip.yakit_takip`) bir daha değiştirilemez.** Uygulamanın görünen adı sonradan değişebilir.
+**Paket adı (`fatalsoft.yakittakip`) bir daha değiştirilemez.** Uygulamanın görünen adı sonradan değişebilir.
 
 ## 4. Önce kendi telefonunda dene
 

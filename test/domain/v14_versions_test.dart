@@ -88,7 +88,7 @@ void main() {
     expect(AppConfig.storeUrl(isIOS: true), isNull);
     expect(
       '${AppConfig.storeUrl(isIOS: false)}',
-      'https://play.google.com/store/apps/details?id=com.yakittakip.yakit_takip',
+      'https://play.google.com/store/apps/details?id=fatalsoft.yakittakip',
     );
   });
 }

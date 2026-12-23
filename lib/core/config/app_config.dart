@@ -40,7 +40,7 @@ class AppConfig {
             ? null
             : Uri.https('apps.apple.com', '/app/id$_appStoreId'))
       : Uri.https('play.google.com', '/store/apps/details', <String, String>{
-          'id': 'com.yakittakip.yakit_takip',
+          'id': 'fatalsoft.yakittakip',
         });
 
   /// Giriş ekranında "Sunucu" seçeneği. Mağaza sürümünde ancak sunucu adresi

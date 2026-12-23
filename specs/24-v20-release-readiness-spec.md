@@ -15,7 +15,7 @@
 | İş | Neden |
 |---|---|
 | Uygulamanın adı | Karar: Kontak (23.12.2026). Aynı adı kullanan başka araç uygulamaları var, marka tescili araştırılmadı. Görünen ad mağazada sonradan değişebilir |
-| Uygulama kimliği (`com.yakittakip.yakit_takip`) | Olduğu gibi kalıyor. İlk yüklemeden sonra değiştirilemez |
+| Uygulama kimliği (`fatalsoft.yakittakip`) | Karar (23.12.2026), iPhone sürümünde de aynı. İlk yüklemeden sonra değiştirilemez |
 | Mağaza anahtarı | §2 |
 | Sunucu ve alan adı (HTTPS) | Web uygulaması ve telefon ile web arasında ortak kayıt için gerekir. Yalnızca telefon sürümü sunucusuz yayınlanabilir |
 | `SMTP_*` ve `BACKUP_DIR` | Boşken e-posta doğrulanmaz, yedek aynı diskte durur (spec 23) |

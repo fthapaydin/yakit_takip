@@ -1,4 +1,4 @@
-package com.yakittakip.yakit_takip
+package fatalsoft.yakittakip
 
 import io.flutter.embedding.android.FlutterActivity
 

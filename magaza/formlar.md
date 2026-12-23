@@ -7,7 +7,7 @@ Mağaza sürümünde sunucu yoktur: hesap ve kayıtlar yalnızca telefonda durur
 | Soru | Cevap |
 |---|---|
 | Uygulama adı | `Kontak: Yakıt ve Araç Gideri` |
-| Paket adı | `com.yakittakip.yakit_takip` |
+| Paket adı | `fatalsoft.yakittakip` |
 | Varsayılan dil | Türkçe |
 | Uygulama mı oyun mu | Uygulama |
 | Ücretsiz mi | Ücretsiz (sonradan ücretliye çevrilemez) |
