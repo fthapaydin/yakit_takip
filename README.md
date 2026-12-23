@@ -55,6 +55,8 @@ Tüm teknik şartnameler [`specs/`](./specs) klasöründedir:
 
 Bütün korumalar ve sınırlar tek sayfada: [`docs/KORUMALAR.md`](./docs/KORUMALAR.md)
 
+Google Play'e yükleme: [`magaza/YAYIN.md`](./magaza/YAYIN.md)
+
 ## Çalıştırma ve Testler
 
 ### Mobil Uygulama (Android / iOS)

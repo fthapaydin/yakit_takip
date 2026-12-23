@@ -6,22 +6,9 @@
 2. Android sürümü, `android/key.properties` varsa mağaza anahtarıyla, yoksa deneme anahtarıyla imzalanır. Deneme anahtarlı sürüm mağazaya yüklenmez.
 3. iPhone açılış ekranı ilk andan itibaren petrol rengidir, beyaz ekran görünmez.
 
-## 2. Mağaza anahtarı
+## 2. Mağaza anahtarı ve paketi
 
-Anahtar bir kez oluşturulur ve iki ayrı yerde saklanır. Anahtar ve şifresi depoya konmaz.
-
-```powershell
-keytool -genkeypair -v -keystore android/magaza.jks -alias magaza -keyalg RSA -keysize 2048 -validity 10000
-```
-
-`android/key.properties`:
-
-```properties
-storeFile=magaza.jks
-storePassword=...
-keyAlias=magaza
-keyPassword=...
-```
+`tool/magaza_paketi.ps1` anahtarı bir kez oluşturur (şifreyi kullanıcı yazar), paketi derler ve deneme anahtarıyla imzalanmışsa durur. Anahtar proje klasörünün dışında durur, `android/key.properties` ve `*.aab` depoya girmez. Yükleme adımları, mağaza metinleri, görseller ve form cevapları: [`magaza/YAYIN.md`](../magaza/YAYIN.md).
 
 ## 3. Yayından önce kalanlar
 

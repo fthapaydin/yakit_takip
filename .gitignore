@@ -68,3 +68,6 @@ backend/uploads/*
 
 # Kotlin derleme oturum önbelleği
 **/android/.kotlin/
+
+# Mağaza paketi (tool/magaza_paketi.ps1 üretir)
+*.aab
