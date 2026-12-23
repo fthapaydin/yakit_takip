@@ -35,6 +35,11 @@ function load(src: string): Promise<void> {
   return pending;
 }
 
+/** Deneme sitesi başka bir sayfanın içinde açılınca (claude.ai) dosya indirilemez ve fiş okuyucu yoktur. */
+function refuseWhenEmbedded(): void {
+  if (import.meta.env.MODE === 'pages' && window.self !== window.top) throw new UserError(tr('Bu deneme adresinde çalışmaz.'));
+}
+
 const MAX_FILE = 25 * 1024 * 1024;
 const MAX_SAVED = 1024 * 1024;
 
@@ -64,6 +69,7 @@ export function isPhoto(bytes: Uint8Array): boolean {
  * gider; gizlenemezse `photo` null olur ve hiçbir şey gönderilmez.
  */
 export async function readPhoto(file: File, minimumKm: number | null): Promise<{ reading: PhotoReading; photo: Photo | null; capturedAt: string | null }> {
+  refuseWhenEmbedded();
   if (file.size > MAX_FILE) throw new UserError(tr('Fotoğraf çok büyük.'));
   const original = new Uint8Array(await file.arrayBuffer());
   if (!isPhoto(original)) throw new UserError(tr('Bu dosya fotoğraf değil. JPEG veya PNG seçin.'));
@@ -83,6 +89,7 @@ export async function readPhoto(file: File, minimumKm: number | null): Promise<{
 }
 
 export function download(fileName: string, content: BlobPart, type: string): void {
+  refuseWhenEmbedded();
   const url = URL.createObjectURL(new Blob([content], { type }));
   const a = document.createElement('a');
   a.href = url; a.download = fileName;

@@ -1,7 +1,7 @@
 // `npm run pages:build`: örnek hesaplı, sunucusuz deneme sitesi (pages/). Her statik barındırıcıda ve alt klasörde çalışır.
 import { randomBytes } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createApiServer } from '../../backend/src/app.ts';
@@ -42,4 +42,11 @@ const metas = [
 const page = join(out, 'index.html');
 writeFileSync(page, readFileSync(page, 'utf8').replace('<meta charset="UTF-8">', `<meta charset="UTF-8">\n  ${metas}`));
 writeFileSync(join(out, '.nojekyll'), '');
-console.log(`Hazır: ${out}`);
+
+// embed/: başka bir sayfanın içinde (claude.ai) açılan kopya. Orada kuralları (CSP) barındıran koyar, fiş okuyucu dosyaları kabul edilmez
+const embed = join(web, 'embed');
+rmSync(embed, { recursive: true, force: true });
+cpSync(out, embed, { recursive: true, filter: (from) => !/[\\/]ocr$|\.nojekyll$|robots\.txt$/.test(from) });
+writeFileSync(join(embed, 'index.html'), readFileSync(page, 'utf8').replace(`${metas.split('\n')[0]}\n`, '')
+  .replace('</title>', '</title>\n  <meta name="claude:search" content="Kontak, a Turkish vehicle fuel and expense log. A working demo with sample cars: sign in with the prefilled sample account, add fill-ups and expenses, see consumption, cost per km, reminders, budget and yearly summary. Fuel tracker, car logbook, yakıt takip.">'));
+console.log(`Hazır: ${out} ve ${embed}`);

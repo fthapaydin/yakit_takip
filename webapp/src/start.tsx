@@ -62,7 +62,7 @@ export function SignUp({ go }: Go) {
         <Field label={tr('Ad soyad')} autoComplete="name" value={name} maxLength={limit('personName')} onChange={setName} error={tried ? errors[0] : null} />
         <Field label={tr('E-posta')} type="email" autoComplete="username" value={email} maxLength={limit('email')} onChange={setEmail} error={tried ? errors[1] : null} />
         {pass.fields(tried)}
-        <a className="link start" href={`${import.meta.env.BASE_URL}${language === 'tr' ? 'gizlilik' : 'privacy'}`} target="_blank" rel="noopener">{tr('Gizlilik politikası')}</a>
+        <a className="link start" href={`${import.meta.env.BASE_URL}${language === 'tr' ? 'gizlilik' : 'privacy'}.html`} target="_blank" rel="noopener">{tr('Gizlilik politikası')}</a>
       </Form>
     </Dialog>
   );

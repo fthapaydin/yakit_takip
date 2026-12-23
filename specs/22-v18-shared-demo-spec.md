@@ -40,3 +40,7 @@ Türkiye'de bazı internet sağlayıcılarının `*.vercel.app` adreslerini açm
 1. Site iOS 14, Chrome 87 ve sonrasına göre derlenir (`vite.config.ts`). O tarayıcılarda olmayan işlevleri `webapp/public/boot.js` tamamlar.
 2. Sayfa yine de açılamazsa boş kalmaz: neden, tarayıcı adı ve "Yeniden dene" düğmesi görünür. Hiçbir yere bilgi gönderilmez.
 3. `PART=eski npm run test:browser` bu işlevleri silip bütün ekranları dolaşır. Gerçek eski telefonun yerini tutmaz.
+
+## 6. Başka sayfanın içindeki kopya
+
+`pages:build` ayrıca `webapp/embed/` üretir (claude.ai artifact). Orada dosya indirme ve fiş okuma yoktur, uygulama bunu söyler. Kopya elle yüklenir, `git push` ile güncellenmez.

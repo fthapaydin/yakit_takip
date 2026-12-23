@@ -58,7 +58,7 @@ export function Garage({ go }: { go: (to: string) => void }) {
           </Section>
           <Section order={5} title={tr('Uygulama')}>
             <Line icon="spark" label={tr('Yenilikler')} value={catalog.version} onClick={() => setOpen({ kind: 'news' })} />
-            <a className="line" href={`${import.meta.env.BASE_URL}${language === 'tr' ? 'gizlilik' : 'privacy'}`} target="_blank" rel="noopener"><IconTile name="shield" /><span className="grow">{tr('Gizlilik politikası')}</span><Icon name="right" size={18} /></a>
+            <a className="line" href={`${import.meta.env.BASE_URL}${language === 'tr' ? 'gizlilik' : 'privacy'}.html`} target="_blank" rel="noopener"><IconTile name="shield" /><span className="grow">{tr('Gizlilik politikası')}</span><Icon name="right" size={18} /></a>
           </Section>
         </>}
         right={<>

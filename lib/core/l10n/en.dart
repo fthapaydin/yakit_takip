@@ -8,6 +8,7 @@ const Map<String, String> kEnglish = <String, String>{
   'Doğrula': 'Verify',
   'E-postanızı doğrulayın': 'Verify your email',
   'Görsel al': 'Get image',
+  'Bu deneme adresinde çalışmaz.': 'Not available at this demo address.',
   'Görsel hazırlanamadı.': 'The image could not be created.',
   'Görsel indirildi.': 'Image downloaded.',
   'Kod': 'Code',
