@@ -24,15 +24,23 @@ https://fthapaydin.github.io/yakit_takip/gizlilik.html
 
 ## Oturum açma bilgileri
 
-Uygulamanın tamamı giriş ister. "Tüm işlevler kısıtlı" seçilir ve şu not eklenir:
+Uygulamanın tamamı giriş ister. "Oturum açma bilgisi ekle" formuna şunlar yazılır:
+
+| Alan | Değer |
+|---|---|
+| Ad | `Reviewer account (create on device)` |
+| Kullanıcı adı, e-posta | `review@example.com` |
+| Şifre | `Kontak#2026` |
+
+Bu hesap gerçek değildir, incelemeyi yapan kişi telefonda kendisi oluşturur. "Erişim için gereken diğer bilgiler" alanı (443 karakter):
 
 ```text
-No test account is needed. Accounts are created and stored only on the device; nothing is sent to a server.
-1. Skip the introduction and tap "Create account" ("Hesap oluştur").
-2. Enter any name and any e-mail address. No verification e-mail is sent.
-3. Choose any password with at least 8 characters, an upper-case letter, a lower-case letter, a digit and a symbol. Common words and your e-mail name are refused.
-4. Close the recovery key screen, then add a vehicle.
-All features are then available. The app follows the device language (Turkish or English).
+Accounts are stored only on the device, so create the account first with the details above. No e-mail or code is sent.
+1. Tap "Skip" (Geç), then "Create account" (Hesap oluştur).
+2. Full name: Google Reviewer. Enter the e-mail and password above, then repeat the password.
+3. Tap "Create account". The home screen opens.
+4. Tap "I wrote it down" (Not ettim) in the recovery key box and add a vehicle.
+All features are free and open after this.
 ```
 
 ## Kısa bildirimler
