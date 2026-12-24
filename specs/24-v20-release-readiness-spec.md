@@ -10,6 +10,8 @@
 
 `tool/magaza_paketi.ps1` anahtarı bir kez oluşturur (şifreyi kullanıcı yazar), paketi derler ve deneme anahtarıyla imzalanmışsa durur. Anahtar proje klasörünün dışında durur, `android/key.properties` ve `*.aab` depoya girmez. Yükleme adımları, mağaza metinleri, görseller ve form cevapları: [`magaza/YAYIN.md`](../magaza/YAYIN.md).
 
+Mağaza incelemesi için hazır demo hesap vardır (`lib/data/services/demo_account.dart`): bilgileriyle giriş yapılınca telefonda örnek kayıtlarla oluşur, sunucuya bağlanmaz. Giriş bilgileri `magaza/formlar.md` ile aynı olmalıdır, `test/data/v21_demo_account_test.dart` denetler.
+
 ## 3. Yayından önce kalanlar
 
 | İş | Neden |

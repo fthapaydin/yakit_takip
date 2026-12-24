@@ -12,7 +12,9 @@ import '../../domain/repositories/auth_repository.dart';
 import '../datasources/local/app_database.dart';
 import '../datasources/local/secure_session_vault.dart';
 import '../datasources/remote/remote_api_client.dart';
+import '../services/demo_account.dart';
 import '../services/photo_store.dart';
+import 'hybrid_fleet_repository.dart';
 
 class HybridAuthRepository implements AuthRepository {
   HybridAuthRepository({
@@ -293,6 +295,7 @@ class HybridAuthRepository implements AuthRepository {
     );
 
     if (rows.isEmpty) {
+      if (DemoAccount.matches(cleanEmail, password)) return _createDemo(db);
       throw AppException(tr('E-posta adresi veya şifre hatalı.'));
     }
 
@@ -311,6 +314,35 @@ class HybridAuthRepository implements AuthRepository {
     final AppUser user = AppUser.fromMap(row);
     await sessionVault.write(_keyActiveUserId, user.id);
     return user;
+  }
+
+  Future<AppUser> _createDemo(Database db) async {
+    final AuthRegistrationOutcome account = await register(
+      fullName: tr('Örnek hesap'),
+      email: DemoAccount.email,
+      password: DemoAccount.password,
+    );
+    try {
+      await DemoAccount.addRecords(
+        HybridFleetRepository(
+          database: database,
+          sessionVault: sessionVault,
+          config: config,
+          remoteClient: _remote,
+        ),
+        account.user.id,
+      );
+    } catch (_) {
+      // Yarım kalan hesap bırakılmaz; sonraki giriş baştan oluşturur
+      await db.delete(
+        'users',
+        where: 'id = ?',
+        whereArgs: <Object?>[account.user.id],
+      );
+      await sessionVault.delete(_keyActiveUserId);
+      rethrow;
+    }
+    return account.user;
   }
 
   @override

@@ -2,7 +2,7 @@ name: yakit_takip
 description: "Araçların yakıt, gider ve bakım defteri."
 publish_to: 'none'
 
-version: 1.2.0+3
+version: 1.2.0+4
 
 environment:
   sdk: ^3.14.0

@@ -28,19 +28,17 @@ Uygulamanın tamamı giriş ister. "Oturum açma bilgisi ekle" formuna şunlar y
 
 | Alan | Değer |
 |---|---|
-| Ad | `Reviewer account (create on device)` |
+| Ad | `Demo account` |
 | Kullanıcı adı, e-posta | `review@example.com` |
 | Şifre | `Kontak#2026` |
 
-Bu hesap gerçek değildir, incelemeyi yapan kişi telefonda kendisi oluşturur. "Erişim için gereken diğer bilgiler" alanı (443 karakter):
+Hesap uygulamanın içinde hazırdır (`lib/data/services/demo_account.dart`), 1.2.0 (4) ve sonraki paketlerde çalışır. "Erişim için gereken diğer bilgiler" alanı (288 karakter):
 
 ```text
-Accounts are stored only on the device, so create the account first with the details above. No e-mail or code is sent.
-1. Tap "Skip" (Geç), then "Create account" (Hesap oluştur).
-2. Full name: Google Reviewer. Enter the e-mail and password above, then repeat the password.
-3. Tap "Create account". The home screen opens.
-4. Tap "I wrote it down" (Not ettim) in the recovery key box and add a vehicle.
-All features are free and open after this.
+1. Tap "Skip" (Geç), then "Sign in" (Giriş yap).
+2. Enter the e-mail and password above and tap "Sign in".
+The demo account opens with sample vehicles, fill-ups, expenses and reminders. No code, e-mail or internet connection is needed.
+All features are free and available in this account.
 ```
 
 ## Kısa bildirimler

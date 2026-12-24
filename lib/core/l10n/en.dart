@@ -655,6 +655,9 @@ const Map<String, String> kEnglish = <String, String>{
   'Kart ve vergi numarası kaydedilmeden önce karartılır.':
       'Card and tax numbers are blacked out before saving.',
   'Merkez': 'City centre',
+  'Aile arabası': 'Family car',
+  'Kamyonet': 'Work van',
+  'Örnek hesap': 'Demo account',
   'Sahil yolu': 'Coast road',
   'Sayfa bölümleri': 'Page sections',
   'Sorular': 'Questions',
