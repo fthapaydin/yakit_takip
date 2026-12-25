@@ -212,6 +212,7 @@ class HybridFleetRepository implements FleetRepository {
     required String plate,
     required FuelType fuelType,
     required int initialKm,
+    VehicleKind kind = VehicleKind.car,
     double? tankCapacityLiters,
     double? monthlyBudget,
   }) async {
@@ -220,6 +221,7 @@ class HybridFleetRepository implements FleetRepository {
       <String, Object?>{
         'name': name,
         'plate': plate,
+        'vehicleType': kind.code,
         'fuelType': fuelType.code,
         'initialKm': initialKm,
         'tankCapacityLiters': tankCapacityLiters,
@@ -248,6 +250,7 @@ class HybridFleetRepository implements FleetRepository {
       'owner_id': ownerId,
       'name': cleanName,
       'plate': cleanPlate,
+      'vehicle_type': kind.code,
       'fuel_type': fuelType.code,
       'initial_km': initialKm,
       'tank_capacity_liters': tankCapacityLiters,
@@ -260,6 +263,7 @@ class HybridFleetRepository implements FleetRepository {
       ownerId: ownerId,
       name: cleanName,
       plate: cleanPlate,
+      kind: kind,
       fuelType: fuelType,
       initialKm: initialKm,
       tankCapacityLiters: tankCapacityLiters,
@@ -276,6 +280,7 @@ class HybridFleetRepository implements FleetRepository {
     required String plate,
     required FuelType fuelType,
     required int initialKm,
+    VehicleKind? kind,
     double? tankCapacityLiters,
     double? monthlyBudget,
   }) async {
@@ -284,6 +289,7 @@ class HybridFleetRepository implements FleetRepository {
       <String, Object?>{
         'name': name,
         'plate': plate,
+        'vehicleType': ?kind?.code,
         'fuelType': fuelType.code,
         'initialKm': initialKm,
         'tankCapacityLiters': tankCapacityLiters,
@@ -320,6 +326,7 @@ class HybridFleetRepository implements FleetRepository {
       <String, Object?>{
         'name': cleanName,
         'plate': cleanPlate,
+        'vehicle_type': ?kind?.code,
         'fuel_type': fuelType.code,
         'initial_km': initialKm,
         'tank_capacity_liters': tankCapacityLiters,

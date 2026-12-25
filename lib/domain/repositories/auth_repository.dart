@@ -3,11 +3,16 @@ import '../entities/app_user.dart';
 abstract class AuthRepository {
   Future<AppUser?> restoreSession();
 
-  /// Sunucu e-posta doğruluyorsa [EmailCodeRequired] fırlatır.
+  /// Telefondaki hesapsız kullanıcıyı açar, yoksa oluşturur.
+  Future<AppUser> startAsGuest();
+
+  /// Sunucu e-posta doğruluyorsa [EmailCodeRequired] fırlatır. [guestId]
+  /// verilirse yeni hesap açılmaz, hesapsız kullanıcıya e-posta ve şifre eklenir.
   Future<AuthRegistrationOutcome> register({
     required String fullName,
     required String email,
     required String password,
+    String? guestId,
   });
 
   Future<AuthRegistrationOutcome> verifyEmail({
@@ -34,6 +39,7 @@ abstract class AuthRepository {
   });
 
   /// Hesabı, araçları, kayıtları ve fotoğrafları geri dönüşsüz siler.
+  /// Hesapsız kullanıcının şifresi yoktur, [password] okunmaz.
   Future<void> deleteAccount({
     required String userId,
     required String password,

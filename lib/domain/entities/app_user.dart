@@ -20,6 +20,9 @@ class AppUser {
   final String email;
   final DateTime createdAt;
 
+  /// Hesap oluşturmadan kullanan kişi (spec 25 §1).
+  bool get isGuest => email.isEmpty;
+
   factory AppUser.fromMap(Map<String, Object?> map) {
     return AppUser(
       id: map['id']! as String,

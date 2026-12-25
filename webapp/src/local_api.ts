@@ -121,7 +121,7 @@ export function createLocalApi(sample: Sample, storage: Pick<Storage, 'getItem' 
     }
     if (row.vehicle_id !== undefined) need(of('vehicles', row.vehicle_id), 'Araç bulunamadı.');
     if (table === 'fuel') chronology(row.vehicle_id, row, null);
-    const added: Row = { ...(table === 'reminders' && { is_completed: 0 }), ...row, id: crypto.randomUUID(), owner_id: sample.user.id, created_at: new Date(clock()).toISOString() };
+    const added: Row = { ...(table === 'reminders' && { is_completed: 0 }), ...(table === 'vehicles' && { vehicle_type: 'car' }), ...row, id: crypto.randomUUID(), owner_id: sample.user.id, created_at: new Date(clock()).toISOString() };
     t[table].push(added);
     keep();
     return table === 'vehicles' ? { vehicle: added } : { id: added.id };

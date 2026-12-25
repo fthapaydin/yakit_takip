@@ -34,17 +34,17 @@
 |---|---|---|
 | Her düğmede reklam | Akaryakıt & Benzin Fiyat Takip | Reklam yok |
 | Kaydı düzeltememe, silememe | Fulldepo, Yakıt ve Bakım Takip | Var |
-| Telefon değişince kayıtların kaybolması | Oto Yakıt Hesaplama | Yalnızca elle alınan yedek dosyası |
+| Telefon değişince kayıtların kaybolması | Oto Yakıt Hesaplama | Otomatik yedek ve yedek dosyası (1.3.0) |
 | Kilometre yazmadan dolum girememe | Fuelio | Yok |
 | Dolumu gidere çevirememe | Drivvo | Yok |
 
-## Uygulamada kapatılacak eksikler
+## Uygulamada kapatılan eksikler (1.3.0)
 
-1. **Hesapsız başlama.** Kayıtlar telefonda dururken ad, e-posta ve iki kez şifre istiyoruz.
-2. **Otomatik yedek.** Telefon kaybolursa elle yedek alınmadıysa kayıtlar gider.
-3. **Puan isteme.** Google'ın kendi puan penceresi, kullanıcı birkaç dolum girdikten sonra bir kez açılmalı.
-4. **Paylaşma.** Uygulamayı bir arkadaşa gönderme düğmesi yok.
-5. **Motosiklet.** Trafikteki araçların %22'si motosiklet, uygulamada adı geçmiyor.
+1. **Hesapsız başlama.** Ad, e-posta ve şifre istenmez, sonradan hesap eklenebilir.
+2. **Otomatik yedek.** Kayıtlar telefonun kendi Google yedeğine girer, uygulama yeniden kurulunca geri önerilir.
+3. **Puan isteme.** Google'ın puan penceresi, en az 7 gün ve 5 dolumdan sonra bir kez istenir.
+4. **Paylaşma.** Garaj sayfasında "Arkadaşına gönder" ve "Uygulamayı puanla" var.
+5. **Araç türü.** Otomobil, motosiklet, ticari.
 
 ## Sıra
 
@@ -54,13 +54,12 @@
 - Tanıdığınız 20-30 sürücüye gönderin. Kullananlardan dürüst yorum isteyin; karşılığında bir şey vermeyin, puan sayısı söylemeyin.
 
 **Ocak**
-- Eksik 1, 3 ve 4 ile yeni sürüm.
+- 1.3.0 sürümünü yayınlayın.
 - MTV ilk taksiti ocak sonunda bitiyor: paylaşımlarda MTV, muayene ve sigorta hatırlatıcısını öne çıkarın.
 - Forum ve gruplarda haftada bir iki paylaşım, her yerde farklı metinle. Önce grubun tanıtım kuralına bakın.
 
 **Şubat ve sonrası**
 - Gelen yorumların hepsine yanıt verin, en çok istenen iki şeyi yapın.
-- Eksik 2 ve 5.
 - İlk yorumlar gelip puan oturmadan reklam vermeyin.
 
 ## Kime gidelim
@@ -69,6 +68,7 @@
 |---|---|---|
 | LPG'li araç sahipleri | 18,3 milyon otomobilin %28,9'u, yaklaşık 5,3 milyon araç | Benzin ve LPG tüketimi ayrı hesaplanır |
 | Birkaç aracı olan küçük işletme | Drivvo ücretsiz sürümde 2 araçla sınırlı | 200 araca kadar ücretsiz, PDF rapor |
+| Motosiklet kullananlar | Trafikteki araçların %22'si | Motosiklet türü, küçük depo |
 | Model kulüpleri, forumlar | Tüketim zaten konuşuluyor | Dolum dolum gerçek tüketim |
 
 ## Hazır metinler
@@ -92,7 +92,7 @@ Merhaba, uygulamanın geliştiricisiyim. Aracımın gerçekte ne yaktığını v
 - Yakıt fişinin fotoğrafından litre, fiyat ve tutarı okuyor.
 - Tüketimi iki dolu depo arasında hesaplıyor.
 - Muayene, sigorta, MTV ve bakım tarihlerini hatırlatıyor.
-- Kayıtlar telefonda kalıyor, reklam yok, birden fazla araç eklenebiliyor.
+- Hesap açmak gerekmiyor, reklam yok, birden fazla araç eklenebiliyor.
 
 Şu an yalnızca Android'de. Eksik bulduğunuz yerleri yazarsanız sonraki sürümde ele alacağım.
 https://play.google.com/store/apps/details?id=fatalsoft.yakittakip

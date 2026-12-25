@@ -895,12 +895,16 @@ class KontakEmptyState extends StatelessWidget {
     this.actionLabel,
     this.onAction,
     this.icon,
+    this.secondLabel,
+    this.onSecond,
   });
 
   final String title;
   final String? subtitle;
   final String? actionLabel;
   final VoidCallback? onAction;
+  final String? secondLabel;
+  final VoidCallback? onSecond;
   final IconData? icon;
 
   @override
@@ -939,6 +943,16 @@ class KontakEmptyState extends StatelessWidget {
           if (actionLabel != null && onAction != null) ...<Widget>[
             const SizedBox(height: 22),
             PageAction(label: actionLabel!, onPressed: onAction),
+          ],
+          if (secondLabel != null) ...<Widget>[
+            const SizedBox(height: 6),
+            TextButton(
+              style: TextButton.styleFrom(
+                minimumSize: const Size.fromHeight(48),
+              ),
+              onPressed: onSecond,
+              child: Text(secondLabel!),
+            ),
           ],
         ],
       ),
@@ -1082,10 +1096,14 @@ class SwitchRow extends StatelessWidget {
     required this.label,
     required this.value,
     required this.onChanged,
+    this.note,
+    this.icon,
     this.inset = kPageInset,
   });
 
   final String label;
+  final String? note;
+  final IconData? icon;
   final bool value;
   final ValueChanged<bool> onChanged;
   final double inset;
@@ -1096,10 +1114,21 @@ class SwitchRow extends StatelessWidget {
     dense: true,
     value: value,
     onChanged: onChanged,
+    horizontalTitleGap: 12,
+    secondary: icon == null ? null : IconTile(icon!),
     title: Text(
       label,
       style: TextStyle(fontSize: 14.5, color: KontakTokens.of(context).ink),
     ),
+    subtitle: note == null
+        ? null
+        : Text(
+            note!,
+            style: TextStyle(
+              fontSize: 13,
+              color: KontakTokens.of(context).subInk,
+            ),
+          ),
   );
 }
 

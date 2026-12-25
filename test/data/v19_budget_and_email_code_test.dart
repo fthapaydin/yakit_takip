@@ -78,6 +78,7 @@ void main() {
     );
     final Database raw = await db.database;
     await raw.execute('ALTER TABLE vehicles DROP COLUMN monthly_budget');
+    await raw.execute('ALTER TABLE vehicles DROP COLUMN vehicle_type');
     await raw.execute('PRAGMA user_version = 4');
     await db.close();
 

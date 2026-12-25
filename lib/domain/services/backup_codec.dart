@@ -105,7 +105,8 @@ class BackupFile {
 
   static String reminderKey(ServiceReminder r) => '${r.type.code}|${r.title}';
 
-  String encode() {
+  /// [owner] yalnızca otomatik yedekte yazılır (spec 25 §2).
+  String encode({String? owner}) {
     // Sahip, araç ve fotoğraf yolu geri yüklemede kullanılmaz
     const Set<String> skipped = <String>{
       'ownerId',
@@ -123,6 +124,7 @@ class BackupFile {
     };
     return jsonEncode(<String, Object?>{
       'schemaVersion': schemaVersion,
+      'owner': ?owner,
       'exportedAt': DateTime.now().toIso8601String(),
       'drivers': <Object?>[for (final Driver d in drivers) slim(d.toJson())],
       'vehicles': <Object?>[
@@ -142,6 +144,13 @@ class BackupFile {
           },
       ],
     });
+  }
+
+  /// Yedekte araç yok mu?
+  static bool isEmpty(String json) {
+    final Object? root = jsonDecode(json);
+    final Object? list = root is Map<String, Object?> ? root['vehicles'] : null;
+    return list is! List || list.isEmpty;
   }
 
   static BackupFile parse(String raw) {

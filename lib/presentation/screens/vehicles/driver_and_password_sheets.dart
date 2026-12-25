@@ -227,8 +227,12 @@ class _DeleteAccountSheetState extends ConsumerState<_DeleteAccountSheet> {
     super.dispose();
   }
 
+  /// Hesapsız kullanıcının şifresi yoktur.
+  bool get _guest => ref.read(authControllerProvider).user?.isGuest ?? false;
+
   Future<void> _delete() async {
-    if (_password.text.isEmpty) {
+    final bool guest = _guest;
+    if (!guest && _password.text.isEmpty) {
       setState(() => _error = tr('Şifre girin.'));
       return;
     }
@@ -241,7 +245,13 @@ class _DeleteAccountSheetState extends ConsumerState<_DeleteAccountSheet> {
         .read(authControllerProvider.notifier)
         .deleteAccount(_password.text);
     if (error == null) {
-      messenger.showSnackBar(SnackBar(content: Text(tr('Hesabınız silindi.'))));
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            guest ? tr('Kayıtlarınız silindi.') : tr('Hesabınız silindi.'),
+          ),
+        ),
+      );
     } else if (mounted) {
       setState(() {
         _busy = false;
@@ -252,9 +262,9 @@ class _DeleteAccountSheetState extends ConsumerState<_DeleteAccountSheet> {
 
   @override
   Widget build(BuildContext context) => SheetBody(
-    title: tr('Hesap silinsin mi?'),
+    title: _guest ? tr('Kayıtlar silinsin mi?') : tr('Hesap silinsin mi?'),
     error: _error,
-    submitLabel: tr('Hesabı sil'),
+    submitLabel: _guest ? tr('Kayıtlarımı sil') : tr('Hesabı sil'),
     destructive: true,
     busy: _busy,
     onSubmit: _delete,
@@ -265,13 +275,14 @@ class _DeleteAccountSheetState extends ConsumerState<_DeleteAccountSheet> {
           'Geri alınamaz.',
         ),
       ),
-      TextField(
-        controller: _password,
-        inputFormatters: limitTo(InputLimits.password),
-        obscureText: true,
-        onSubmitted: (_) => _delete(),
-        decoration: InputDecoration(labelText: tr('Şifre')),
-      ),
+      if (!_guest)
+        TextField(
+          controller: _password,
+          inputFormatters: limitTo(InputLimits.password),
+          obscureText: true,
+          onSubmitted: (_) => _delete(),
+          decoration: InputDecoration(labelText: tr('Şifre')),
+        ),
     ],
   );
 }

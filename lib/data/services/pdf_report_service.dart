@@ -78,10 +78,12 @@ class PdfReportService {
                     ),
                   ),
                   pw.Text(
-                    tr('{0} • Dönem: {1}', <Object?>[
-                      data.ownerName,
-                      periodText,
-                    ]),
+                    data.ownerName.isEmpty
+                        ? tr('Dönem: {0}', <Object?>[periodText])
+                        : tr('{0} • Dönem: {1}', <Object?>[
+                            data.ownerName,
+                            periodText,
+                          ]),
                     style: const pw.TextStyle(fontSize: 9.5, color: _sub),
                   ),
                 ],

@@ -25,6 +25,25 @@ enum FuelType {
   }
 }
 
+enum VehicleKind {
+  car('car', 'Otomobil'),
+  motorcycle('motorcycle', 'Motosiklet'),
+  commercial('commercial', 'Ticari');
+
+  const VehicleKind(this.code, this._label);
+
+  final String code;
+  final String _label;
+  String get label => tr(_label);
+
+  static VehicleKind fromCode(String? raw) {
+    for (final VehicleKind kind in VehicleKind.values) {
+      if (kind.code == raw) return kind;
+    }
+    return VehicleKind.car;
+  }
+}
+
 class Vehicle {
   const Vehicle({
     required this.id,
@@ -34,6 +53,7 @@ class Vehicle {
     required this.fuelType,
     required this.initialKm,
     required this.createdAt,
+    this.kind = VehicleKind.car,
     this.tankCapacityLiters,
     this.monthlyBudget,
   });
@@ -42,6 +62,7 @@ class Vehicle {
   final String ownerId;
   final String name;
   final String plate;
+  final VehicleKind kind;
   final FuelType fuelType;
   final int initialKm;
   final double? tankCapacityLiters;
@@ -59,6 +80,9 @@ class Vehicle {
       ownerId: (map['owner_id'] ?? map['ownerId'])! as String,
       name: map['name']! as String,
       plate: map['plate']! as String,
+      kind: VehicleKind.fromCode(
+        (map['vehicle_type'] ?? map['vehicleType']) as String?,
+      ),
       fuelType: FuelType.fromCode(
         (map['fuel_type'] ?? map['fuelType']) as String?,
       ),
@@ -76,6 +100,7 @@ class Vehicle {
     'ownerId': ownerId,
     'name': name,
     'plate': plate,
+    'vehicleType': kind.code,
     'fuelType': fuelType.code,
     'initialKm': initialKm,
     'tankCapacityLiters': tankCapacityLiters,

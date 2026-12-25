@@ -7,6 +7,7 @@ import '../../data/datasources/local/app_database.dart';
 import '../../data/datasources/local/secure_session_vault.dart';
 import '../../data/datasources/remote/remote_api_client.dart';
 import '../../data/repositories/hybrid_auth_repository.dart';
+import '../../data/services/auto_backup_store.dart';
 import '../../data/services/reminder_notification_service.dart';
 import '../../domain/entities/app_user.dart';
 import '../../domain/repositories/auth_repository.dart';
@@ -136,6 +137,12 @@ class AuthController extends Notifier<AuthState> {
     }
   }
 
+  Future<bool> startAsGuest() => _step(() async {
+    final AppUser user = await ref.read(authRepositoryProvider).startAsGuest();
+    state = AuthState(user: user, isInitializing: false);
+  });
+
+  /// Hesapsız kullanıcı açıksa onu hesaba çevirir, kayıtları yerinde kalır.
   Future<String?> register({
     required String fullName,
     required String email,
@@ -145,7 +152,12 @@ class AuthController extends Notifier<AuthState> {
     try {
       final AuthRegistrationOutcome outcome = await ref
           .read(authRepositoryProvider)
-          .register(fullName: fullName, email: email, password: password);
+          .register(
+            fullName: fullName,
+            email: email,
+            password: password,
+            guestId: (state.user?.isGuest ?? false) ? state.user!.id : null,
+          );
       state = AuthState(
         user: outcome.user,
         isInitializing: false,
@@ -273,6 +285,11 @@ class AuthController extends Notifier<AuthState> {
       return tr('Hesap silinemedi. Tekrar deneyin.');
     }
     await ref.read(reminderNotificationServiceProvider).cancelAll();
+    try {
+      await ref.read(autoBackupStoreProvider).removeAll(user);
+    } catch (_) {
+      // Yedek klasörü yoksa silinecek bir şey de yoktur
+    }
     state = const AuthState(isInitializing: false);
     return null;
   }

@@ -6,6 +6,7 @@ import '../../core/l10n/l10n.dart';
 import '../../core/formatters/tr_formatters.dart';
 import '../../core/theme/app_theme.dart';
 import '../../domain/entities/expense_and_reminder.dart';
+import '../../domain/entities/vehicle.dart';
 import '../../domain/services/vehicle_insights.dart';
 import 'kontak_widgets.dart';
 
@@ -24,6 +25,12 @@ IconData expenseIcon(ExpenseCategory? c) => switch (c) {
   ExpenseCategory.toll => Icons.add_road,
   ExpenseCategory.washParking => Icons.local_parking,
   ExpenseCategory.other => Icons.more_horiz,
+};
+
+IconData vehicleIcon(VehicleKind kind) => switch (kind) {
+  VehicleKind.car => Icons.directions_car_outlined,
+  VehicleKind.motorcycle => Icons.two_wheeler,
+  VehicleKind.commercial => Icons.local_shipping_outlined,
 };
 
 IconData reminderIcon(ReminderType type) => switch (type) {

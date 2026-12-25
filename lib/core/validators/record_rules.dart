@@ -1,4 +1,5 @@
 import '../../domain/entities/app_user.dart';
+import '../../domain/entities/vehicle.dart';
 import '../l10n/l10n.dart';
 import 'input_limits.dart';
 
@@ -51,6 +52,11 @@ abstract final class RecordRules {
           _fail('Araç adı (2-60) ve plaka (4-16 karakter) zorunludur.');
         }
         r.out['plate'] = plate;
+        final Object? type = r.out['vehicleType'];
+        if (type != null &&
+            !VehicleKind.values.any((VehicleKind k) => k.code == type)) {
+          _fail('Geçersiz araç türü.');
+        }
         r.number(
           'initialKm',
           0,
@@ -60,9 +66,9 @@ abstract final class RecordRules {
         );
         r.number(
           'tankCapacityLiters',
-          5,
+          2,
           1500,
-          'Depo kapasitesi 5 ile 1.500 L arasında olmalıdır.',
+          'Depo kapasitesi 2 ile 1.500 L arasında olmalıdır.',
           optional: true,
         );
         r.number(

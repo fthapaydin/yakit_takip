@@ -1,6 +1,6 @@
 # Play Console form cevapları
 
-Mağaza sürümünde sunucu yoktur: hesap ve kayıtlar yalnızca telefonda durur. Aşağıdaki cevaplar buna göredir. Sunuculu sürüm çıkarsa yeniden doldurulur.
+Mağaza sürümünde sunucu yoktur: hesap ve kayıtlar telefonda durur. Android'in kendi yedeği açıksa kayıtların bir kopyası kullanıcının Google hesabına girer, biz göremeyiz. Aşağıdaki cevaplar buna göredir. Sunuculu sürüm çıkarsa yeniden doldurulur.
 
 ## Uygulama oluşturma
 
@@ -24,7 +24,7 @@ https://fthapaydin.github.io/yakit_takip/gizlilik.html
 
 ## Oturum açma bilgileri
 
-Uygulamanın tamamı giriş ister. "Oturum açma bilgisi ekle" formuna şunlar yazılır:
+1.3.0'dan beri uygulama hesapsız da açılır ("Hesapsız başla"), hazır kayıtları görmek için demo hesap gerekir. "Oturum açma bilgisi ekle" formuna şunlar yazılır:
 
 | Alan | Değer |
 |---|---|
@@ -77,6 +77,8 @@ Yalnızca şu üç tür işaretlenir. Üçünde de: **toplanıyor**, paylaşılm
 | Cihaz kimlikleri veya diğer kimlikler | Cihaz kimlikleri veya diğer kimlikler |
 
 Bu eşleme, Google'ın yayımladığı listeye göre bizim yorumumuzdur; Google türleri tek tek eşlemiyor.
+
+**Otomatik yedek (1.3.0):** Kayıtların kopyası kullanıcının kendi Google hesabındaki telefon yedeğine girer, bize gelmez ve biz okuyamayız. Google'ın form sayfası telefon yedeğinden söz etmiyor; en yakın örneği, kullanıcının kendi Drive'ına yüklediği ve uygulamanın erişmediği verinin bildirilmeyebileceğidir. Bu yüzden ek tür işaretlenmez. Bu da bizim yorumumuzdur, gizlilik politikasında açıkça yazar.
 
 **Hesap sorusu:** Google, çevrimdışı oluşturulup kullanılan hesapları "uygulama hesabı" saymıyor, bu yüzden hesap silme sayfası istenmez. İnceleme yine de isterse uygulamada Garaj → "Hesabı sil" var; o durumda ayrı bir web sayfası da gerekir.
 

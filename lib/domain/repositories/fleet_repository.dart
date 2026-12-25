@@ -18,10 +18,12 @@ abstract class FleetRepository {
     required String plate,
     required FuelType fuelType,
     required int initialKm,
+    VehicleKind kind = VehicleKind.car,
     double? tankCapacityLiters,
     double? monthlyBudget,
   });
 
+  /// [kind] verilmezse kayıtlı tür korunur.
   Future<void> updateVehicle({
     required String ownerId,
     required String vehicleId,
@@ -29,6 +31,7 @@ abstract class FleetRepository {
     required String plate,
     required FuelType fuelType,
     required int initialKm,
+    VehicleKind? kind,
     double? tankCapacityLiters,
     double? monthlyBudget,
   });

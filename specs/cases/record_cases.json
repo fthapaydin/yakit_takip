@@ -22,7 +22,7 @@
   {"kind": "vehicle", "name": "km s\u0131n\u0131r \u00fcst\u00fc", "ok": false, "value": {"name": "Renault Clio", "plate": "34ABC123", "fuelType": "diesel", "initialKm": 10000000, "tankCapacityLiters": 50}},
   {"kind": "vehicle", "name": "depo 1500", "ok": true, "value": {"name": "Renault Clio", "plate": "34ABC123", "fuelType": "diesel", "initialKm": 41000, "tankCapacityLiters": 1500}},
   {"kind": "vehicle", "name": "depo 1501", "ok": false, "value": {"name": "Renault Clio", "plate": "34ABC123", "fuelType": "diesel", "initialKm": 41000, "tankCapacityLiters": 1501}},
-  {"kind": "vehicle", "name": "depo 4", "ok": false, "value": {"name": "Renault Clio", "plate": "34ABC123", "fuelType": "diesel", "initialKm": 41000, "tankCapacityLiters": 4}},
+  {"kind": "vehicle", "name": "depo 1", "ok": false, "value": {"name": "Renault Clio", "plate": "34ABC123", "fuelType": "diesel", "initialKm": 41000, "tankCapacityLiters": 1}},
   {"kind": "vehicle", "name": "depo bo\u015f", "ok": true, "value": {"name": "Renault Clio", "plate": "34ABC123", "fuelType": "diesel", "initialKm": 41000, "tankCapacityLiters": null}},
   {"kind": "vehicle", "name": "addaki yaz\u0131 y\u00f6n\u00fc karakteri silinir", "ok": true, "value": {"name": "Clio \u202egnp.exe", "plate": "34ABC123", "fuelType": "diesel", "initialKm": 41000, "tankCapacityLiters": 50}, "clean": {"name": "Clio gnp.exe"}},
   {"kind": "vehicle", "name": "addaki sat\u0131r sonu bo\u015fluk olur", "ok": true, "value": {"name": " Clio\r\n2020 ", "plate": "34ABC123", "fuelType": "diesel", "initialKm": 41000, "tankCapacityLiters": 50}, "clean": {"name": "Clio 2020"}},
@@ -80,5 +80,11 @@
   {"kind": "vehicle", "name": "b\u00fct\u00e7e 5000", "ok": true, "value": {"name": "Renault Clio", "plate": "34ABC123", "fuelType": "diesel", "initialKm": 41000, "tankCapacityLiters": 50, "monthlyBudget": 5000}},
   {"kind": "vehicle", "name": "b\u00fct\u00e7e 0", "ok": false, "value": {"name": "Renault Clio", "plate": "34ABC123", "fuelType": "diesel", "initialKm": 41000, "tankCapacityLiters": 50, "monthlyBudget": 0}},
   {"kind": "vehicle", "name": "b\u00fct\u00e7e s\u0131n\u0131r \u00fcst\u00fc", "ok": false, "value": {"name": "Renault Clio", "plate": "34ABC123", "fuelType": "diesel", "initialKm": 41000, "tankCapacityLiters": 50, "monthlyBudget": 10000001}},
-  {"kind": "vehicle", "name": "b\u00fct\u00e7e metin", "ok": false, "value": {"name": "Renault Clio", "plate": "34ABC123", "fuelType": "diesel", "initialKm": 41000, "tankCapacityLiters": 50, "monthlyBudget": "5000"}}
+  {"kind": "vehicle", "name": "b\u00fct\u00e7e metin", "ok": false, "value": {"name": "Renault Clio", "plate": "34ABC123", "fuelType": "diesel", "initialKm": 41000, "tankCapacityLiters": 50, "monthlyBudget": "5000"}},
+  {"kind": "vehicle", "name": "depo 2", "ok": true, "value": {"name": "Honda Activa", "plate": "34MOT34", "fuelType": "gasoline", "initialKm": 0, "tankCapacityLiters": 2, "vehicleType": "car"}},
+  {"kind": "vehicle", "name": "motosiklet, 3,7 L depo", "ok": true, "value": {"name": "Honda Activa", "plate": "34MOT34", "fuelType": "gasoline", "initialKm": 0, "tankCapacityLiters": 3.7, "vehicleType": "motorcycle"}},
+  {"kind": "vehicle", "name": "ticari", "ok": true, "value": {"name": "Honda Activa", "plate": "34MOT34", "fuelType": "gasoline", "initialKm": 0, "tankCapacityLiters": 80, "vehicleType": "commercial"}},
+  {"kind": "vehicle", "name": "tur bos", "ok": true, "value": {"name": "Honda Activa", "plate": "34MOT34", "fuelType": "gasoline", "initialKm": 0, "tankCapacityLiters": 50, "vehicleType": null}},
+  {"kind": "vehicle", "name": "tur bilinmiyor", "ok": false, "value": {"name": "Honda Activa", "plate": "34MOT34", "fuelType": "gasoline", "initialKm": 0, "tankCapacityLiters": 50, "vehicleType": "plane"}},
+  {"kind": "vehicle", "name": "tur nesne", "ok": false, "value": {"name": "Honda Activa", "plate": "34MOT34", "fuelType": "gasoline", "initialKm": 0, "tankCapacityLiters": 50, "vehicleType": {"a": 1}}}
 ]

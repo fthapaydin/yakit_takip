@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../../core/l10n/l10n.dart';
 import '../../../core/config/app_config.dart';
@@ -11,13 +12,16 @@ import '../../../domain/entities/fleet_overview.dart';
 import '../../../domain/entities/vehicle.dart';
 import '../../../domain/services/release_notes.dart';
 import '../../providers/auth_provider.dart';
+import '../../providers/auto_backup_provider.dart';
 import '../../providers/backup_provider.dart';
 import '../../providers/fleet_provider.dart';
 import '../../providers/release_provider.dart';
+import '../../widgets/cards.dart';
 import '../../widgets/guarded_actions.dart';
 import '../../widgets/kontak_widgets.dart';
 import '../../widgets/wide_layout.dart';
 import '../../widgets/language_tabs.dart';
+import '../auth/sign_up_screen.dart';
 import '../start/intro_screen.dart';
 import '../start/privacy_screen.dart';
 import '../start/update_screen.dart';
@@ -38,6 +42,7 @@ class FleetManagementView extends ConsumerWidget {
     final AppConfig cfg = ref.watch(appConfigProvider);
     final ThemeMode themeMode = ref.watch(themeModeProvider);
     final AppUpdate? update = ref.watch(appUpdateProvider).value;
+    final AutoBackupState? autoBackup = ref.watch(autoBackupProvider).value;
     final KontakTokens t = KontakTokens.of(context);
     final Vehicle? selected = fleet.selectedVehicle;
     final int? tireKm = fleet.gloveboxProfile?.drivenKmOnCurrentTires(
@@ -166,19 +171,32 @@ class FleetManagementView extends ConsumerWidget {
           Section(
             title: tr('Hesap'),
             children: <Widget>[
-              LedgerRow(
-                icon: Icons.person_outline,
-                label: user.fullName,
-                note: user.email,
-              ),
+              if (user.isGuest)
+                LedgerRow(
+                  icon: Icons.person_add_alt,
+                  label: tr('Hesap oluştur'),
+                  note: tr('Şu an hesapsızsınız, kayıtlarınız korunur'),
+                  onTap: () => openPage<void>(
+                    context,
+                    const SignUpScreen(),
+                    dialogSize: kSmallDialog,
+                  ),
+                )
+              else
+                LedgerRow(
+                  icon: Icons.person_outline,
+                  label: user.fullName,
+                  note: user.email,
+                ),
               LedgerRow(
                 icon: Icons.storage_outlined,
                 label: tr('Kayıtlar'),
                 note: cfg.mode == DataBackendMode.localSecure
                     ? switch (ref.watch(lastBackupProvider)) {
-                        AsyncData<DateTime?>(value: null) => tr(
-                          'Yedek alınmadı',
-                        ),
+                        AsyncData<DateTime?>(value: null) =>
+                          (autoBackup?.enabled ?? false)
+                              ? null
+                              : tr('Yedek alınmadı'),
                         AsyncData<DateTime?>(:final DateTime value) => tr(
                           'Son yedek: {0}',
                           <Object?>[
@@ -192,23 +210,37 @@ class FleetManagementView extends ConsumerWidget {
                     ? tr('Bu cihazda')
                     : (Uri.tryParse(cfg.apiBaseUrl)?.host ?? cfg.apiBaseUrl),
               ),
-              LedgerRow(
-                icon: Icons.key_outlined,
-                label: tr('Şifre değiştir'),
-                onTap: () async {
-                  final ScaffoldMessengerState m = ScaffoldMessenger.of(
+              if (autoBackup != null && autoBackup.available)
+                SwitchRow(
+                  icon: Icons.cloud_upload_outlined,
+                  label: tr('Otomatik yedek'),
+                  note: tr(
+                    'Telefonunuzun Google yedeğine eklenir, fotoğraflar hariç',
+                  ),
+                  value: autoBackup.enabled,
+                  onChanged: (bool on) => runGuarded(
                     context,
-                  );
-                  if (await showChangePasswordSheet(
-                    context,
-                    email: user.email,
-                  )) {
-                    m.showSnackBar(
-                      SnackBar(content: Text(tr('Şifre değiştirildi.'))),
+                    () => ref.read(autoBackupProvider.notifier).setEnabled(on),
+                  ),
+                ),
+              if (!user.isGuest)
+                LedgerRow(
+                  icon: Icons.key_outlined,
+                  label: tr('Şifre değiştir'),
+                  onTap: () async {
+                    final ScaffoldMessengerState m = ScaffoldMessenger.of(
+                      context,
                     );
-                  }
-                },
-              ),
+                    if (await showChangePasswordSheet(
+                      context,
+                      email: user.email,
+                    )) {
+                      m.showSnackBar(
+                        SnackBar(content: Text(tr('Şifre değiştirildi.'))),
+                      );
+                    }
+                  },
+                ),
               InkWell(
                 onTap: () async {
                   final bool ok = await confirmDestructive(
@@ -218,10 +250,10 @@ class FleetManagementView extends ConsumerWidget {
                     confirmLabel: tr('Çıkış yap'),
                   );
                   if (!ok || !context.mounted) return;
-                  await runGuarded(
-                    context,
-                    () => ref.read(authControllerProvider.notifier).signOut(),
-                  );
+                  await runGuarded(context, () async {
+                    await ref.read(autoBackupProvider.notifier).run();
+                    await ref.read(authControllerProvider.notifier).signOut();
+                  });
                 },
                 child: LedgerRow(icon: Icons.logout, label: tr('Çıkış yap')),
               ),
@@ -230,7 +262,9 @@ class FleetManagementView extends ConsumerWidget {
                 child: LedgerRow(
                   icon: Icons.delete_outline,
                   iconLevel: NoticeLevel.danger,
-                  label: tr('Hesabı sil'),
+                  label: user.isGuest
+                      ? tr('Kayıtlarımı sil')
+                      : tr('Hesabı sil'),
                   labelColor: t.danger,
                 ),
               ),
@@ -252,6 +286,41 @@ class FleetManagementView extends ConsumerWidget {
               value: '$kAppVersion',
               onTap: () => open(WhatsNewScreen(releases: appReleases)),
             ),
+            if (storeUrl != null) ...<Widget>[
+              LedgerRow(
+                icon: Icons.star_outline,
+                label: tr('Uygulamayı puanla'),
+                onTap: () async {
+                  final ScaffoldMessengerState m = ScaffoldMessenger.of(
+                    context,
+                  );
+                  if (await openStore()) return;
+                  m.showSnackBar(
+                    SnackBar(content: Text(tr('Mağaza açılamadı.'))),
+                  );
+                },
+              ),
+              LedgerRow(
+                icon: Icons.ios_share,
+                label: tr('Arkadaşına gönder'),
+                onTap: () => runGuarded(context, () async {
+                  final RenderBox? box =
+                      context.findRenderObject() as RenderBox?;
+                  await SharePlus.instance.share(
+                    ShareParams(
+                      text: tr(
+                        'Aracımın yakıt ve masraflarını Kontak ile takip '
+                        'ediyorum: {0}',
+                        <Object?>[storeUrl],
+                      ),
+                      sharePositionOrigin: box == null
+                          ? null
+                          : box.localToGlobal(Offset.zero) & box.size,
+                    ),
+                  );
+                }),
+              ),
+            ],
             LedgerRow(
               icon: Icons.shield_outlined,
               label: tr('Gizlilik politikası'),
@@ -339,16 +408,29 @@ class _VehicleCard extends ConsumerWidget {
                       ],
                     ),
                     const SizedBox(height: 10),
-                    Text(
-                      v.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: -0.3,
-                        color: t.ink,
-                      ),
+                    Row(
+                      children: <Widget>[
+                        Icon(
+                          vehicleIcon(v.kind),
+                          size: 20,
+                          color: t.subInk,
+                          semanticLabel: v.kind.label,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            v.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: -0.3,
+                              color: t.ink,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 4),
                     Wrap(

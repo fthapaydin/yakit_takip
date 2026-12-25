@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/config/app_config.dart';
 import '../../../core/formatters/tr_formatters.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/theme/app_theme.dart';
@@ -52,17 +53,54 @@ class WelcomeScreen extends ConsumerWidget {
       ),
       SizedBox(height: wide ? 32 : 26),
     ];
-    final Widget signUp = FilledButton(
-      onPressed: () => open(const SignUpScreen()),
-      child: Text(tr('Hesap oluştur')),
+    final bool busy = ref.watch(
+      authControllerProvider.select((AuthState s) => s.isSubmitting),
     );
-    final Widget signIn = TextButton(
+    // Kayıtlar sunucudaysa hesap gerekir
+    final bool local = ref.watch(
+      appConfigProvider.select(
+        (AppConfig c) => c.mode == DataBackendMode.localSecure,
+      ),
+    );
+    Widget link(String label, Widget page) => TextButton(
       style: TextButton.styleFrom(
         foregroundColor: AppColors.onPetrol,
         minimumSize: const Size.fromHeight(48),
       ),
-      onPressed: () => open(const SignInScreen()),
-      child: Text(tr('Giriş yap')),
+      onPressed: busy ? null : () => open(page),
+      child: Text(label, textAlign: TextAlign.center),
+    );
+    final Widget start = local
+        ? FilledButton(
+            onPressed: busy
+                ? null
+                : () async {
+                    final ScaffoldMessengerState messenger =
+                        ScaffoldMessenger.of(context);
+                    final AuthController auth = ref.read(
+                      authControllerProvider.notifier,
+                    );
+                    if (await auth.startAsGuest()) return;
+                    messenger.showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          tr('İşlem tamamlanamadı, tekrar deneyin.'),
+                        ),
+                      ),
+                    );
+                  },
+            child: Text(tr('Hesapsız başla')),
+          )
+        : FilledButton(
+            onPressed: () => open(const SignUpScreen()),
+            child: Text(tr('Hesap oluştur')),
+          );
+    final Widget links = Row(
+      children: <Widget>[
+        if (local)
+          Expanded(child: link(tr('Hesap oluştur'), const SignUpScreen())),
+        Expanded(child: link(tr('Giriş yap'), const SignInScreen())),
+      ],
     );
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
@@ -89,9 +127,9 @@ class WelcomeScreen extends ConsumerWidget {
                                     ...pitch,
                                     Row(
                                       children: <Widget>[
-                                        SizedBox(width: 200, child: signUp),
+                                        SizedBox(width: 200, child: start),
                                         const SizedBox(width: 12),
-                                        SizedBox(width: 120, child: signIn),
+                                        Expanded(child: links),
                                       ],
                                     ),
                                   ],
@@ -119,16 +157,34 @@ class WelcomeScreen extends ConsumerWidget {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: <Widget>[
                         const _TopRow(),
-                        const Expanded(
-                          child: Padding(
-                            padding: EdgeInsets.symmetric(vertical: 24),
-                            child: Center(child: _ReceiptToOdometer()),
+                        // Kısa ekranda çizim küçülür, düğmeler görünür kalır
+                        if (MediaQuery.sizeOf(context).height < 720)
+                          const Expanded(
+                            child: Padding(
+                              padding: EdgeInsets.symmetric(vertical: 14),
+                              child: SizedBox(
+                                height: 210,
+                                child: FittedBox(
+                                  child: SizedBox(
+                                    width: 340,
+                                    height: 340,
+                                    child: Center(child: _ReceiptToOdometer()),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          )
+                        else
+                          const Expanded(
+                            child: Padding(
+                              padding: EdgeInsets.symmetric(vertical: 24),
+                              child: Center(child: _ReceiptToOdometer()),
+                            ),
                           ),
-                        ),
                         ...pitch,
-                        signUp,
+                        start,
                         const SizedBox(height: 6),
-                        signIn,
+                        links,
                       ],
                     ),
                   ),

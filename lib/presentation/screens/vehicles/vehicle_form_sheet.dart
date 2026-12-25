@@ -41,7 +41,11 @@ class _VehicleFormSheetState extends ConsumerState<_VehicleFormSheet> {
   late final TextEditingController _initialKmCtrl;
   late final TextEditingController _capacityCtrl;
   late final TextEditingController _budgetCtrl;
+  late VehicleKind _kind;
   late FuelType _fuelType;
+
+  /// Kullanıcı yakıtı kendisi seçtiyse araç türü onu değiştirmez.
+  bool _fuelPicked = false;
   bool _saving = false;
   String? _error;
 
@@ -66,6 +70,7 @@ class _VehicleFormSheetState extends ConsumerState<_VehicleFormSheet> {
           ? ''
           : TrFormatters.decimal(v!.monthlyBudget!),
     );
+    _kind = v?.kind ?? VehicleKind.car;
     _fuelType = v?.fuelType ?? FuelType.diesel;
   }
 
@@ -100,6 +105,7 @@ class _VehicleFormSheetState extends ConsumerState<_VehicleFormSheet> {
           vehicleId: existing.id,
           name: _nameCtrl.text,
           plate: _plateCtrl.text,
+          kind: _kind,
           fuelType: _fuelType,
           initialKm: initialKm,
           tankCapacityLiters: capacity,
@@ -112,6 +118,7 @@ class _VehicleFormSheetState extends ConsumerState<_VehicleFormSheet> {
       final Vehicle created = await fleet.addVehicle(
         name: _nameCtrl.text,
         plate: _plateCtrl.text,
+        kind: _kind,
         fuelType: _fuelType,
         initialKm: initialKm,
         tankCapacityLiters: capacity,
@@ -141,6 +148,20 @@ class _VehicleFormSheetState extends ConsumerState<_VehicleFormSheet> {
         busy: _saving,
         onSubmit: _save,
         children: <Widget>[
+          KontakTrackTabs<VehicleKind>(
+            selected: _kind,
+            onChanged: (VehicleKind next) => setState(() {
+              _kind = next;
+              if (_isEdit || _fuelPicked) return;
+              _fuelType = next == VehicleKind.motorcycle
+                  ? FuelType.gasoline
+                  : FuelType.diesel;
+            }),
+            options: <KontakTabOption<VehicleKind>>[
+              for (final VehicleKind k in VehicleKind.values)
+                KontakTabOption<VehicleKind>(value: k, label: k.label),
+            ],
+          ),
           TextFormField(
             controller: _plateCtrl,
             textInputAction: TextInputAction.next,
@@ -171,7 +192,10 @@ class _VehicleFormSheetState extends ConsumerState<_VehicleFormSheet> {
           ),
           KontakModeChips<FuelType>(
             selected: _fuelType,
-            onChanged: (FuelType next) => setState(() => _fuelType = next),
+            onChanged: (FuelType next) => setState(() {
+              _fuelType = next;
+              _fuelPicked = true;
+            }),
             options: <KontakTabOption<FuelType>>[
               for (final FuelType f in FuelType.values)
                 KontakTabOption<FuelType>(value: f, label: f.label),

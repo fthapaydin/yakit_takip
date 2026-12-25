@@ -176,10 +176,44 @@ class HybridAuthRepository implements AuthRepository {
   );
 
   @override
+  Future<AppUser> startAsGuest() async {
+    if (config.mode == DataBackendMode.remoteApi) {
+      throw AppException(tr('Kayıtlar sunucudaysa hesap gerekir.'));
+    }
+    final Database db = await database.database;
+    final List<Map<String, Object?>> rows = await db.query(
+      'users',
+      where: "email = ''",
+      limit: 1,
+    );
+    final Map<String, Object?> row;
+    if (rows.isEmpty) {
+      row = <String, Object?>{
+        'id': _uuid.v4(),
+        'full_name': '',
+        'email': '',
+        // Boş özet hiçbir şifreyle eşleşmez
+        'password_hash': '',
+        'recovery_hash': '',
+        'failed_attempts': 0,
+        'locked_until': null,
+        'created_at': DateTime.now().toIso8601String(),
+      };
+      await db.insert('users', row);
+    } else {
+      row = rows.first;
+    }
+    final AppUser user = AppUser.fromMap(row);
+    await sessionVault.write(_keyActiveUserId, user.id);
+    return user;
+  }
+
+  @override
   Future<AuthRegistrationOutcome> register({
     required String fullName,
     required String email,
     required String password,
+    String? guestId,
   }) async {
     final String cleanName = fullName.trim();
     final String cleanEmail = email.trim().toLowerCase();
@@ -230,7 +264,7 @@ class HybridAuthRepository implements AuthRepository {
       );
     }
 
-    final String id = _uuid.v4();
+    final String id = guestId ?? _uuid.v4();
     final String recoveryKey = PasswordHasher.generateRecoveryKey();
     final String passwordHash = PasswordHasher.hashSecret(
       password,
@@ -242,28 +276,42 @@ class HybridAuthRepository implements AuthRepository {
       salt: PasswordHasher.generateSalt(),
       iterations: pbkdf2Iterations,
     );
-    final DateTime now = DateTime.now();
-
-    await db.insert('users', <String, Object?>{
-      'id': id,
+    final Map<String, Object?> account = <String, Object?>{
       'full_name': cleanName,
       'email': cleanEmail,
       'password_hash': passwordHash,
       'recovery_hash': recoveryHash,
       'failed_attempts': 0,
       'locked_until': null,
-      'created_at': now.toIso8601String(),
-    });
+    };
+    if (guestId == null) {
+      await db.insert('users', <String, Object?>{
+        'id': id,
+        ...account,
+        'created_at': DateTime.now().toIso8601String(),
+      });
+    } else {
+      final int changed = await db.update(
+        'users',
+        account,
+        where: "id = ? AND email = ''",
+        whereArgs: <Object?>[id],
+      );
+      if (changed == 0) throw AppException(tr('Kullanıcı hesabı bulunamadı.'));
+    }
 
     await sessionVault.write(_keyActiveUserId, id);
 
-    final AppUser user = AppUser(
-      id: id,
-      fullName: cleanName,
-      email: cleanEmail,
-      createdAt: now,
+    final List<Map<String, Object?>> saved = await db.query(
+      'users',
+      where: 'id = ?',
+      whereArgs: <Object?>[id],
+      limit: 1,
     );
-    return AuthRegistrationOutcome(user: user, recoveryKey: recoveryKey);
+    return AuthRegistrationOutcome(
+      user: AppUser.fromMap(saved.single),
+      recoveryKey: recoveryKey,
+    );
   }
 
   @override
@@ -539,10 +587,11 @@ class HybridAuthRepository implements AuthRepository {
     );
     if (rows.isEmpty) throw AppException(tr('Kullanıcı hesabı bulunamadı.'));
     _assertUnlocked(rows.first);
-    if (!PasswordHasher.verifySecret(
-      password,
-      rows.first['password_hash']! as String,
-    )) {
+    if (rows.first['email'] != '' &&
+        !PasswordHasher.verifySecret(
+          password,
+          rows.first['password_hash']! as String,
+        )) {
       await _countFailure(db, rows.first);
       throw AppException(tr('Şifre doğrulanamadı.'));
     }

@@ -117,6 +117,21 @@ test('aylık bütçe saklanır, bütçeyi bilmeyen istemci onu silmez', () => wi
   for (const monthlyBudget of [0, -5, 10_000_001, '5000']) assert.equal((await call('PUT', `/vehicles/${vehicle.id}`, { ...car, monthlyBudget }, token)).status, 400);
 }, false));
 
+test('araç türü saklanır, türü bilmeyen istemci onu değiştirmez', () => withServer(async (call) => {
+  const { token } = (await call('POST', '/auth/register', user('e@ornek.com'))).body;
+  const bike = { name: 'Activa', plate: '34 MOT 34', fuelType: 'gasoline', initialKm: 0, tankCapacityLiters: 3.7 };
+  const kind = async () => (await call('GET', '/vehicles', undefined, token)).body.vehicles.at(-1).vehicle_type;
+  assert.equal((await call('POST', '/vehicles', bike, token)).body.vehicle.vehicleType, 'car');
+  assert.equal(await kind(), 'car');
+  const { vehicle } = (await call('POST', '/vehicles', { ...bike, vehicleType: 'motorcycle' }, token)).body;
+  assert.equal(await kind(), 'motorcycle');
+  await call('PUT', `/vehicles/${vehicle.id}`, bike, token);
+  assert.equal(await kind(), 'motorcycle');
+  await call('PUT', `/vehicles/${vehicle.id}`, { ...bike, vehicleType: 'commercial' }, token);
+  assert.equal(await kind(), 'commercial');
+  assert.equal((await call('PUT', `/vehicles/${vehicle.id}`, { ...bike, vehicleType: 'uçak' }, token)).status, 400);
+}, false));
+
 test('SMTP: ileti doğru kurulur, hata ve eksik ayar saklanmaz', async () => {
   const lines: string[] = [];
   let reject = false;

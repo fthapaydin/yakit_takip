@@ -2,11 +2,29 @@ import '../../core/l10n/l10n.dart';
 import '../entities/app_release.dart';
 
 /// Yüklü sürüm. `pubspec.yaml` ile aynı olmalıdır; test denetler.
-const AppVersion kAppVersion = AppVersion(1, 2, 0);
+const AppVersion kAppVersion = AppVersion(1, 3, 0);
 
 /// Sürüm notları, en yeni en üstte. Yeni sürümde buraya kayıt eklenir,
 /// [kAppVersion] ve `pubspec.yaml` artırılır (spec 18).
 List<AppRelease> get appReleases => <AppRelease>[
+  AppRelease(
+    version: const AppVersion(1, 3, 0),
+    date: DateTime(2026, 12, 25),
+    changes: <(String, String)>[
+      (
+        tr('Hesapsız başla'),
+        tr('Telefonda ad, e-posta ve şifre yazmadan kayda başlanır.'),
+      ),
+      (
+        tr('Otomatik yedek'),
+        tr('Android’de kayıtlar telefonun kendi Google yedeğine eklenir.'),
+      ),
+      (
+        tr('Motosiklet ve ticari araç'),
+        tr('Araç türü seçilir, küçük depolar da yazılabilir.'),
+      ),
+    ],
+  ),
   AppRelease(
     version: const AppVersion(1, 2, 0),
     date: DateTime(2026, 12, 23),

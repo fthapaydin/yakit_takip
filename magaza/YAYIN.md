@@ -9,7 +9,7 @@
 | `gorsel/simge_512.png` | Mağaza simgesi |
 | `gorsel/tr` | Kapak, 7 telefon ve 4 tablet görüntüsü |
 | `formlar.md` | Play Console sorularının cevapları |
-| `kontak-1.2.0-4.aab` | Yüklenecek paket, 2. adımda oluşur (depoya girmez) |
+| `kontak-1.3.0-5.aab` | Yüklenecek paket, 2. adımda oluşur (depoya girmez) |
 
 ## 1. Geliştirici hesabı
 

@@ -124,6 +124,8 @@ void main() {
     await start(tester, device: _tr);
 
     expect(find.text('Fişi çekin,\nyakıtı yazsın.'), findsOneWidget);
+    await tester.ensureVisible(find.text('Hesap oluştur'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Hesap oluştur'));
     await tester.pumpAndSettle();
     expect(find.text('8+ karakter'), findsOneWidget);
@@ -139,6 +141,31 @@ void main() {
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
     expect(find.text('Fişi çekin,\nyakıtı yazsın.'), findsOneWidget);
+  });
+
+  testWidgets('hesapsız başlanır, Garaj hesap açmayı önerir', (
+    WidgetTester tester,
+  ) async {
+    await start(tester, device: _tr);
+    await tester.tap(find.text('Hesapsız başla'));
+    // Veritabanı gerçek zamanda çalışır
+    for (int i = 0; i < 40 && find.text('Garaj').evaluate().isEmpty; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 25)),
+      );
+      await tester.pump(const Duration(milliseconds: 250));
+    }
+    await tester.tap(find.text('Garaj'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.scrollUntilVisible(
+      find.text('Kayıtlarımı sil'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(find.text('Hesap oluştur'), findsOneWidget);
+    expect(find.text('Şifre değiştir'), findsNothing);
+    expect(find.text('Hesabı sil'), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('dil telefondan alınır, seçilince değişir ve hatırlanır', (
@@ -351,6 +378,8 @@ void main() {
     WidgetTester tester,
   ) async {
     await start(tester, device: _tr);
+    await tester.ensureVisible(find.text('Hesap oluştur'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Hesap oluştur'));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Gizlilik politikası'));

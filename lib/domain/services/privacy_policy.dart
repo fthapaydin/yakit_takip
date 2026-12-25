@@ -4,7 +4,7 @@ import '../../core/l10n/l10n.dart';
 const String kPrivacyContactEmail = 'fatalsoft.inc@gmail.com';
 
 /// Metnin yürürlük tarihi. Toplanan veri değişirse metinle birlikte değişir.
-final DateTime kPrivacyPolicyDate = DateTime(2026, 12, 23);
+final DateTime kPrivacyPolicyDate = DateTime(2026, 12, 25);
 
 typedef PolicySection = ({String title, List<String> paragraphs});
 
@@ -18,14 +18,14 @@ const List<PolicySection> _turkish = <PolicySection>[
     title: 'Kısaca',
     paragraphs: <String>[
       'Kontak, araçlarınızın yakıt, bakım ve giderlerini tutar. Reklam göstermez, sizi izlemez, verilerinizi satmaz.',
-      'Telefonda kayıtlar telefonunuzdan çıkmaz. Kayıt yeri olarak "Sunucu" seçerseniz veya web uygulamasını kullanıyorsanız kayıtlar sunucuda durur.',
+      'Telefonda kayıtlarınız telefonunuzda durur ve bize gönderilmez. Android\'de otomatik yedek açıksa bir kopyası telefonunuzun kendi Google yedeğine girer. Kayıt yeri olarak "Sunucu" seçerseniz veya web uygulamasını kullanıyorsanız kayıtlar sunucuda durur.',
     ],
   ),
   (
     title: 'Hangi bilgiler tutulur',
     paragraphs: <String>[
-      'Hesap: ad soyad, e-posta ve şifreniz. Şifre ile kurtarma anahtarı okunabilir halde tutulmaz, yalnızca geri çevrilemeyen özetleri saklanır.',
-      'Araçlar: plaka, araç adı, yakıt türü, kilometre ve depo hacmi. Torpido bölümüne yazarsanız sigorta ve kasko poliçe numarası, yol yardım telefonu, lastik ve yağ bilgisi.',
+      'Hesap: telefonda hesapsız kullanabilirsiniz. Hesap oluşturursanız ad soyad, e-posta ve şifreniz tutulur. Şifre ile kurtarma anahtarı okunabilir halde tutulmaz, yalnızca geri çevrilemeyen özetleri saklanır.',
+      'Araçlar: plaka, araç adı, araç ve yakıt türü, kilometre ve depo hacmi. Torpido bölümüne yazarsanız sigorta ve kasko poliçe numarası, yol yardım telefonu, lastik ve yağ bilgisi.',
       'Kayıtlar: yakıt dolumları, giderler, hatırlatıcılar, istasyon adı, notlar ve eklediğiniz fotoğraflar.',
       'Sürücüler: yazarsanız sürücünün adı, telefonu ve notu. Başka birinin bilgisini giriyorsanız ona haber vermek size düşer.',
       'Konumunuz, rehberiniz ve reklam kimliğiniz okunmaz.',
@@ -52,6 +52,7 @@ const List<PolicySection> _turkish = <PolicySection>[
     paragraphs: <String>[
       'Bilgileriniz reklam veya analiz şirketleriyle paylaşılmaz. Yetkili bir makam yasal olarak isterse verilmesi gerekebilir.',
       'Sunucuda hesap açarken adresinize doğrulama kodu gönderilir. Bu e-postayı taşıyan sağlayıcı (Gmail kullanılıyorsa Google) adresinizi ve kodu görür.',
+      'Android\'de otomatik yedek: araçlar, kayıtlar, sürücüler ve torpido bilgileri, telefonunuzda Google yedeği açıksa sizin Google hesabınıza yüklenir. Fotoğraflar, şifreniz ve oturumunuz bu yedeğe girmez, biz bu yedeği göremeyiz. Garaj sayfasından kapatabilirsiniz.',
       'PDF, tablo ve yedek dosyalarını siz oluşturur, kime göndereceğinize siz karar verirsiniz.',
       'Telefonda başka birinin sunucu adresini yazarsanız oradaki kayıtlardan o sunucuyu işleten sorumludur.',
     ],
@@ -69,7 +70,7 @@ const List<PolicySection> _turkish = <PolicySection>[
       'Kayıtlar siz silene kadar durur. Bir kaydı silince fotoğrafı da silinir.',
       'Garaj sayfasında "Hesabı sil" hesabınızı, araçlarınızı, bütün kayıtları ve fotoğrafları kaldırır. Bu işlem geri alınamaz.',
       'Sunucu her gün yedek alır. Sildiğiniz bilgiler yedeklerde yaklaşık 14 gün daha durur, sonra yedekle birlikte silinir.',
-      'Kayıtlar telefonunuzdaysa uygulamayı kaldırmak da onları siler. iPhone\'da iCloud yedeği açıksa Apple uygulama verilerini de yedekleyebilir.',
+      'Kayıtlar telefonunuzdaysa uygulamayı kaldırmak da onları siler. Otomatik yedek açıksa Google yedeğindeki kopya kalır ve uygulamayı yeniden kurunca size sorularak geri yüklenir. Otomatik yedeği kapatınca veya kayıtlarınızı silince telefondaki yedek dosyası hemen silinir, Google hesabınızdaki kopya telefonun sonraki yedeğinde yenilenir. O kopyayı Google hesabınızın yedekler bölümünden de silebilirsiniz. iPhone\'da iCloud yedeği açıksa Apple uygulama verilerini de yedekleyebilir.',
     ],
   ),
   (
@@ -92,14 +93,14 @@ const List<PolicySection> _english = <PolicySection>[
     title: 'In short',
     paragraphs: <String>[
       'Kontak keeps track of fuel, maintenance and costs for your vehicles. It shows no ads, does not track you and does not sell your data.',
-      'On your phone, records never leave your phone. If you choose "Server" as the place to keep them, or use the web app, they are kept on the server.',
+      'On your phone, your records stay on the phone and are not sent to us. On Android, if automatic backup is on, a copy is included in your phone\'s own Google backup. If you choose "Server" as the place to keep them, or use the web app, they are kept on the server.',
     ],
   ),
   (
     title: 'What is stored',
     paragraphs: <String>[
-      'Account: your full name, email and password. The password and recovery key are never kept in readable form, only as hashes that cannot be reversed.',
-      'Vehicles: plate, vehicle name, fuel type, mileage and tank size. If you fill in the glovebox: insurance policy numbers, roadside assistance phone, tyre and oil details.',
+      'Account: you can use the phone app without one. If you create an account, your full name, email and password are kept. The password and recovery key are never kept in readable form, only as hashes that cannot be reversed.',
+      'Vehicles: plate, vehicle name, vehicle and fuel type, mileage and tank size. If you fill in the glovebox: insurance policy numbers, roadside assistance phone, tyre and oil details.',
       'Records: fill-ups, expenses, reminders, station names, notes and the photos you add.',
       'Drivers: the name, phone and note of a driver, if you enter them. If you enter someone else\'s details, it is up to you to let them know.',
       'Your location, contacts and advertising ID are not read.',
@@ -126,6 +127,7 @@ const List<PolicySection> _english = <PolicySection>[
     paragraphs: <String>[
       'Your data is not shared with advertising or analytics companies. We may have to hand it over if an authority with the legal power to do so requires it.',
       'When you open an account on the server, a verification code is sent to your address. The provider that carries this email (Google, if Gmail is used) sees your address and the code.',
+      'Automatic backup on Android: vehicles, records, drivers and glovebox details are uploaded to your own Google account if Google backup is on for your phone. Photos, your password and your session are not included, and we cannot see this backup. You can turn it off on the Garage page.',
       'You create PDF, spreadsheet and backup files yourself, and you decide who receives them.',
       'If you enter someone else\'s server address on your phone, whoever runs that server is responsible for the records on it.',
     ],
@@ -143,7 +145,7 @@ const List<PolicySection> _english = <PolicySection>[
       'Records stay until you delete them. Deleting a record also deletes its photo.',
       '"Delete account" on the Garage page removes your account, vehicles, all records and photos. This cannot be undone.',
       'The server makes a backup every day. Data you delete stays in the backups for about 14 more days and is then removed with them.',
-      'If records are kept on your phone, uninstalling the app deletes them too. On iPhone, Apple may include app data in your iCloud backup if that is turned on.',
+      'If records are kept on your phone, uninstalling the app deletes them too. If automatic backup is on, the copy in your Google backup remains, and the app offers to restore it when you install it again. Turning automatic backup off or deleting your records removes the backup file from the phone at once; the copy in your Google account is refreshed with the phone\'s next backup. You can also delete that copy in the backups section of your Google account. On iPhone, Apple may include app data in your iCloud backup if that is turned on.',
     ],
   ),
   (

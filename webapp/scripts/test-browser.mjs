@@ -274,11 +274,14 @@ const main = async () => {
 
   await step('araç: eksik bilgi kaydedilmez, HTML yazı olarak görünür, çift tıklama tek kayıt', async () => {
     await a.click('Araç ekle');
+    await a.click('Motosiklet');
+    await a.until(`$t.button('Benzin').getAttribute('aria-pressed') === 'true'`);
+    await a.click('Otomobil');
     await a.click('Kaydet');
     await a.until(`document.querySelectorAll('dialog .field.bad').length === 3`);
     await a.fill('Plaka', '34 abc 123'); await a.fill('Marka, model', '<img src=x onerror=window.pwned=1>'); await a.fill('Sayaç', '40000'); await a.fill('Depo', '2000');
     await a.click('Kaydet');
-    await a.sees('Depo kapasitesi 5 ile 1.500 L');
+    await a.sees('Depo kapasitesi 2 ile 1.500 L');
     assert.equal(count('vehicles'), 0);
     await a.fill('Depo', '50'); await a.fill('Aylık bütçe', '2000');
     await a.run(`(() => { const b = $t.button('Kaydet'); b.click(); b.click(); b.form.requestSubmit(); })()`);

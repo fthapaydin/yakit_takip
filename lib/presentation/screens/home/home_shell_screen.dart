@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -10,11 +12,15 @@ import '../../../domain/entities/expense_and_reminder.dart';
 import '../../../domain/entities/fleet_overview.dart';
 import '../../../domain/entities/fuel_entry.dart';
 import '../../../domain/entities/vehicle.dart';
+import '../../../data/services/auto_backup_store.dart';
 import '../../../domain/services/analytics_and_export_service.dart';
+import '../../../domain/services/backup_codec.dart';
 import '../../../domain/services/vehicle_insights.dart';
 import '../../providers/auth_provider.dart';
+import '../../providers/auto_backup_provider.dart';
 import '../../providers/fleet_provider.dart';
 import '../../providers/release_provider.dart';
+import '../../providers/review_provider.dart';
 import '../../widgets/cards.dart';
 import '../../widgets/fuel_entry_row.dart';
 import '../../widgets/guarded_actions.dart';
@@ -40,6 +46,9 @@ class HomeShellScreen extends ConsumerStatefulWidget {
 class _HomeShellScreenState extends ConsumerState<HomeShellScreen> {
   int _tabIndex = 0;
 
+  /// Bütçe uyarısı çıkan kayıttan sonra puan istenmez.
+  bool _warned = false;
+
   Future<void> _openAddOrEditFuel(
     Vehicle? vehicle, {
     FuelEntry? existingEntry,
@@ -61,14 +70,16 @@ class _HomeShellScreenState extends ConsumerState<HomeShellScreen> {
     }
     if (!mounted) return;
 
-    await openPage<bool>(
+    _warned = false;
+    final bool? saved = await openPage<bool>(
       context,
       AddFuelEntryScreen(vehicle: vehicle, existingEntry: existingEntry),
     );
-
-    if (mounted && restoreFleet) {
-      notifier.setFleetOverviewMode(true);
+    if (!mounted) return;
+    if (saved == true && existingEntry == null && !_warned) {
+      unawaited(maybeAskForReview(ref));
     }
+    if (restoreFleet) notifier.setFleetOverviewMode(true);
   }
 
   Future<void> _openVehiclePicker(FleetState fleet) => showKontakSheet<void>(
@@ -88,6 +99,7 @@ class _HomeShellScreenState extends ConsumerState<HomeShellScreen> {
     );
     ref.listen(budgetNoticeProvider, (_, String? text) {
       if (text == null) return;
+      _warned = true;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
       ref.read(budgetNoticeProvider.notifier).show(null);
     });
@@ -541,6 +553,15 @@ class _VehiclePickerSheet extends ConsumerWidget {
                   children: <Widget>[
                     PlateBadge(v.plate),
                     const SizedBox(width: 12),
+                    if (v.kind == VehicleKind.motorcycle) ...<Widget>[
+                      Icon(
+                        vehicleIcon(v.kind),
+                        size: 18,
+                        color: t.subInk,
+                        semanticLabel: v.kind.label,
+                      ),
+                      const SizedBox(width: 6),
+                    ],
                     Expanded(
                       child: Text(
                         v.name,
@@ -628,6 +649,51 @@ class _RecoveryKeyPanel extends ConsumerWidget {
   }
 }
 
+/// Uygulama yeniden kuruldu: telefon yedeğinden gelen kayıtlar önerilir.
+class _FoundBackupView extends ConsumerStatefulWidget {
+  const _FoundBackupView(this.found);
+
+  final FoundBackup found;
+
+  @override
+  ConsumerState<_FoundBackupView> createState() => _FoundBackupViewState();
+}
+
+class _FoundBackupViewState extends ConsumerState<_FoundBackupView> {
+  bool _busy = false;
+
+  Future<void> _restore() async {
+    setState(() => _busy = true);
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    await runGuarded(context, () async {
+      final ImportReport report = await ref
+          .read(autoBackupProvider.notifier)
+          .restore();
+      messenger.showSnackBar(SnackBar(content: Text(report.summary)));
+    });
+    if (mounted) setState(() => _busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final FoundBackup f = widget.found;
+    return KontakEmptyState(
+      icon: Icons.settings_backup_restore,
+      title: tr('Kayıtlarınız bulundu'),
+      subtitle: <String>[
+        tr('{0} araç, {1} kayıt', <Object?>[f.vehicles, f.records]),
+        if (f.savedAt != null)
+          TrFormatters.dateTime(f.savedAt!, includeTime: false),
+        tr('Fotoğraflar yedekte yoktur.'),
+      ].join('\n'),
+      actionLabel: _busy ? tr('Yükleniyor') : tr('Geri yükle'),
+      onAction: _busy ? () {} : _restore,
+      secondLabel: tr('Yeni araç ekle'),
+      onSecond: _busy ? null : () => showAddVehicleSheet(context),
+    );
+  }
+}
+
 class _DashboardTab extends ConsumerWidget {
   const _DashboardTab({
     required this.fleet,
@@ -665,10 +731,18 @@ class _DashboardTab extends ConsumerWidget {
 
     final Vehicle? vehicle = fleet.selectedVehicle;
     if (vehicle == null) {
+      final AutoBackupState? backup = ref.watch(autoBackupProvider).value;
+      final FoundBackup? found = backup?.found;
+      if (found != null) return _FoundBackupView(found);
       return KontakEmptyState(
         icon: Icons.directions_car_outlined,
         title: tr('Aracınızı ekleyin'),
-        subtitle: tr('Plaka ve güncel kilometre yeterli.'),
+        subtitle: (backup?.otherAccount ?? false)
+            ? tr(
+                'Bu telefonda bir hesabın yedeği var. Geri almak için aynı '
+                'e-postayla hesap oluşturun.',
+              )
+            : tr('Plaka ve güncel kilometre yeterli.'),
         actionLabel: tr('Araç ekle'),
         onAction: () => showAddVehicleSheet(context),
       );

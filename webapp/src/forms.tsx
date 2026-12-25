@@ -272,7 +272,9 @@ export function VehicleForm({ vehicle, onClose }: { vehicle?: Vehicle; onClose: 
   const { catalog, refresh } = useStore();
   const [plate, setPlate] = useState(vehicle?.plate ?? '');
   const [name, setName] = useState(vehicle?.name ?? '');
+  const [kind, setKind] = useState(vehicle?.vehicle_type ?? 'car');
   const [fuel, setFuel] = useState(vehicle?.fuel_type ?? 'diesel');
+  const [fuelPicked, setFuelPicked] = useState(!!vehicle);
   const [km, setKm] = useState(vehicle ? fmt.integer(vehicle.initial_km) : '');
   const [tank, setTank] = useState(vehicle?.tank_capacity_liters ? fmt.decimal(vehicle.tank_capacity_liters) : '');
   const [budget, setBudget] = useState(vehicle?.monthly_budget ? fmt.decimal(vehicle.monthly_budget) : '');
@@ -285,7 +287,7 @@ export function VehicleForm({ vehicle, onClose }: { vehicle?: Vehicle; onClose: 
   const submit = async () => {
     setTried(true);
     if (Object.values(errors).some(Boolean)) return;
-    const body = { name: name.trim(), plate: plate.trim(), fuelType: fuel, initialKm: parseInteger(km), tankCapacityLiters: parseDecimal(tank), monthlyBudget: parseDecimal(budget) };
+    const body = { name: name.trim(), plate: plate.trim(), vehicleType: kind, fuelType: fuel, initialKm: parseInteger(km), tankCapacityLiters: parseDecimal(tank), monthlyBudget: parseDecimal(budget) };
     const id = vehicle ? (await sendRecord('vehicle', 'PUT', `/vehicles/${vehicle.id}`, body), vehicle.id) : (await sendRecord('vehicle', 'POST', '/vehicles', body)).vehicle.id;
     await refresh(id);
     onClose(id);
@@ -293,9 +295,10 @@ export function VehicleForm({ vehicle, onClose }: { vehicle?: Vehicle; onClose: 
   return (
     <Dialog title={vehicle ? tr('Aracı düzenle') : tr('Araç ekle')} onClose={() => onClose()}>
       <Form submit={vehicle ? tr('Güncelle') : tr('Kaydet')} onSubmit={submit}>
+        <Tabs value={kind} onChange={(k) => { setKind(k); if (!fuelPicked) setFuel(k === 'motorcycle' ? 'gasoline' : 'diesel'); }} options={pairs(catalog.vehicleTypes)} />
         <Field label={tr('Plaka')} value={plate} maxLength={limit('plate')} autoComplete="off" error={tried ? errors.plate : null} onChange={(v) => setPlate(v.toLocaleUpperCase('en').replace(/[^A-Z0-9 ]/g, ''))} />
         <Field label={tr('Marka, model')} value={name} maxLength={limit('vehicleName')} error={tried ? errors.name : null} onChange={setName} />
-        <Tabs kind="chips" value={fuel} onChange={setFuel} options={pairs(catalog.fuelTypes)} />
+        <Tabs kind="chips" value={fuel} onChange={(f) => { setFuel(f); setFuelPicked(true); }} options={pairs(catalog.fuelTypes)} />
         <div className="pair">
           <NumberField label={vehicle ? tr('Başlangıç km') : tr('Sayaç')} value={km} onChange={setKm} suffix="km" error={tried ? errors.km : null} />
           <NumberField label={fuel === 'electric' ? tr('Batarya') : tr('Depo')} value={tank} onChange={setTank} digits={4} decimals={2} suffix={catalog.fuelTypes.find((f) => f.code === fuel)!.unit} />

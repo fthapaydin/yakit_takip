@@ -31,7 +31,7 @@ export function Garage({ go }: { go: (to: string) => void }) {
                 <button type="button" className="car-pick" aria-pressed={on} onClick={() => select(v.id)}>
                   <span className="split"><Plate>{v.plate}</Plate>{on && <span className="chosen"><Icon name="check" size={16} />{tr('Seçili')}</span>}</span>
                   <b className="cut">{v.name}</b>
-                  <span className="car-facts"><span>{fmt.km(m?.km ?? v.initial_km)}</span><span>{m?.consumption != null ? fmt.per100(m.consumption, type?.unit) : type?.label}</span><span>{fmt.money((m?.fuelCost ?? 0) + (m?.expenseCost ?? 0))}</span></span>
+                  <span className="car-facts">{v.vehicle_type && v.vehicle_type !== 'car' && <span>{catalog.vehicleTypes.find((k) => k.code === v.vehicle_type)?.label}</span>}<span>{fmt.km(m?.km ?? v.initial_km)}</span><span>{m?.consumption != null ? fmt.per100(m.consumption, type?.unit) : type?.label}</span><span>{fmt.money((m?.fuelCost ?? 0) + (m?.expenseCost ?? 0))}</span></span>
                   {!!m?.overdue && <small className="danger">{tr('Bakım gecikti')}</small>}
                 </button>
                 <div className="car-do">

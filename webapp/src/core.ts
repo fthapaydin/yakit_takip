@@ -52,7 +52,7 @@ export const parseInteger = (raw: string): number | null => bridge().parse('inte
 export const parseDecimal = (raw: string): number | null => bridge().parse('decimal', raw) ?? null;
 
 export interface Vehicle {
-  id: string; owner_id: string; name: string; plate: string; fuel_type: string;
+  id: string; owner_id: string; name: string; plate: string; vehicle_type?: string; fuel_type: string;
   initial_km: number; tank_capacity_liters: number | null; monthly_budget?: number | null; created_at: string;
 }
 export interface Driver { id: string; full_name: string; phone: string | null; note: string | null }
@@ -103,6 +103,7 @@ export interface Catalog {
   version: string;
   limits: Record<Limit, number>;
   releases: { version: string; date: string; changes: [string, string][] }[];
+  vehicleTypes: Option[];
   fuelTypes: (Option & { unit: string; dual: boolean })[];
   drivingConditions: Option[];
   expenseCategories: (Option & { storedTitle: string })[];

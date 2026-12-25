@@ -806,6 +806,40 @@ const Map<String, String> kEnglish = <String, String>{
   'İlk dolumu ekleyin': 'Add your first fill-up',
   'Yenilenen ekranlar': 'Refreshed screens',
   'Özette yaklaşan işler ve bu ayın gideri, raporda gider dağılımı var.': 'The overview shows what is coming up and this month\'s spending; reports show a cost breakdown.',
+  // V21
+  'Hesapsız başla': 'Start without an account',
+  'Kayıtlar sunucudaysa hesap gerekir.':
+      'An account is needed when records are kept on the server.',
+  'Kayıtlarınız bulundu': 'Your records were found',
+  '{0} araç, {1} kayıt': '{0} vehicles, {1} records',
+  'Fotoğraflar yedekte yoktur.': 'Photos are not in the backup.',
+  'Geri yükle': 'Restore',
+  'Yeni araç ekle': 'Add a new vehicle',
+  'Bu telefonda bir hesabın yedeği var. Geri almak için aynı e-postayla hesap oluşturun.': 'This phone has a backup from an account. To get it back, create an account with the same email.',
+  'Bu telefonda bulunan yedek': 'Backup found on this phone',
+  'Şu an hesapsızsınız, kayıtlarınız korunur':
+      'You have no account yet, your records are kept',
+  'Otomatik yedek': 'Automatic backup',
+  'Telefonunuzun Google yedeğine eklenir, fotoğraflar hariç':
+      'Added to your phone’s Google backup, without photos',
+  'Kayıtlarımı sil': 'Delete my records',
+  'Kayıtlar silinsin mi?': 'Delete records?',
+  'Kayıtlarınız silindi.': 'Your records were deleted.',
+  'Uygulamayı puanla': 'Rate the app',
+  'Arkadaşına gönder': 'Send to a friend',
+  'Aracımın yakıt ve masraflarını Kontak ile takip ediyorum: {0}':
+      'I track my vehicle’s fuel and costs with Kontak: {0}',
+  'Dönem: {0}': 'Period: {0}',
+  'Otomobil': 'Car',
+  'Motosiklet': 'Motorcycle',
+  'Ticari': 'Commercial',
+  'Telefonda ad, e-posta ve şifre yazmadan kayda başlanır.':
+      'On the phone you can start without a name, email or password.',
+  'Android’de kayıtlar telefonun kendi Google yedeğine eklenir.':
+      'On Android, records are added to the phone’s own Google backup.',
+  'Motosiklet ve ticari araç': 'Motorcycles and commercial vehicles',
+  'Araç türü seçilir, küçük depolar da yazılabilir.':
+      'Choose the vehicle type; small tanks can be entered too.',
 };
 
 /// Sunucunun döndürdüğü hata metinleri.
@@ -847,8 +881,8 @@ const Map<String, String> kEnglishServer = <String, String>{
       'Starting odometer must be a whole number between 0 and 9,999,999.',
   'Bu e-posta adresi ile kayıtlı bir hesap zaten mevcut.':
       'An account with this email already exists.',
-  'Depo kapasitesi 5 ile 1.500 L arasında olmalıdır.':
-      'Tank capacity must be between 5 and 1,500 L.',
+  'Depo kapasitesi 2 ile 1.500 L arasında olmalıdır.':
+      'Tank capacity must be between 2 and 1,500 L.',
   'E-posta veya kurtarma anahtarı doğrulanamadı.':
       'The email or recovery key couldn\'t be verified.',
   'Fotoğraf alanınız doldu. Eski fotoğraflı kayıtları silip tekrar deneyin.': 'Your photo storage is full. Delete some old records with photos and try again.',
@@ -911,6 +945,7 @@ const Map<String, String> kEnglishServer = <String, String>{
   '{field} çok eski.': '{field} is too old.',
   '{field} {0} ile {1} arasında tam sayı olmalıdır.':
       '{field} must be a whole number between {0} and {1}.',
+  'Geçersiz araç türü.': 'Invalid vehicle type.',
 };
 
 /// Sunucu iletilerinin başındaki alan adları.

@@ -71,6 +71,7 @@ const MAX_DRAIN_BYTES = 8 * 1024 * 1024;
 const MAX_LIST_LIMIT = 500;
 const TIRE_SEASONS = ['summer', 'winter', 'all_season'];
 const FUEL_TYPES = ['diesel', 'gasoline', 'lpg', 'lpg_gasoline', 'hybrid', 'electric'];
+const VEHICLE_TYPES = ['car', 'motorcycle', 'commercial'];
 // Mobil istemcideki ExpenseCategory / ReminderType kodlarıyla birebir aynı olmalıdır
 const EXPENSE_CATEGORIES = [
   'maintenance', 'repair', 'tire', 'inspection', 'mtv', 'traffic_insurance',
@@ -152,6 +153,8 @@ interface VehicleInput {
   name: string;
   plate: string;
   fuelType: string;
+  /** undefined: istemci araç türünü bilmiyor, kayıtlı değer korunur. */
+  vehicleType: string | undefined;
   initialKm: number;
   tankCapacity: number | null;
   /** undefined: istemci bütçeyi bilmiyor, kayıtlı değer korunur. */
@@ -168,18 +171,20 @@ function validateVehicle(body: Record<string, unknown>): VehicleInput {
   if (name.length < 2 || name.length > 60 || plate.length > 16 || !PLATE_RE.test(plate)) {
     throw new HttpError(400, 'Araç adı (2-60) ve plaka (4-16 karakter) zorunludur.');
   }
+  const vehicleType = body.vehicleType == null ? undefined : String(body.vehicleType);
+  if (vehicleType !== undefined && !VEHICLE_TYPES.includes(vehicleType)) throw new HttpError(400, 'Geçersiz araç türü.');
   if (!FUEL_TYPES.includes(fuelType)) throw new HttpError(400, 'Geçersiz yakıt türü.');
   if (!Number.isInteger(initialKm) || initialKm < 0 || initialKm > 9_999_999) {
     throw new HttpError(400, 'Başlangıç kilometresi 0 ile 9.999.999 arasında tam sayı olmalıdır.');
   }
-  if (tankCapacity != null && (!Number.isFinite(tankCapacity) || tankCapacity < 5 || tankCapacity > 1500)) {
-    throw new HttpError(400, 'Depo kapasitesi 5 ile 1.500 L arasında olmalıdır.');
+  if (tankCapacity != null && (!Number.isFinite(tankCapacity) || tankCapacity < 2 || tankCapacity > 1500)) {
+    throw new HttpError(400, 'Depo kapasitesi 2 ile 1.500 L arasında olmalıdır.');
   }
   const monthlyBudget = body.monthlyBudget == null ? (body.monthlyBudget as null | undefined) : num(body.monthlyBudget);
   if (monthlyBudget != null && (!Number.isFinite(monthlyBudget) || monthlyBudget < 1 || monthlyBudget > 10_000_000)) {
     throw new HttpError(400, 'Aylık bütçe 1,00 ₺ ile 10.000.000,00 ₺ arasında olmalıdır.');
   }
-  return { name, plate, fuelType, initialKm, tankCapacity, monthlyBudget };
+  return { name, plate, fuelType, vehicleType, initialKm, tankCapacity, monthlyBudget };
 }
 
 interface ExpenseInput {
@@ -1008,14 +1013,14 @@ export function createApiServer(options: ApiServerOptions): http.Server {
         inTransaction(() => {
           assertRoom('vehicles', auth.userId);
           db.prepare(
-            `INSERT INTO vehicles (id, owner_id, name, plate, fuel_type, initial_km, tank_capacity_liters, monthly_budget, created_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          ).run(id, auth.userId, v.name, v.plate, v.fuelType, v.initialKm, v.tankCapacity, v.monthlyBudget ?? null, createdAt);
+            `INSERT INTO vehicles (id, owner_id, name, plate, vehicle_type, fuel_type, initial_km, tank_capacity_liters, monthly_budget, created_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          ).run(id, auth.userId, v.name, v.plate, v.vehicleType ?? 'car', v.fuelType, v.initialKm, v.tankCapacity, v.monthlyBudget ?? null, createdAt);
         });
 
         sendJson(res, 201, {
           vehicle: {
-            id, ownerId: auth.userId, name: v.name, plate: v.plate, fuelType: v.fuelType,
+            id, ownerId: auth.userId, name: v.name, plate: v.plate, vehicleType: v.vehicleType ?? 'car', fuelType: v.fuelType,
             initialKm: v.initialKm, tankCapacityLiters: v.tankCapacity, monthlyBudget: v.monthlyBudget ?? null, createdAt,
           },
         });
@@ -1034,10 +1039,10 @@ export function createApiServer(options: ApiServerOptions): http.Server {
             throw new HttpError(400, 'Başlangıç kilometresi ilk yakıt kaydının kilometresinden büyük olamaz.');
           }
           db.prepare(
-            `UPDATE vehicles SET name = ?, plate = ?, fuel_type = ?, initial_km = ?, tank_capacity_liters = ?,
+            `UPDATE vehicles SET name = ?, plate = ?, vehicle_type = COALESCE(?, vehicle_type), fuel_type = ?, initial_km = ?, tank_capacity_liters = ?,
                monthly_budget = CASE WHEN ? THEN ? ELSE monthly_budget END
              WHERE id = ? AND owner_id = ?`,
-          ).run(v.name, v.plate, v.fuelType, v.initialKm, v.tankCapacity, v.monthlyBudget === undefined ? 0 : 1, v.monthlyBudget ?? null, vehicleId, auth.userId);
+          ).run(v.name, v.plate, v.vehicleType ?? null, v.fuelType, v.initialKm, v.tankCapacity, v.monthlyBudget === undefined ? 0 : 1, v.monthlyBudget ?? null, vehicleId, auth.userId);
         });
         sendJson(res, 200, { updated: true });
         return;

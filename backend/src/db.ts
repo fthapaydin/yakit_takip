@@ -169,6 +169,10 @@ export function openDatabase(dbFilePath: string): DatabaseSync {
   if (!vehicleColumns.some((c) => c.name === 'monthly_budget')) {
     db.exec('ALTER TABLE vehicles ADD COLUMN monthly_budget REAL;');
   }
+  // V21 göçü: araç türü
+  if (!vehicleColumns.some((c) => c.name === 'vehicle_type')) {
+    db.exec("ALTER TABLE vehicles ADD COLUMN vehicle_type TEXT NOT NULL DEFAULT 'car';");
+  }
   db.exec(`
     CREATE TABLE IF NOT EXISTS pending_registrations (
       ticket_hash TEXT PRIMARY KEY,

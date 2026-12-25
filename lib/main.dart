@@ -10,6 +10,7 @@ import 'data/services/photo_store.dart';
 import 'domain/entities/app_release.dart';
 import 'domain/services/release_notes.dart';
 import 'presentation/providers/auth_provider.dart';
+import 'presentation/providers/auto_backup_provider.dart';
 import 'presentation/providers/release_provider.dart';
 import 'presentation/screens/home/home_shell_screen.dart';
 import 'presentation/screens/start/intro_screen.dart';
@@ -35,11 +36,15 @@ class YakitTakipApp extends ConsumerStatefulWidget {
 class _YakitTakipAppState extends ConsumerState<YakitTakipApp> {
   bool _introDone = false;
   bool _settingsLoaded = false;
+  late final AppLifecycleListener _lifecycle;
 
   @override
   void initState() {
     super.initState();
     RemoteApiClient.sessionExpiredSignal.addListener(_onSessionExpired);
+    _lifecycle = AppLifecycleListener(
+      onHide: () => unawaited(ref.read(autoBackupProvider.notifier).run()),
+    );
     // Açılış bunu beklemez
     unawaited(PhotoStore.locate());
     // Dil okunmadan metin gösterilmez; ekran sonradan dil değiştirmesin
@@ -54,6 +59,7 @@ class _YakitTakipAppState extends ConsumerState<YakitTakipApp> {
 
   @override
   void dispose() {
+    _lifecycle.dispose();
     RemoteApiClient.sessionExpiredSignal.removeListener(_onSessionExpired);
     super.dispose();
   }

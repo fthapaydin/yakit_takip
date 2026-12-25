@@ -6,11 +6,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/l10n/l10n.dart';
+import '../../../data/services/auto_backup_store.dart';
 import '../../../data/services/file_export.dart';
 import '../../../domain/entities/app_user.dart';
 import '../../../domain/entities/vehicle.dart';
 import '../../../domain/services/analytics_and_export_service.dart';
 import '../../../domain/services/backup_codec.dart';
+import '../../providers/auto_backup_provider.dart';
 import '../../providers/backup_provider.dart';
 import '../../providers/fleet_provider.dart';
 import '../../widgets/kontak_widgets.dart';
@@ -169,8 +171,16 @@ class _DataPortabilitySectionState
     _toast(report.summary);
   });
 
+  Future<void> _restoreFound() => _run(() async {
+    final ImportReport report = await ref
+        .read(autoBackupProvider.notifier)
+        .restore();
+    _toast(report.summary);
+  });
+
   @override
   Widget build(BuildContext context) {
+    final FoundBackup? found = ref.watch(autoBackupProvider).value?.found;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
@@ -204,6 +214,16 @@ class _DataPortabilitySectionState
               label: tr('Kontak yedeği'),
               onTap: _busy ? null : _restoreBackup,
             ),
+            if (found != null)
+              LedgerRow(
+                icon: Icons.phone_android,
+                label: tr('Bu telefonda bulunan yedek'),
+                note: tr('{0} araç, {1} kayıt', <Object?>[
+                  found.vehicles,
+                  found.records,
+                ]),
+                onTap: _busy ? null : _restoreFound,
+              ),
             LedgerRow(
               icon: Icons.content_paste,
               label: tr('Metin yapıştır'),

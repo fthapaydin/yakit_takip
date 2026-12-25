@@ -129,6 +129,9 @@ Object? _catalog() {
           ],
         },
     ],
+    'vehicleTypes': <Json>[
+      for (final VehicleKind k in VehicleKind.values) row(k.code, k.label),
+    ],
     'fuelTypes': <Json>[
       for (final FuelType f in FuelType.values)
         <String, Object?>{

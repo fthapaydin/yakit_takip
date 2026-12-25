@@ -356,6 +356,7 @@ class FleetController extends Notifier<FleetState> {
     required String plate,
     required FuelType fuelType,
     required int initialKm,
+    required VehicleKind kind,
     double? tankCapacityLiters,
     double? monthlyBudget,
   }) async {
@@ -369,6 +370,7 @@ class FleetController extends Notifier<FleetState> {
           plate: plate,
           fuelType: fuelType,
           initialKm: initialKm,
+          kind: kind,
           tankCapacityLiters: tankCapacityLiters,
           monthlyBudget: monthlyBudget,
         );
@@ -382,6 +384,7 @@ class FleetController extends Notifier<FleetState> {
     required String plate,
     required FuelType fuelType,
     required int initialKm,
+    required VehicleKind kind,
     double? tankCapacityLiters,
     double? monthlyBudget,
   }) async {
@@ -396,6 +399,7 @@ class FleetController extends Notifier<FleetState> {
           plate: plate,
           fuelType: fuelType,
           initialKm: initialKm,
+          kind: kind,
           tankCapacityLiters: tankCapacityLiters,
           monthlyBudget: monthlyBudget,
         );
@@ -865,7 +869,7 @@ class FleetController extends Notifier<FleetState> {
   }
 
   /// Hesaptaki bütün araçların yedek dosyası.
-  Future<String> buildBackup() async {
+  Future<String> buildBackup({String? owner}) async {
     final AppUser? user = _currentUser;
     if (user == null) throw AppException(tr('Oturum açık değil.'));
     final FleetRepository repo = ref.read(fleetRepositoryProvider);
@@ -893,7 +897,7 @@ class FleetController extends Notifier<FleetState> {
             ),
           ),
       ],
-    ).encode();
+    ).encode(owner: owner);
   }
 
   /// Kontak yedeğini geri yükler. Aynı plakalı araç varsa kayıtlar ona eklenir
@@ -961,6 +965,7 @@ class FleetController extends Notifier<FleetState> {
                 plate: v.plate,
                 fuelType: v.fuelType,
                 initialKm: v.initialKm,
+                kind: v.kind,
                 tankCapacityLiters: v.tankCapacityLiters,
                 monthlyBudget: v.monthlyBudget,
               );

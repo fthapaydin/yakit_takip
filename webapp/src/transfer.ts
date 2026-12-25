@@ -102,11 +102,11 @@ export async function restoreBackup(text: string, data: FleetData): Promise<{ me
   const byPlate = new Map(data.vehicles.map((v) => [plateKey(v.plate), v.id as string]));
   let first: string | undefined;
   for (const source of b.vehicles) {
-    const { name, plate, fuelType, initialKm, tankCapacityLiters, monthlyBudget } = source.vehicle;
+    const { name, plate, vehicleType, fuelType, initialKm, tankCapacityLiters, monthlyBudget } = source.vehicle;
     let vehicleId = byPlate.get(plateKey(plate));
     if (!vehicleId) {
       try {
-        vehicleId = (await send('vehicle', 'POST', '/vehicles', { name, plate, fuelType, initialKm, tankCapacityLiters, monthlyBudget })).vehicle.id as string;
+        vehicleId = (await send('vehicle', 'POST', '/vehicles', { name, plate, vehicleType, fuelType, initialKm, tankCapacityLiters, monthlyBudget })).vehicle.id as string;
       } catch (e) {
         // Tek araçlık dosyada nedeni söylenir, filoda diğer araçlar sürer
         if (b.vehicles.length === 1 || !refused(e)) throw e;
