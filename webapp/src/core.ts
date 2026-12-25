@@ -103,6 +103,7 @@ export interface Catalog {
   version: string;
   limits: Record<Limit, number>;
   releases: { version: string; date: string; changes: [string, string][] }[];
+  storeUrl: string;
   vehicleTypes: Option[];
   fuelTypes: (Option & { unit: string; dual: boolean })[];
   drivingConditions: Option[];

@@ -1,5 +1,5 @@
-@font-face { font-family: Inter; src: url(fonts/Inter-Regular.ttf); font-weight: 400; font-display: swap; }
-@font-face { font-family: Inter; src: url(fonts/Inter-Bold.ttf); font-weight: 700; font-display: swap; }
+@font-face { font-family: Inter; src: url(web/Inter-Regular.woff) format('woff'); font-weight: 400; font-display: swap; }
+@font-face { font-family: Inter; src: url(web/Inter-Bold.woff) format('woff'); font-weight: 700; font-display: swap; }
 :root { color-scheme: light dark; --ground: #fff; --ink: #14262b; --sub: #4c6167; --line: #d8e0e1; --link: #0b5563; }
 @media (prefers-color-scheme: dark) { :root { --ground: #0c1a1e; --ink: #e8eff0; --sub: #a3b5b9; --line: #24383d; --link: #f2c230; } }
 * { box-sizing: border-box; }

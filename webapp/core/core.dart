@@ -1,5 +1,6 @@
 import 'dart:js_interop';
 
+import 'package:yakit_takip/core/config/app_config.dart';
 import 'package:yakit_takip/core/formatters/tr_formatters.dart';
 import 'package:yakit_takip/core/l10n/l10n.dart';
 import 'package:yakit_takip/core/validators/app_validators.dart';
@@ -117,6 +118,7 @@ Object? _catalog() {
   };
   return <String, Object?>{
     'version': '$kAppVersion',
+    'storeUrl': '${AppConfig.storeUrl(isIOS: false)}',
     'limits': InputLimits.all,
     'recordLimits': InputLimits.records,
     'releases': <Json>[

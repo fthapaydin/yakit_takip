@@ -666,12 +666,8 @@ const Map<String, String> kEnglish = <String, String>{
   'Üç değeri de yazın.': 'Enter all three values.',
   'Sayaç, aracın başlangıç kilometresinden ({0}) düşük.':
       'The odometer is below the starting odometer ({0}).',
-  '30 dakika işlem yapılmazsa hesabınız kapanır.':
-      'You are signed out after 30 minutes without activity.',
   'Aracınızın yakıt ve masraf defteri':
       'A fuel and expense log for your vehicle',
-  'Araçlar, kayıtlar ve fotoğraflar da silinir. Garaj sayfasından yapılır.': 'Vehicles, records and photos are deleted too. You do it from the Garage page.',
-  'Açık kalan oturum': 'Forgotten sessions',
   'Başka uygulamadaki kayıtlarımı aktarabilir miyim?':
       'Can I bring my records from another app?',
   'Başlamak için plaka ve kilometre yeterli':
@@ -687,7 +683,6 @@ const Map<String, String> kEnglish = <String, String>{
       'Do partial fill-ups break the calculation?',
   'Dosya olarak iner': 'Downloads as a file',
   'Evet. LPG’li araçta hangi yakıtı aldığınızı seçersiniz, elektrikli araçta miktar kWh yazılır.': 'Yes. For LPG vehicles you pick which fuel you bought, and for electric ones you enter kWh.',
-  'Evet. Rapor sayfasından Excel tablosu, PDF raporu veya yedek dosyası olarak indirirsiniz.': 'Yes. Download them from the Reports page as a spreadsheet, a PDF report or a backup file.',
   'Fiş fotoğrafı': 'Receipt photo',
   'Fiş fotoğrafından yakıt kaydı': 'A fuel record from a receipt photo',
   'Fiş okuma': 'Receipt reading',
@@ -702,11 +697,8 @@ const Map<String, String> kEnglish = <String, String>{
   'Hayır. Dolumu “Kısmi” olarak işaretleyin, tüketim bir sonraki dolu depoda hesaplanır.': 'No. Mark it as “Partial” and consumption is worked out at the next full tank.',
   'Her aracın kaydı ayrı tutulur. Filo görünümü toplamı verir, dönem raporu PDF olarak iner.': 'Each vehicle has its own records. The fleet view adds them up, and the period report downloads as a PDF.',
   'Hesap açarken verilen kurtarma anahtarıyla yeni şifre belirlersiniz. Anahtar bir kez gösterilir, yazıp saklayın.': 'You set a new one with the recovery key you get at sign-up. It is shown once, so write it down.',
-  'Hesap silme': 'Deleting your account',
   'Kayıt sayısında sınır var mı?': 'Is there a limit on records?',
-  'Kayıtlarımı geri alabilir miyim?': 'Can I get my records out?',
   'Kayıtların yeri': 'Where records are kept',
-  'Kendi değerlerinizi yazın. Hesap açınca tüketim kayıtlarınızdan gelir.': 'Enter your own values. With an account, consumption comes from your records.',
   'Kontrol edip kaydedin. Değerler birbirini tutmuyorsa uyarı çıkar.':
       'Check and save. You get a warning if the values don\'t add up.',
   'Konum': 'Location',
@@ -726,31 +718,20 @@ const Map<String, String> kEnglish = <String, String>{
   'Takılı lastiklerle gidilen yol': 'Distance driven on the current tyres',
   'Tarayıcı': 'Browser',
   'Tarayıcının içinde': 'Inside the browser',
-  'Tarayıcınızda okunur. Yalnızca yakıt, tutar, tarih gibi satırlar açık kalır, gerisi karartılıp kaydedilir.': 'Read in your browser. Only lines such as fuel, amount and date stay visible; the rest is blacked out before saving.',
-  'Telefon uygulamasında kayıtların yeri olarak sunucuyu seçerseniz iki tarafta aynı kayıtları görürsünüz.': 'If you choose the server as the place for records in the phone app, you see the same records on both.',
   'Telefonda ve tarayıcıda': 'On the phone and in the browser',
   'Telefonun içinde': 'On the phone',
-  'Telefonun içinde veya sunucuda': 'On the phone or on the server',
   'Uzun süre işlem yapılmadı, oturum kapatıldı.':
       'You were signed out after a long time without activity.',
   'Yaklaşan bakım': 'Upcoming service',
-  'Yok. Tek çerez oturumunuz içindir.':
-      'None. The only cookie is for your session.',
   'Yol kaça gelir': 'What a trip costs',
   'Özellikler': 'Features',
   'Özet sayfasının üstünde görünür': 'Shown at the top of the Overview page',
-  'Üst üste yanlış girişler önce yavaşlatılır, sonra durdurulur.':
-      'Repeated wrong sign-ins are slowed down, then blocked.',
   'İnternet': 'Internet',
-  'Şifre denemeleri': 'Password attempts',
   'Şifremi unutursam ne olur?': 'What if I forget my password?',
-  '“Bu cihaz” seçiliyse gerekmez': 'Not needed with “This device”',
-  'Android, iOS ve web': 'Android, iOS and web',
   'Aracı kullanan herkesin yolu, tüketimi ve tutarı ayrı görünür.':
       'Distance, consumption and cost, separately for everyone who drives.',
   'Aracı satarken gösterebileceğiniz kilometre ve bakım dökümü.':
       'A mileage and service history you can show when selling.',
-  'Benzin, dizel, LPG ve elektrik': 'Petrol, diesel, LPG and electric',
   'Buradaki bütün sayılar yukarıdaki örnek araçtan hesaplanır. Örneğe dolum eklerseniz onlar da değişir.': 'Every number here is worked out from the sample vehicle above. Add a fill-up to it and they change too.',
   'Faturalı dolumları işaretleyin, indirilecek KDV toplansın.':
       'Mark invoiced fill-ups and the deductible VAT adds up.',
@@ -774,9 +755,6 @@ const Map<String, String> kEnglish = <String, String>{
   'Toplam gider': 'Total cost',
   'Tutarlı': 'Consistent',
   'Tutarsız': 'Inconsistent',
-  'Uygulamayı gör': 'See the app',
-  'Yakıt, bakım ve masraf defteri. Android, iOS ve web.':
-      'A fuel, service and expense log. Android, iOS and web.',
   'Yakıt, bakım, sigorta, vergi ve otoyol bir arada.':
       'Fuel, service, insurance, tax and tolls together.',
   'Yeniden oku': 'Read again',
@@ -840,6 +818,58 @@ const Map<String, String> kEnglish = <String, String>{
   'Motosiklet ve ticari araç': 'Motorcycles and commercial vehicles',
   'Araç türü seçilir, küçük depolar da yazılabilir.':
       'Choose the vehicle type; small tanks can be entered too.',
+  // Web sayfası (spec 26)
+  'İndir': 'Get it',
+  'Google Play’den indir': 'Get it on Google Play',
+  'Örnek hesapla dene': 'Try with a sample account',
+  'Tarayıcıda hesap oluştur': 'Create an account in the browser',
+  'Bu sekmede, kapatınca silinir': 'In this tab, deleted when you close it',
+  'Gerekmez': 'Not needed',
+  'Telefonun içinde açılır': 'Created on the phone',
+  'Örnek hesap hazır': 'Sample account ready',
+  'Telefonda kayıtlarınız telefonunuzda durur. Buradaki deneme sürümünde aynı ekranları örnek kayıtlarla gezersiniz.': 'On the phone, your records stay on your phone. The trial here shows the same screens with sample records.',
+  'Aynı ekranlar iki tarafta da var. Birinden aldığınız yedek dosyası diğerinde açılır.': 'Both have the same screens. A backup file made in one opens in the other.',
+  'Diğer özellikler': 'More features',
+  'Ay bitmeden ne kadar kaldığını gösterir, sınıra yaklaşınca haber verir.': 'Shows how much is left before the month ends and tells you when you get close to the limit.',
+  'Yılın yolu ve gideri tek kartta, görsel olarak paylaşılır. Görselde plaka yoktur.': 'The year’s distance and cost on one card, shared as a picture. The plate is not shown.',
+  '{0} yılında': 'In {0}',
+  'Kendi değerlerinizi yazın. Uygulamada tüketim kayıtlarınızdan gelir.':
+      'Enter your own values. In the app, consumption comes from your records.',
+  'Kayıtlarınız': 'Your records',
+  'Telefon uygulamasında telefonunuzun içinde durur, bize gönderilmez.':
+      'In the phone app they stay on your phone and are not sent to us.',
+  'Telefonunuzda veya tarayıcınızda okunur. Yalnızca yakıt, tutar, tarih gibi satırlar açık kalır, gerisi karartılıp kaydedilir.': 'Read on your phone or in your browser. Only lines such as fuel, total and date stay visible; the rest is blacked out before saving.',
+  'Yedek': 'Backup',
+  'Android’de telefonunuzun kendi Google yedeğine eklenir, isterseniz kapatırsınız. Dosya olarak da alabilirsiniz.': 'On Android it is added to your phone’s own Google backup, which you can turn off. You can also save it as a file.',
+  'Bütün araçları tek dosyaya yedekler, yeni telefonunuzda geri yüklersiniz.':
+      'Backs up all vehicles to one file, which you restore on your new phone.',
+  'İkisi de yok. Verileriniz satılmaz.': 'Neither. Your data is not sold.',
+  'Silme': 'Deleting',
+  'Araçlar, kayıtlar ve fotoğraflar Garaj sayfasından birlikte silinir.':
+      'Vehicles, records and photos are deleted together from the Garage page.',
+  'Uygulama ücretli mi?': 'Does the app cost anything?',
+  'Hayır. Bütün özellikler ücretsizdir. Reklam ve abonelik yoktur.':
+      'No. All features are free. There are no ads or subscriptions.',
+  'Hesap açmam gerekir mi?': 'Do I need an account?',
+  'Hayır. Uygulamayı açıp aracınızı ekleyin. İsterseniz sonradan hesap oluşturursunuz, kayıtlarınız yerinde kalır.': 'No. Open the app and add your vehicle. You can create an account later and your records stay in place.',
+  'Telefonum değişirse kayıtlarım kaybolur mu?':
+      'Will I lose my records if I change phones?',
+  'Hayır. Otomatik yedek açıksa yeni telefona kurunca kayıtlarınızı geri yüklemeyi önerir. Rapor sayfasından yedek dosyası da alabilirsiniz.': 'No. If automatic backup is on, the app offers to restore your records when you install it on the new phone. You can also save a backup file from the Reports page.',
+  'Rapor sayfasından aldığınız yedek dosyasını yeni telefonunuzda geri yükleyin. Uygulamayı silmeden önce yedek alın.': 'Restore the backup file from the Reports page on your new phone. Make a backup before you delete the app.',
+  'iPhone’da kullanabilir miyim?': 'Can I use it on an iPhone?',
+  'iPhone uygulaması henüz yok. Buradaki deneme sürümü iPhone’un tarayıcısında da açılır.': 'There is no iPhone app yet. The trial here also opens in the iPhone browser.',
+  'iPhone uygulaması henüz yok. Bu sayfada hesap oluşturup tarayıcıdan kullanabilirsiniz.': 'There is no iPhone app yet. You can create an account on this page and use it in the browser.',
+  'Hangi araçları ekleyebilirim?': 'Which vehicles can I add?',
+  'Otomobil, motosiklet ve ticari araç; benzin, dizel, LPG, hibrit veya elektrik. LPG’li araçta iki yakıtın tüketimi ayrı hesaplanır.': 'Cars, motorcycles and commercial vehicles; petrol, diesel, LPG, hybrid or electric. On LPG vehicles, consumption is worked out separately for each fuel.',
+  'araç yakıt takip ve gider uygulaması': 'vehicle fuel and expense tracker',
+  'Dene': 'Try it',
+  'Ücretsiz': 'Free',
+  'Hesap gerekmez': 'No account needed',
+  'İnternetsiz çalışır': 'Works offline',
+  'Google Play sayfasının QR kodu': 'QR code for the Google Play page',
+  'Telefonunuzun kamerasıyla kodu okutun.':
+      'Scan the code with your phone’s camera.',
+  'Android uygulaması': 'Android app',
 };
 
 /// Sunucunun döndürdüğü hata metinleri.

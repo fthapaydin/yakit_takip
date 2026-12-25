@@ -57,6 +57,7 @@ export function Garage({ go }: { go: (to: string) => void }) {
             {drivers.map((d) => <div className="fleet-row" key={d.id}><Line icon="user" label={d.full_name} note={[d.phone?.trim(), d.note?.trim()].filter(Boolean).join(', ') || null} /><button type="button" className="link danger" onClick={() => setOpen({ kind: 'removeDriver', driver: d })}>{tr('Sil')}</button></div>)}
           </Section>
           <Section order={5} title={tr('Uygulama')}>
+            <a className="line" href={catalog.storeUrl} target="_blank" rel="noopener"><IconTile name="download" /><span className="grow">{tr('Android uygulaması')}<small>Google Play</small></span><Icon name="right" size={18} /></a>
             <Line icon="spark" label={tr('Yenilikler')} value={catalog.version} onClick={() => setOpen({ kind: 'news' })} />
             <a className="line" href={`${import.meta.env.BASE_URL}${language === 'tr' ? 'gizlilik' : 'privacy'}.html`} target="_blank" rel="noopener"><IconTile name="shield" /><span className="grow">{tr('Gizlilik politikası')}</span><Icon name="right" size={18} /></a>
           </Section>

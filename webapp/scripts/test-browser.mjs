@@ -36,7 +36,7 @@ await new Promise((done) => server.listen(0, '127.0.0.1', done));
 /** PART=sayfa: aynı ekranlar sunucusuz deneme sitesinde (pages/), GitHub Pages gibi bir alt klasörde. */
 const OLD = process.env.PART === 'eski';
 const PAGES = OLD || process.env.PART === 'sayfa';
-const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript', css: 'text/css', json: 'application/json', png: 'image/png', ttf: 'font/ttf', gz: 'application/octet-stream' };
+const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript', css: 'text/css', json: 'application/json', png: 'image/png', xml: 'application/xml', ttf: 'font/ttf', woff: 'font/woff', svg: 'image/svg+xml', gz: 'application/octet-stream' };
 const files = PAGES && createServer((req, res) => {
   const name = decodeURIComponent(new URL(req.url, 'http://x').pathname).replace(/^\/yakit_takip\//, '');
   const file = [name || 'index.html', `${name}.html`].map((n) => join(web, 'pages', n)).find((f) => /\.\w+$/.test(f) && existsSync(f));
@@ -193,10 +193,10 @@ const main = async () => {
   await step('sorular: biri açılınca diğeri kapanır, açık olan kapatılır', async () => {
     const open = () => a.run(`[...document.querySelectorAll('.faq details')].map((d) => d.open ? 1 : 0).join('')`);
     const press = async (i) => { await a.run(`document.querySelectorAll('.faq summary')[${i}].click()`); await sleep(60); };
-    assert.equal(await open(), '000000');
-    await press(0); assert.equal(await open(), '100000');
-    await press(3); assert.equal(await open(), '000100');
-    await press(3); assert.equal(await open(), '000000');
+    assert.equal(await open(), '00000000');
+    await press(0); assert.equal(await open(), '10000000');
+    await press(3); assert.equal(await open(), '00010000');
+    await press(3); assert.equal(await open(), '00000000');
   });
 
   await step('sayaç açılışta döner, dolum eklenince bütün sayfa değişir', async () => {
@@ -233,6 +233,7 @@ const main = async () => {
 
   await step('alt bilgide iletişim adresi var, sayfa bağlantıları çalışır', async () => {
     assert.equal(await a.run(`document.querySelector('.footer .mail').href`), 'mailto:fatalsoft.inc@gmail.com');
+    assert.ok(await a.run(`!!document.querySelector('.landing a[href="#/kayit"]') && document.querySelector('.bar-get').href.includes('id=fatalsoft.yakittakip')`), 'hesap ve mağaza bağlantısı');
     assert.ok(await a.run(`[...document.querySelectorAll('.landing a[href^="#"]')].filter((l) => !l.getAttribute('href').startsWith('#/')).every((l) => document.querySelector(l.getAttribute('href')))`), 'kırık bağlantı');
     assert.deepEqual(await a.run(`Promise.all(['/gizlilik', '/privacy', '/robots.txt'].map((u) => fetch(u).then((r) => r.status)))`), [200, 200, 200]);
   });
@@ -424,6 +425,35 @@ const filled = async () => {
   const addFuel = (km) => fuelInto(a, km);
   if (!PAGES) await seedSample(base, db);
   await a.goto(base);
+  if (PAGES && !OLD) await step('yayınlanan sayfa: mağaza bağlantısı, taşma, arama bilgisi, hata sayfası', async () => {
+    for (const language of ['EN', 'TR']) {
+      await a.click(language);
+      for (const width of [1280, 768, 390, 320]) {
+        await a.size(width);
+        await sleep(80);
+        assert.ok(await a.run('document.documentElement.scrollWidth <= innerWidth'), `${language} ${width}: taşma`);
+        const cut = await a.run(`[...document.querySelectorAll('.bar a, .bar button, .calls > *, .closing a')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.left < 0 || r.right > innerWidth); }).map((e) => e.textContent)`);
+        assert.deepEqual(cut, [], `${language} ${width}: ekran dışında`);
+        if (language === 'TR') await a.shot(`site-${width}`);
+      }
+    }
+    await a.size(1280);
+    const links = await a.run(`[...document.querySelectorAll('.landing a')].map((l) => l.getAttribute('href'))`);
+    assert.ok(links.filter((l) => l.startsWith('https://play.google.com/store/apps/details?id=fatalsoft.yakittakip')).length >= 4);
+    assert.ok(!links.some((l) => /kayit|sifre/.test(l)), 'denemede hesap açılmaz');
+    assert.ok(await a.run(`[...document.querySelectorAll('.landing a[href^="#"]')].filter((l) => !l.getAttribute('href').startsWith('#/')).every((l) => document.querySelector(l.getAttribute('href')))`), 'kırık bağlantı');
+    await a.run(`document.querySelector('.closing img').scrollIntoView()`);
+    await a.until(`((i) => i.complete && i.naturalWidth > 0)(document.querySelector('.closing img'))`, 'QR görünür');
+    await sleep(300);
+    if (shots) writeFileSync(join(shots, 'site-kapanis.png'), Buffer.from((await a.send('Page.captureScreenshot')).data, 'base64'));
+    assert.ok(await a.run(`document.fonts.ready.then(() => document.fonts.check('700 20px Inter', 'ğüşıöç₺'))`), 'yazı tipi');
+    assert.equal(await a.run(`document.querySelector('meta[name=robots]')?.content ?? 'açık'`), 'açık');
+    assert.equal(await a.run(`JSON.parse(document.querySelector('script[type="application/ld+json"]').textContent)['@type']`), 'SoftwareApplication');
+    assert.deepEqual(await a.run(`Promise.all(['sitemap.xml', '404.html', 'gizlilik.html', 'privacy.html', 'web/share.png'].map((u) => fetch(u).then((r) => r.status)))`), [200, 200, 200, 200, 200]);
+    await a.run('scrollTo(0, 0)');
+    await a.click('Örnek hesapla dene');
+    await a.sees('Deneme sürümü');
+  });
   await step('dolu hesap: bütün ekranlar iki dilde, her genişlikte taşmaz', async () => {
     await a.route('giris');
     await a.fill('E-posta', SAMPLE.email); await a.fill('Şifre', SAMPLE.password);

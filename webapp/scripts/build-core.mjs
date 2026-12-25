@@ -18,6 +18,6 @@ for (const name of ['core', 'media']) {
   );
   rmSync(join(out, `${name}.js.deps`), { force: true });
 }
-for (const f of ['Inter-Regular', 'Inter-Medium', 'Inter-SemiBold', 'Inter-Bold', 'Inter-ExtraBold', 'PTSans-Regular', 'PTSans-Bold']) {
+for (const f of ['PTSans-Regular', 'PTSans-Bold']) {
   cpSync(join(web, '..', 'assets', 'fonts', `${f}.ttf`), join(fonts, `${f}.ttf`));
 }

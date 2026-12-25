@@ -5,7 +5,7 @@ import { hashSecret } from '../../backend/src/security.ts';
 export const SAMPLE = { fullName: 'Örnek Kullanıcı', email: 'ornek@kontak.test', password: '123456' };
 
 const DAY = 86_400_000;
-const STATIONS = [['Opet Çevre Yolu', 0], ['Shell Merkez', 0.9], ['Petrol Ofisi Sanayi', -0.4], ['BP Sahil', 0.5]];
+const STATIONS = [['Çevre yolu', 0], ['Merkez', 0.9], ['Sanayi', -0.4], ['Sahil yolu', 0.5]];
 
 /** Her çalıştırmada aynı kayıtlar oluşur; tarihler bugünden geriye gider. */
 export async function seedSample(base, db) {

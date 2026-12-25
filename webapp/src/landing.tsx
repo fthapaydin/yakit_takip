@@ -5,10 +5,16 @@ import './landing.css';
 import { Count, RollingOdometer, useSeen } from './motion';
 import { FillRow } from './overview';
 import { calculate } from './reports';
+import { demo } from './start';
 import { useStore } from './store';
-import { BrandMark, Dial, Icon, Line, NumberField, Odometer, Plate, Tabs } from './ui';
+import { BrandMark, Dial, Icon, Line, Meter, NumberField, Odometer, Plate, Tabs } from './ui';
+import type { YearView } from './year';
 
-/** Karşılama sayfası (spec 20 §6): yalnızca uygulamada çalışan özellikler anlatılır. */
+/** Karşılama sayfası (spec 20 §6, spec 26): yalnızca uygulamada çalışan özellikler anlatılır. */
+
+/** Google Play'deki sürüm. 1.3.0 yayına girince burada da yükseltilir: aşağıdaki yeni özellikler ancak o zaman anlatılır. */
+const STORE_VERSION: string = '1.2.0';
+const NEW = STORE_VERSION !== '1.2.0';
 
 const DAY = 86_400_000;
 /** gün önce, km, litre, birim fiyat; son dördü "Dolum ekle" düğmesiyle gelir. */
@@ -20,10 +26,10 @@ const EXTRA = 4;
 const TYRES_AT = 45200;
 
 /** Örnek aracın kayıtları bugüne göre üretilir; sayıları uygulamanın kendisi hesaplar. */
-function sampleView(catalog: Catalog, extra: number): VehicleView {
+function sampleView(catalog: Catalog, extra: number): { view: VehicleView; year: YearView | null } {
   const at = (days: number) => new Date(Date.now() - days * DAY).toISOString();
   const base = { vehicle_id: 'ornek', owner_id: 'ornek' };
-  const vehicle = { id: 'ornek', owner_id: 'ornek', name: 'Renault Clio', plate: '34ABC123', fuel_type: 'diesel', initial_km: 41000, tank_capacity_liters: 50, created_at: at(200) };
+  const vehicle = { id: 'ornek', owner_id: 'ornek', name: 'Renault Clio', plate: '34ABC123', fuel_type: 'diesel', initial_km: 41000, tank_capacity_liters: 50, monthly_budget: 6000, created_at: at(200) };
   const stations = [tr('Çevre yolu'), tr('Merkez'), tr('Sahil yolu')];
   const drivers = ['Ayşe', 'Mehmet', 'Deniz'];
   const entries = FILLS.slice(0, FILLS.length - EXTRA + extra).map(([days, km, liters, price], i) => ({
@@ -33,11 +39,21 @@ function sampleView(catalog: Catalog, extra: number): VehicleView {
   const stored = (list: { code: string; storedTitle: string }[], code: string) => list.find((x) => x.code === code)!.storedTitle;
   const expense = (id: string, days: number, category: string, amount: number) => ({ ...base, id, category, title: stored(catalog.expenseCategories, category), amount, odometer_km: null, notes: null, recorded_at: at(days), created_at: at(days), has_image: 0 });
   const reminder = (id: string, type: string, days: number | null, km: number | null) => ({ ...base, id, type, title: stored(catalog.reminderTypes, type), target_km: km, target_date: days === null ? null : at(-days), interval_km: null, interval_months: null, is_completed: 0, notes: null, created_at: at(90) });
-  return core('view', {
+  const rows = {
     vehicle, entries, expenses: [expense('e2', 40, 'tire', 1250), expense('e1', 102, 'maintenance', 2400)],
     reminders: [reminder('r1', 'tuvturk_inspection', 7, null), reminder('r2', 'traffic_insurance', 26, null), reminder('r3', 'periodic_service', null, 51500), reminder('r4', 'tire_change', 91, null)],
-  });
+  };
+  const view = core<VehicleView>('view', rows);
+  return { view, year: core<YearView | null>('year', { ...rows, year: view.years[0] }) };
 }
+
+/** Mağaza bağlantısı; `from` yalnızca bağlantının sayfadaki yerini söyler. */
+function StoreButton({ from, className, short }: { from: string; className: string; short?: boolean }) {
+  const { catalog } = useStore();
+  return <a className={className} href={`${catalog.storeUrl}&referrer=${encodeURIComponent(`utm_source=site&utm_content=${from}`)}`} target="_blank" rel="noopener"><Icon name="download" size={20} />{short ? tr('İndir') : tr('Google Play’den indir')}</a>;
+}
+const tryRoute = demo ? 'giris' : 'kayit';
+const tryLabel = () => (demo ? tr('Örnek hesapla dene') : tr('Tarayıcıda hesap oluştur'));
 
 const Sample = () => <small className="sample">{tr('ÖRNEK')}</small>;
 
@@ -93,11 +109,12 @@ function Screen({ tab, view, small }: { tab: View; view: VehicleView; small?: bo
 }
 
 const places = (): [string, string, string][] => [
-  [tr('Kayıtların yeri'), tr('Telefonun içinde veya sunucuda'), tr('Sunucuda')],
+  [tr('Kayıtların yeri'), tr('Telefonun içinde'), demo ? tr('Bu sekmede, kapatınca silinir') : tr('Sunucuda')],
+  [tr('Hesap'), NEW ? tr('Gerekmez') : tr('Telefonun içinde açılır'), demo ? tr('Örnek hesap hazır') : tr('Gerekir')],
   [tr('Fiş okuma'), tr('Telefonun içinde'), tr('Tarayıcının içinde')],
   [tr('Yaklaşan bakım'), tr('Bildirim gelir'), tr('Özet sayfasının üstünde görünür')],
   [tr('Tablo, yedek, PDF'), tr('Paylaşım menüsünden'), tr('Dosya olarak iner')],
-  [tr('İnternet'), tr('“Bu cihaz” seçiliyse gerekmez'), tr('Gerekir')],
+  [tr('İnternet'), tr('Gerekmez'), tr('Gerekir')],
 ];
 
 /** Aynı kayıt iki ekranda; sekme ikisini birlikte değiştirir. */
@@ -107,7 +124,7 @@ function Devices({ view }: { view: VehicleView }) {
   const tabs = (size: number) => VIEWS.map(([id, icon], i) => <button type="button" key={id} aria-pressed={tab === id} onClick={() => setTab(id)}><Icon name={icon} size={size} />{names[i]}</button>);
   return (
     <section className="devices" id="telefon">
-      <div className="intro"><h2>{tr('Telefonda ve tarayıcıda')}</h2><p>{tr('Telefon uygulamasında kayıtların yeri olarak sunucuyu seçerseniz iki tarafta aynı kayıtları görürsünüz.')}</p></div>
+      <div className="intro"><h2>{tr('Telefonda ve tarayıcıda')}</h2><p>{demo ? tr('Telefonda kayıtlarınız telefonunuzda durur. Buradaki deneme sürümünde aynı ekranları örnek kayıtlarla gezersiniz.') : tr('Aynı ekranlar iki tarafta da var. Birinden aldığınız yedek dosyası diğerinde açılır.')}</p></div>
       <div className="stage">
         <div className="browser">
           <div className="side"><div className="side-brand"><BrandMark size={28} /><b>Kontak</b></div>{tabs(20)}</div>
@@ -186,7 +203,7 @@ function Tile({ title, text, size = '', children }: { title: string; text: strin
   return <article className={`tile ${size}`}><h3>{title}</h3><p>{text}</p><div className="tile-body">{children}</div></article>;
 }
 
-function Features({ view }: { view: VehicleView }) {
+function Features({ view, year }: { view: VehicleView; year: YearView | null }) {
   const s = view.summary, p = view.passport;
   return (
     <section className="band shade" id="ozellikler">
@@ -194,6 +211,10 @@ function Features({ view }: { view: VehicleView }) {
       <div className="tiles">
         <Tile size="wide" title={tr('Tüketim')} text={tr('Her dolu depoda hesaplanır, kısmi dolumlar ortalamayı bozmaz.')}><LineChart name={tr('Tüketim')} points={view.trend} format={per100} average={s.consumption} /></Tile>
         <Tile size="wide" title={tr('Aylık gider')} text={tr('Yakıt, bakım, sigorta, vergi ve otoyol bir arada.')}><MonthChart months={view.months} /></Tile>
+      </div>
+      <div className="tiles more" tabIndex={0} role="group" aria-label={tr('Diğer özellikler')}>
+        {view.budget && <Tile size="wide" title={tr('Aylık bütçe')} text={tr('Ay bitmeden ne kadar kaldığını gösterir, sınıra yaklaşınca haber verir.')}><div className="budget"><span className="split"><b>{view.budget.headline}</b><small>{tr('{0} üzerinden', [fmt.money(view.budget.amount)])}</small></span><Meter value={Math.min(1, view.budget.ratio)} tone={{ calm: 'calm', near: 'warning', over: 'danger' }[view.budget.level]} /></div></Tile>}
+        {year && <Tile size="wide" title={tr('Yıl özeti')} text={tr('Yılın yolu ve gideri tek kartta, görsel olarak paylaşılır. Görselde plaka yoktur.')}><Line label={tr('{0} yılında', [year.year])} value={`${fmt.km(year.distanceKm)}, ${fmt.money(year.totalCost)}`} /></Tile>}
         <Tile title={tr('Yaklaşan bakım')} text={tr('Tarihe veya kilometreye göre hatırlatır, tamamlanınca sıradakini kurar.')}>{view.reminders.slice(0, 3).map((r) => <Line key={r.id} label={r.displayTitle} value={r.status.replaceAll(' • ', ', ')} tone={r.overdue ? 'danger' : r.dueSoon ? 'warning' : ''} />)}</Tile>
         <Tile title={tr('İstasyonlar')} text={tr('Hangi istasyonda litreyi kaça aldığınız ve o yakıtla ne yaktığınız.')}>{view.stations.slice(0, 3).map((x) => <Line key={x.name} label={x.name} note={fmt.unitPrice(x.unitPrice, 'L')} value={x.consumption === null ? null : fmt.per100(x.consumption, 'L')} />)}</Tile>
         <Tile title={tr('Sürücüler')} text={tr('Aracı kullanan herkesin yolu, tüketimi ve tutarı ayrı görünür.')}>{view.drivers.slice(0, 3).map((d) => <Line key={d.name} label={d.name} note={[fmt.km(d.distanceKm), d.consumption === null ? null : fmt.per100(d.consumption, 'L')].filter(Boolean).join(', ')} value={fmt.money(d.cost)} />)}</Tile>
@@ -215,7 +236,7 @@ function TripCost() {
   return (
     <div className="trip" id="hesapla">
       <h2>{tr('Yol kaça gelir')}</h2>
-      <p>{tr('Kendi değerlerinizi yazın. Hesap açınca tüketim kayıtlarınızdan gelir.')}</p>
+      <p>{tr('Kendi değerlerinizi yazın. Uygulamada tüketim kayıtlarınızdan gelir.')}</p>
       <output aria-live="polite">{result ? <><b>{result[0]}</b><small>{result[1]}</small></> : <small>{tr('Üç değeri de yazın.')}</small>}</output>
       <input type="range" min={10} max={2000} step={10} value={n.distance} aria-label={tr('Mesafe, km')} onChange={(e) => setF({ ...f, distance: fmt.integer(Number(e.target.value)) })} />
       <NumberField label={tr('Mesafe')} value={f.distance} onChange={(distance) => setF({ ...f, distance })} suffix="km" digits={5} />
@@ -246,21 +267,25 @@ function Fleet() {
 }
 
 const protections = (): [string, string, string][] => [
-  ['camera', tr('Fiş fotoğrafı'), tr('Tarayıcınızda okunur. Yalnızca yakıt, tutar, tarih gibi satırlar açık kalır, gerisi karartılıp kaydedilir.')],
+  ['lock', tr('Kayıtlarınız'), tr('Telefon uygulamasında telefonunuzun içinde durur, bize gönderilmez.')],
+  ['camera', tr('Fiş fotoğrafı'), tr('Telefonunuzda veya tarayıcınızda okunur. Yalnızca yakıt, tutar, tarih gibi satırlar açık kalır, gerisi karartılıp kaydedilir.')],
   ['pin', tr('Konum'), tr('Fotoğrafın içindeki konum ve cihaz bilgisi silinir.')],
-  ['clock', tr('Açık kalan oturum'), tr('30 dakika işlem yapılmazsa hesabınız kapanır.')],
-  ['lock', tr('Şifre denemeleri'), tr('Üst üste yanlış girişler önce yavaşlatılır, sonra durdurulur.')],
-  ['block', tr('Reklam ve izleme'), tr('Yok. Tek çerez oturumunuz içindir.')],
-  ['trash', tr('Hesap silme'), tr('Araçlar, kayıtlar ve fotoğraflar da silinir. Garaj sayfasından yapılır.')],
+  ['refresh', tr('Yedek'), NEW ? tr('Android’de telefonunuzun kendi Google yedeğine eklenir, isterseniz kapatırsınız. Dosya olarak da alabilirsiniz.') : tr('Bütün araçları tek dosyaya yedekler, yeni telefonunuzda geri yüklersiniz.')],
+  ['block', tr('Reklam ve izleme'), tr('İkisi de yok. Verileriniz satılmaz.')],
+  ['trash', tr('Silme'), tr('Araçlar, kayıtlar ve fotoğraflar Garaj sayfasından birlikte silinir.')],
 ];
 
 const questions = (): [string, string][] => [
+  [tr('Uygulama ücretli mi?'), tr('Hayır. Bütün özellikler ücretsizdir. Reklam ve abonelik yoktur.')],
+  NEW ? [tr('Hesap açmam gerekir mi?'), tr('Hayır. Uygulamayı açıp aracınızı ekleyin. İsterseniz sonradan hesap oluşturursunuz, kayıtlarınız yerinde kalır.')]
+    : [tr('Şifremi unutursam ne olur?'), tr('Hesap açarken verilen kurtarma anahtarıyla yeni şifre belirlersiniz. Anahtar bir kez gösterilir, yazıp saklayın.')],
+  [tr('Telefonum değişirse kayıtlarım kaybolur mu?'), NEW ? tr('Hayır. Otomatik yedek açıksa yeni telefona kurunca kayıtlarınızı geri yüklemeyi önerir. Rapor sayfasından yedek dosyası da alabilirsiniz.') : tr('Rapor sayfasından aldığınız yedek dosyasını yeni telefonunuzda geri yükleyin. Uygulamayı silmeden önce yedek alın.')],
+  [tr('iPhone’da kullanabilir miyim?'), demo ? tr('iPhone uygulaması henüz yok. Buradaki deneme sürümü iPhone’un tarayıcısında da açılır.') : tr('iPhone uygulaması henüz yok. Bu sayfada hesap oluşturup tarayıcıdan kullanabilirsiniz.')],
   [tr('Başka uygulamadaki kayıtlarımı aktarabilir miyim?'), tr('Evet. Fuelio, Drivvo veya Excel’den aldığınız CSV dosyasını Rapor sayfasından yükleyin. Aynı kayıt iki kez eklenmez.')],
   [tr('Depoyu doldurmadan yakıt alırsam hesap bozulur mu?'), tr('Hayır. Dolumu “Kısmi” olarak işaretleyin, tüketim bir sonraki dolu depoda hesaplanır.')],
-  [tr('LPG’li veya elektrikli araç ekleyebilir miyim?'), tr('Evet. LPG’li araçta hangi yakıtı aldığınızı seçersiniz, elektrikli araçta miktar kWh yazılır.')],
-  [tr('Şifremi unutursam ne olur?'), tr('Hesap açarken verilen kurtarma anahtarıyla yeni şifre belirlersiniz. Anahtar bir kez gösterilir, yazıp saklayın.')],
+  NEW ? [tr('Hangi araçları ekleyebilirim?'), tr('Otomobil, motosiklet ve ticari araç; benzin, dizel, LPG, hibrit veya elektrik. LPG’li araçta iki yakıtın tüketimi ayrı hesaplanır.')]
+    : [tr('LPG’li veya elektrikli araç ekleyebilir miyim?'), tr('Evet. LPG’li araçta hangi yakıtı aldığınızı seçersiniz, elektrikli araçta miktar kWh yazılır.')],
   [tr('Kayıt sayısında sınır var mı?'), tr('Bir hesapta 200 araç, 20.000 yakıt kaydı ve 20.000 gider tutulabilir.')],
-  [tr('Kayıtlarımı geri alabilir miyim?'), tr('Evet. Rapor sayfasından Excel tablosu, PDF raporu veya yedek dosyası olarak indirirsiniz.')],
 ];
 
 /** Aynı anda bir yanıt açık kalır; açık soruya yeniden basınca kapanır. */
@@ -287,10 +312,10 @@ function Footer({ policy }: { policy: string }) {
   return (
     <footer className="footer">
       <div className="footer-top">
-        <div><div className="footer-brand"><BrandMark size={40} /><b>Kontak</b></div><p>{tr('Yakıt, bakım ve masraf defteri. Android, iOS ve web.')}</p></div>
+        <div><div className="footer-brand"><BrandMark size={40} /><b>Kontak</b></div><p>{tr('Aracınızın yakıt ve masraf defteri')}</p></div>
         <div><h3>{tr('İletişim')}</h3><p>{tr('Soru, öneri veya hata bildirmek için yazın.')}</p><a className="mail" href={`mailto:${contact}`}>{contact}</a></div>
         <nav aria-label={tr('Sayfa bölümleri')}><h3>{tr('Sayfa')}</h3><a href="#ozellikler">{tr('Özellikler')}</a><a href="#telefon">{tr('Telefon ve tarayıcı')}</a><a href="#hesapla">{tr('Yol hesabı')}</a><a href="#sorular">{tr('Sorular')}</a></nav>
-        <nav aria-label={tr('Hesap')}><h3>{tr('Hesap')}</h3><a href="#/kayit">{tr('Hesap oluştur')}</a><a href="#/giris">{tr('Giriş yap')}</a><a href="#/sifre">{tr('Şifremi unuttum')}</a><a href={policy}>{tr('Gizlilik politikası')}</a></nav>
+        <nav aria-label={tr('Uygulama')}><h3>{tr('Uygulama')}</h3><a href={catalog.storeUrl} target="_blank" rel="noopener">Google Play</a>{demo ? <a href="#/giris">{tr('Örnek hesapla dene')}</a> : <><a href="#/kayit">{tr('Hesap oluştur')}</a><a href="#/giris">{tr('Giriş yap')}</a><a href="#/sifre">{tr('Şifremi unuttum')}</a></>}<a href={policy}>{tr('Gizlilik politikası')}</a></nav>
       </div>
       <div className="footer-end"><span>© {new Date().getFullYear()} Kontak</span><span>{tr('Sürüm {0}', [catalog.version])}</span><Tabs value={language} onChange={setLanguage} options={[['tr', 'Türkçe'], ['en', 'English']]} /></div>
     </footer>
@@ -300,16 +325,17 @@ function Footer({ policy }: { policy: string }) {
 export function Landing({ go }: { go: (to: string) => void }) {
   const { language, setLanguage, catalog } = useStore();
   const [extra, setExtra] = useState(0);
-  const view = useMemo(() => sampleView(catalog, extra), [catalog, extra]);
+  const { view, year } = useMemo(() => sampleView(catalog, extra), [catalog, extra]);
   const policy = `${import.meta.env.BASE_URL}${language === 'tr' ? 'gizlilik' : 'privacy'}.html`;
-  useEffect(() => { document.title = `Kontak: ${tr('Aracınızın yakıt ve masraf defteri')}`; }, [language]);
+  useEffect(() => { document.title = `Kontak: ${tr('araç yakıt takip ve gider uygulaması')}`; }, [language]);
   return (
     <div className="landing">
       <header className="bar">
         <a className="bar-brand" href="#/" onClick={() => scrollTo({ top: 0 })}><BrandMark size={34} /><b>Kontak</b></a>
         <nav aria-label={tr('Sayfa bölümleri')}><a href="#ozellikler">{tr('Özellikler')}</a><a href="#hesapla">{tr('Hesapla')}</a><a href="#guvenlik">{tr('Güvenlik')}</a><a href="#sorular">{tr('Sorular')}</a></nav>
         <Tabs value={language} onChange={setLanguage} options={[['tr', 'TR'], ['en', 'EN']]} />
-        <button type="button" className="bar-in" onClick={() => go('giris')}>{tr('Giriş yap')}</button>
+        <button type="button" className={demo ? 'bar-in extra' : 'bar-in'} onClick={() => go('giris')}>{demo ? tr('Dene') : tr('Giriş yap')}</button>
+        <StoreButton from="ust" className="bar-get" short />
         <span className="road" aria-hidden="true" />
       </header>
       <section className="opening">
@@ -317,16 +343,16 @@ export function Landing({ go }: { go: (to: string) => void }) {
           <h1>{tr('Aracınızın yakıt ve masraf defteri')}</h1>
           <p>{tr('Fişin fotoğrafını ekleyin, değerler forma yazılsın. Tüketimi, kilometre maliyetini ve yaklaşan bakımı tek yerde görün.')}</p>
           <div className="calls">
-            <button type="button" className="primary" onClick={() => go('kayit')}>{tr('Hesap oluştur')}</button>
-            <a className="on-petrol" href="#telefon">{tr('Uygulamayı gör')}</a>
+            <StoreButton from="acilis" className="primary" />
+            <button type="button" className="on-petrol" onClick={() => go(tryRoute)}>{tryLabel()}</button>
           </div>
-          <ul><li><Icon name="check" size={18} />{tr('Android, iOS ve web')}</li><li><Icon name="check" size={18} />{tr('Benzin, dizel, LPG ve elektrik')}</li><li><Icon name="check" size={18} />{tr('Reklam yok')}</li></ul>
+          <ul>{[tr('Ücretsiz'), tr('Reklam yok'), NEW ? tr('Hesap gerekmez') : tr('İnternetsiz çalışır')].map((x) => <li key={x}><Icon name="check" size={18} />{x}</li>)}</ul>
         </div>
         <Gauge view={view} extra={extra} addFill={() => setExtra(extra < EXTRA ? extra + 1 : 0)} />
       </section>
       <Devices view={view} />
       <FromReceipt />
-      <Features view={view} />
+      <Features view={view} year={year} />
       <section className="band halves"><TripCost /><Fleet /></section>
       <section className="safety" id="guvenlik">
         <h2>{tr('Gizlilik ve güvenlik')}</h2>
@@ -334,7 +360,7 @@ export function Landing({ go }: { go: (to: string) => void }) {
         <a href={policy}>{tr('Gizlilik politikası')}</a>
       </section>
       <Questions />
-      <section className="closing"><h2>{tr('Başlamak için plaka ve kilometre yeterli')}</h2><button type="button" onClick={() => go('kayit')}>{tr('Hesap oluştur')}</button></section>
+      <section className="closing"><h2>{tr('Başlamak için plaka ve kilometre yeterli')}</h2><div className="get"><img src={`${import.meta.env.BASE_URL}web/qr.svg`} width={124} height={124} alt={tr('Google Play sayfasının QR kodu')} loading="lazy" /><span><StoreButton from="alt" className="dark" /><small>{tr('Telefonunuzun kamerasıyla kodu okutun.')}</small></span></div></section>
       <Footer policy={policy} />
     </div>
   );

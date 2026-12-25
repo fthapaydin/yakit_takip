@@ -35,12 +35,53 @@ writeFileSync(join(out, 'sample.json'), JSON.stringify({ madeAt: Date.now(), use
 const csp = SITE_HEADERS['Content-Security-Policy'].split('; ').filter((r) => !r.startsWith('frame-ancestors')).join('; ');
 const metas = [
   `<meta http-equiv="Content-Security-Policy" content="${csp}">`,
-  '<meta name="robots" content="noindex">',
   '<meta name="referrer" content="no-referrer">',
   `<meta name="kontak-demo" content="${SAMPLE.email} ${SAMPLE.password}">`,
 ].join('\n  ');
+// Arama ve paylaşım bilgisi (spec 26 §2); adres yalnızca bu sitede bellidir
+const SITE = 'https://fthapaydin.github.io/yakit_takip/';
+const about = JSON.stringify({
+  '@context': 'https://schema.org', '@type': 'SoftwareApplication', name: 'Kontak', applicationCategory: 'UtilitiesApplication', operatingSystem: 'Android', url: SITE, image: `${SITE}web/share.png`,
+  description: 'Araç yakıt takibi, masraf ve bakım defteri.', inLanguage: ['tr', 'en'], installUrl: 'https://play.google.com/store/apps/details?id=fatalsoft.yakittakip', offers: { '@type': 'Offer', price: '0', priceCurrency: 'TRY' },
+});
+const found = [
+  `<link rel="canonical" href="${SITE}">`,
+  `<meta property="og:url" content="${SITE}">`,
+  `<meta property="og:image" content="${SITE}web/share.png">`,
+  '<meta property="og:image:width" content="1200">',
+  '<meta property="og:image:height" content="630">',
+  '<meta property="og:image:alt" content="Kontak: araç yakıt ve gider takibi">',
+  '<meta name="twitter:card" content="summary_large_image">',
+  `<script type="application/ld+json">${about}</script>`,
+].join('\n  ');
 const page = join(out, 'index.html');
-writeFileSync(page, readFileSync(page, 'utf8').replace('<meta charset="UTF-8">', `<meta charset="UTF-8">\n  ${metas}`));
+writeFileSync(page, readFileSync(page, 'utf8').replace('<meta charset="UTF-8">', `<meta charset="UTF-8">\n  ${metas}`).replace('</head>', `  ${found}\n</head>`));
+writeFileSync(join(out, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${['', 'gizlilik.html', 'privacy.html'].map((p) => `  <url><loc>${SITE}${p}</loc></url>`).join('\n')}
+</urlset>
+`);
+// Her derinlikte açılabilir: adresler sitenin kökünden yazılır
+writeFileSync(join(out, '404.html'), `<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Sayfa bulunamadı | Kontak</title>
+<link rel="icon" type="image/png" href="/yakit_takip/favicon.png">
+<link rel="stylesheet" href="/yakit_takip/policy.css">
+</head>
+<body>
+<header><div><a class="brand" href="/yakit_takip/">Kontak</a></div></header>
+<main>
+<h1>Sayfa bulunamadı</h1>
+<p>Bu adreste bir sayfa yok. <a href="/yakit_takip/">Ana sayfaya dönün.</a></p>
+<p lang="en">There is no page at this address. <a href="/yakit_takip/">Go to the home page.</a></p>
+</main>
+</body>
+</html>
+`);
 writeFileSync(join(out, '.nojekyll'), '');
 
 // embed/: başka bir sayfanın içinde (claude.ai) açılan kopya. Orada kuralları (CSP) barındıran koyar, fiş okuyucu dosyaları kabul edilmez

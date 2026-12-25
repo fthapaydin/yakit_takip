@@ -16,6 +16,7 @@ const MIME: Record<string, string> = {
   '.svg': 'image/svg+xml',
   '.ico': 'image/x-icon',
   '.ttf': 'font/ttf',
+  '.woff': 'font/woff',
   '.otf': 'font/otf',
   '.gz': 'application/gzip',
 };
