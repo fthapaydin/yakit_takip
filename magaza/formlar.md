@@ -6,7 +6,7 @@ Mağaza sürümünde sunucu yoktur: hesap ve kayıtlar yalnızca telefonda durur
 
 | Soru | Cevap |
 |---|---|
-| Uygulama adı | `Yakıt ve Gider Takibi: Kontak` |
+| Uygulama adı | `Araç Yakıt Gider Takibi Kontak` |
 | Paket adı | `fatalsoft.yakittakip` |
 | Varsayılan dil | Türkçe |
 | Uygulama mı oyun mu | Uygulama |

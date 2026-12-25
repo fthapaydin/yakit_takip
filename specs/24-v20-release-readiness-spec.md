@@ -16,7 +16,7 @@ Mağaza incelemesi için hazır demo hesap vardır (`lib/data/services/demo_acco
 
 | İş | Neden |
 |---|---|
-| Uygulamanın adı | Karar: Kontak (23.12.2026), mağaza başlığı "Yakıt ve Gider Takibi: Kontak". Aynı adı kullanan başka araç uygulamaları var, marka tescili araştırılmadı. Görünen ad mağazada sonradan değişebilir |
+| Uygulamanın adı | Karar: Kontak (23.12.2026), mağaza başlığı "Araç Yakıt Gider Takibi Kontak". Aynı adı kullanan başka araç uygulamaları var, marka tescili araştırılmadı. Görünen ad mağazada sonradan değişebilir |
 | Uygulama kimliği (`fatalsoft.yakittakip`) | Karar (23.12.2026), iPhone sürümünde de aynı. İlk yüklemeden sonra değiştirilemez |
 | Mağaza anahtarı | §2 |
 | Sunucu ve alan adı (HTTPS) | Web uygulaması ve telefon ile web arasında ortak kayıt için gerekir. Yalnızca telefon sürümü sunucusuz yayınlanabilir |

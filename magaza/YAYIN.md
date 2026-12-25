@@ -5,6 +5,7 @@
 | Dosya | Ne işe yarar |
 |---|---|
 | `metin_tr.md` | Ad, kısa ve uzun açıklama, sürüm notu |
+| `TANITIM.md` | Rakipler, aramadaki yerimiz, tanıtım planı ve hazır metinler |
 | `gorsel/simge_512.png` | Mağaza simgesi |
 | `gorsel/tr` | Kapak, 7 telefon ve 4 tablet görüntüsü |
 | `formlar.md` | Play Console sorularının cevapları |

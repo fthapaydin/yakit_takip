@@ -1,29 +1,29 @@
 # Mağaza metni: Türkçe
 
-## Uygulama adı (29/30)
+## Uygulama adı (30/30)
 
 ```text
-Yakıt ve Gider Takibi: Kontak
+Araç Yakıt Gider Takibi Kontak
 ```
 
-## Kısa açıklama (74/80)
+## Kısa açıklama (77/80)
 
 ```text
-Aracınızın yakıt, bakım ve diğer giderlerini kaydedin, tüketimini izleyin.
+Araç yakıt takibi, masraf ve bakım defteri. Muayene ve sigorta hatırlatıcısı.
 ```
 
-## Uzun açıklama (1954/4000)
+## Uzun açıklama (2004/4000)
 
 ```text
-Kontak, aracınızın yakıt alımlarını, bakımlarını ve diğer giderlerini kaydedebileceğiniz bir takip uygulamasıdır. Girdiğiniz kayıtlara göre ortalama tüketimi, kilometre başına maliyeti ve aylık harcamanızı hesaplar.
+Kontak, aracınızın yakıt alımlarını, bakımlarını ve diğer giderlerini kaydedebileceğiniz bir yakıt takip ve araç gider uygulamasıdır. Girdiğiniz kayıtlara göre ortalama tüketimi, kilometre başına maliyeti ve aylık harcamanızı hesaplar.
 
 Yakıt takibi
 Yakıt alımlarınızı elle girebilir veya fişin fotoğrafını çekebilirsiniz. Fişteki miktar, birim fiyat ve tutar forma aktarılır; kaydetmeden önce bu değerleri kontrol etmenizi öneririz. Tüketim, iki dolu depo arasındaki yakıta göre hesaplanır ve aradaki kısmi alımlar hesaba katılır. Benzinli, dizel, LPG'li, hibrit ve elektrikli araçlar desteklenir. LPG'li araçlarda her iki yakıtın tüketimi ayrı hesaplanır.
 
-Giderler ve bütçe
+Araç masraf takibi ve bütçe
 Bakım, lastik, sigorta, vergi, HGS ve otopark gibi giderlerinizi yakıt kayıtlarınızla birlikte tutabilirsiniz. Aylık bütçe belirleyerek harcamanızı ay içinde izleyebilirsiniz.
 
-Hatırlatıcılar
+Bakım takibi ve muayene hatırlatma
 Muayene, sigorta, yağ bakımı ve lastik değişimi için tarihe veya kilometreye göre hatırlatıcı oluşturabilirsiniz.
 
 Raporlar
