@@ -25,7 +25,7 @@ Araçların yakıt alımlarını, kadran (kilometre sayacı) ekran görüntüler
 
 ## Geliştirme Metodolojisi: Spec-Driven Development (SDD)
 
-Tüm teknik şartnameler [`specs/`](./specs) klasöründedir:
+Kalan işler: [`ROADMAP.md`](./ROADMAP.md). Tüm teknik şartnameler [`specs/`](./specs) klasöründedir:
 
 - [`00-constitution.md`](./specs/00-constitution.md) — Proje Anayasası
 - [`01-product-requirements.md`](./specs/01-product-requirements.md) — Ürün Gereksinimleri
